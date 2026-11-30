@@ -1,0 +1,421 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check document for startup testConnection()
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 80 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'yunbira2412@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isInvitationOwnerByDoc(invData) {
+      return isVerified() && invData.ownerUid != '' && invData.ownerUid == request.auth.uid;
+    }
+
+    function isInvitationOwner(invitationId) {
+      return isVerified() && (
+        get(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid == request.auth.uid ||
+        (
+          exists(/databases/$(database)/documents/coupleAccess/$(invitationId)) &&
+          get(/databases/$(database)/documents/coupleAccess/$(invitationId)).data.email == request.auth.token.email
+        )
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSlugLookup(data) {
+      return data.keys().hasAll(['invitationId', 'status', 'expiresAt', 'updatedAt']) &&
+        data.keys().hasOnly(['invitationId', 'status', 'expiresAt', 'updatedAt']) &&
+        isValidId(data.invitationId) &&
+        data.status in ['active', 'draft', 'paused'] &&
+        data.expiresAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCoupleAccess(data) {
+      return data.keys().hasAll(['email', 'invitationId', 'uid', 'role', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'invitationId', 'uid', 'role', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isValidId(data.invitationId) &&
+        data.uid is string && data.uid.size() <= 128 &&
+        data.role == 'couple' &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll([
+          'slug', 'ownerUid', 'status', 'plan', 'expiresAt', 'designId',
+          'paletteId', 'customAccentColor', 'autoApproveWishes', 'thankYouMode',
+          'visibleSections', 'content', 'events', 'giftAccounts', 'rsvpConfig',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'ownerUid', 'status', 'plan', 'expiresAt', 'designId',
+          'paletteId', 'customAccentColor', 'customSurfaceColors',
+          'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
+          'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
+          'counters', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSlug(data.slug) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.status in ['active', 'draft', 'paused'] &&
+        data.plan in ['basic', 'standard', 'premium'] &&
+        data.expiresAt is timestamp &&
+        data.designId in ['shwe-maroon', 'emerald-champagne', 'midnight-silver', 'ivory-rosegold', 'noir-deco'] &&
+        data.paletteId is string && data.paletteId.size() >= 1 && data.paletteId.size() <= 64 &&
+        data.customAccentColor is string && data.customAccentColor.size() <= 16 &&
+        data.autoApproveWishes is bool &&
+        data.thankYouMode is bool &&
+        data.visibleSections is map &&
+        data.content is map &&
+        data.events is list && data.events.size() <= 6 &&
+        data.giftAccounts is list && data.giftAccounts.size() <= 6 &&
+        data.rsvpConfig is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuest(data) {
+      return data.keys().hasAll([
+          'guestCode', 'name', 'maxSeats', 'group', 'tableNumber',
+          'seatLabel', 'rsvpStatus', 'publicTableLookup', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'guestCode', 'name', 'maxSeats', 'group', 'tableNumber',
+          'seatLabel', 'rsvpStatus', 'publicTableLookup', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.guestCode) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.maxSeats is int && data.maxSeats >= 1 && data.maxSeats <= 20 &&
+        data.group in ['all', 'family', 'friends', 'vip', 'colleagues'] &&
+        data.tableNumber is string && data.tableNumber.size() <= 40 &&
+        data.seatLabel is string && data.seatLabel.size() <= 60 &&
+        data.rsvpStatus in ['pending', 'attending', 'declined'] &&
+        data.publicTableLookup is bool &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRsvp(data) {
+      return data.keys().hasAll([
+          'guestName', 'phone', 'attending', 'seats', 'mealChoice',
+          'notes', 'guestCode', 'ownerUid', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'guestName', 'phone', 'attending', 'seats', 'mealChoice',
+          'notes', 'guestCode', 'ownerUid', 'createdAt'
+        ]) &&
+        data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.attending is bool &&
+        data.seats is int && data.seats >= 0 && data.seats <= 20 &&
+        data.mealChoice is string && data.mealChoice.size() <= 80 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.guestCode is string && data.guestCode.size() <= 64 &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWish(data) {
+      return data.keys().hasAll([
+          'guestName', 'relationship', 'message', 'approved', 'ownerUid', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'guestName', 'relationship', 'message', 'approved', 'ownerUid', 'createdAt'
+        ]) &&
+        data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100 &&
+        data.relationship is string && data.relationship.size() <= 80 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+        data.approved is bool &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll([
+          'kind', 'dataUrl', 'caption', 'sortOrder', 'ownerUid', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'kind', 'dataUrl', 'caption', 'sortOrder', 'ownerUid', 'createdAt'
+        ]) &&
+        data.kind in ['hero', 'gallery', 'kbzqr', 'waveqr'] &&
+        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 240000 &&
+        data.caption is string && data.caption.size() <= 160 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'invitationId', 'slug', 'coupleName', 'loginEmail', 'plan',
+          'priceMmk', 'paid', 'paymentMethod', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invitationId', 'slug', 'coupleName', 'loginEmail', 'plan',
+          'priceMmk', 'paid', 'paymentMethod', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.invitationId) &&
+        isValidSlug(data.slug) &&
+        data.coupleName is string && data.coupleName.size() >= 1 && data.coupleName.size() <= 140 &&
+        data.loginEmail is string && data.loginEmail.size() >= 3 && data.loginEmail.size() <= 200 &&
+        data.plan in ['basic', 'standard', 'premium'] &&
+        data.priceMmk is int && data.priceMmk >= 0 && data.priceMmk <= 100000000 &&
+        data.paid is bool &&
+        data.paymentMethod is string && data.paymentMethod.size() <= 60 &&
+        data.expiresAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (uid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (request.auth.token.email == 'yunbira2412@gmail.com' || resource.data.uid == request.auth.uid);
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /slugs/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+      allow create: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidSlug(slug) && isAdmin();
+    }
+
+    match /coupleAccess/{invitationId} {
+      allow get: if isValidId(invitationId) && isVerified() && (
+        existing().email == request.auth.token.email ||
+        existing().uid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.email == request.auth.token.email ||
+        resource.data.uid == request.auth.uid ||
+        request.auth.token.email == 'yunbira2412@gmail.com'
+      );
+      allow create: if isValidId(invitationId) && isAdmin() && isValidCoupleAccess(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(invitationId) && isVerified() && isValidCoupleAccess(incoming()) && (
+        (isAdmin() && incoming().updatedAt == request.time) ||
+        (
+          existing().email == request.auth.token.email &&
+          existing().uid == '' &&
+          incoming().uid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'updatedAt']) &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(invitationId) && isAdmin();
+    }
+
+    match /invitations/{invitationId} {
+      allow get: if isValidId(invitationId) && (
+        existing().status == 'active' ||
+        isInvitationOwnerByDoc(existing()) ||
+        isAdmin() ||
+        (
+          isVerified() &&
+          exists(/databases/$(database)/documents/coupleAccess/$(invitationId)) &&
+          get(/databases/$(database)/documents/coupleAccess/$(invitationId)).data.email == request.auth.token.email
+        )
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerUid == request.auth.uid ||
+        request.auth.token.email == 'yunbira2412@gmail.com'
+      );
+      allow create: if isValidId(invitationId) && isAdmin() && isValidInvitation(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(invitationId) && isVerified() && isValidInvitation(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerUid == '' &&
+            exists(/databases/$(database)/documents/coupleAccess/$(invitationId)) &&
+            get(/databases/$(database)/documents/coupleAccess/$(invitationId)).data.email == request.auth.token.email &&
+            incoming().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt'])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().ownerUid == existing().ownerUid &&
+            incoming().slug == existing().slug &&
+            incoming().status == existing().status &&
+            incoming().plan == existing().plan &&
+            incoming().expiresAt == existing().expiresAt &&
+            (existing().plan != 'basic' || (
+              incoming().designId == existing().designId &&
+              incoming().thankYouMode == false
+            )) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'designId', 'paletteId', 'customAccentColor', 'customSurfaceColors',
+              'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
+              'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
+              'counters', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(invitationId) && isAdmin();
+
+      match /guests/{guestId} {
+        allow get: if isValidId(invitationId) && isValidId(guestId);
+        allow list: if isValidId(invitationId) && (
+          resource.data.publicTableLookup == true ||
+          (isVerified() && (
+            resource.data.ownerUid == request.auth.uid ||
+            request.auth.token.email == 'yunbira2412@gmail.com'
+          ))
+        );
+        allow create: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
+          isValidGuest(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || isInvitationOwner(invitationId));
+        allow update: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
+          isValidGuest(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().ownerUid == existing().ownerUid &&
+          (isAdmin() || isInvitationOwner(invitationId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'guestCode', 'name', 'maxSeats', 'group', 'tableNumber',
+            'seatLabel', 'rsvpStatus', 'publicTableLookup', 'updatedAt'
+          ]);
+        allow delete: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
+          (isAdmin() || isInvitationOwner(invitationId));
+      }
+
+      match /rsvps/{rsvpId} {
+        allow get: if isValidId(invitationId) && isValidId(rsvpId) && isVerified() && (
+          existing().ownerUid == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(invitationId) && isVerified() && (
+          resource.data.ownerUid == request.auth.uid ||
+          request.auth.token.email == 'yunbira2412@gmail.com'
+        );
+        allow create: if isValidId(invitationId) && isValidId(rsvpId) &&
+          isValidRsvp(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
+          get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'active' &&
+          request.time <= get(/databases/$(database)/documents/invitations/$(invitationId)).data.expiresAt &&
+          incoming().ownerUid == get(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid;
+        allow update: if false;
+        allow delete: if isValidId(invitationId) && isValidId(rsvpId) && isVerified() && (
+          existing().ownerUid == request.auth.uid || isAdmin()
+        );
+      }
+
+      match /wishes/{wishId} {
+        allow get: if isValidId(invitationId) && isValidId(wishId) && (
+          existing().approved == true ||
+          (isVerified() && (existing().ownerUid == request.auth.uid || isAdmin()))
+        );
+        allow list: if isValidId(invitationId) && (
+          resource.data.approved == true ||
+          (isVerified() && (
+            resource.data.ownerUid == request.auth.uid ||
+            request.auth.token.email == 'yunbira2412@gmail.com'
+          ))
+        );
+        allow create: if isValidId(invitationId) && isValidId(wishId) &&
+          isValidWish(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
+          get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'active' &&
+          get(/databases/$(database)/documents/invitations/$(invitationId)).data.plan != 'basic' &&
+          request.time <= get(/databases/$(database)/documents/invitations/$(invitationId)).data.expiresAt &&
+          incoming().ownerUid == get(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid &&
+          (
+            incoming().approved == false ||
+            (get(/databases/$(database)/documents/invitations/$(invitationId)).data.autoApproveWishes == true && incoming().approved == true)
+          );
+        allow update: if isValidId(invitationId) && isValidId(wishId) && isVerified() &&
+          isValidWish(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().ownerUid == existing().ownerUid &&
+          (existing().ownerUid == request.auth.uid || isAdmin() || isInvitationOwner(invitationId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['approved']);
+        allow delete: if isValidId(invitationId) && isValidId(wishId) && isVerified() && (
+          existing().ownerUid == request.auth.uid || isAdmin() || isInvitationOwner(invitationId)
+        );
+      }
+
+      match /media/{mediaId} {
+        allow get: if isValidId(invitationId) && isValidId(mediaId);
+        allow list: if isValidId(invitationId);
+        allow create: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
+          isValidMedia(incoming()) &&
+          incoming().createdAt == request.time &&
+          (isAdmin() || isInvitationOwner(invitationId));
+        allow update: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
+          isValidMedia(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().ownerUid == existing().ownerUid &&
+          (isAdmin() || isInvitationOwner(invitationId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'dataUrl', 'caption', 'sortOrder']);
+        allow delete: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
+          (isAdmin() || isInvitationOwner(invitationId));
+      }
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isVerified() && request.auth.token.email == 'yunbira2412@gmail.com';
+      allow create: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}

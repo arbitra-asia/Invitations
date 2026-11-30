@@ -1,0 +1,169 @@
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  auth,
+  createUserWithEmailAndPassword,
+  googleProvider,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+} from '../firebase';
+
+interface AuthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
+  const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  if (!isOpen) return null;
+
+  const handleGoogle = async () => {
+    setLoading(true);
+    setError('');
+    setInfo('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setInfo('');
+    try {
+      if (mode === 'register') {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await sendEmailVerification(cred.user);
+        setInfo('Account created! Please check your inbox and verify your email before editing in Couple Studio.');
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        if (!cred.user.emailVerified) {
+          await sendEmailVerification(cred.user);
+          setInfo('Verification email sent. Please verify your email address to unlock Couple Studio.');
+        } else {
+          onSuccess();
+          onClose();
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Authentication failed.';
+      if (msg.includes('operation-not-allowed')) {
+        setError('Email/Password sign-in is not yet enabled in Firebase Console. Please use Google Sign-In or enable Email/Password under Authentication > Sign-in method.');
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 relative shadow-xl">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close sign in"
+          className="absolute top-4 right-4 w-10 h-10 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-3 mb-5">
+          <img
+            src="/assets/aistudio/arbitra_9869167d.png"
+            alt="Arbitra Prism"
+            className="w-9 h-9 object-contain"
+          />
+          <div>
+            <h2 className="text-lg font-semibold text-[#0F2B5B]">Sign in to Arbitra</h2>
+            <p className="text-xs text-slate-500">Couple Studio &amp; Admin Console</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={handleGoogle}
+          className="w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#0F2B5B] text-white text-sm font-semibold hover:bg-[#173A78] transition-colors cursor-pointer disabled:opacity-50"
+        >
+          Continue with Google
+        </button>
+
+        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span>or Email &amp; Password</span>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <form onSubmit={handleEmailAuth} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="couple@example.com"
+              className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F2B5B]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimum 6 characters"
+              className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F2B5B]"
+            />
+          </div>
+
+          {error && <p className="text-xs text-rose-600">{error}</p>}
+          {info && <p className="text-xs text-emerald-700">{info}</p>}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-300 text-slate-800 text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {mode === 'signin' ? 'Sign In with Email' : 'Register Couple Email'}
+          </button>
+        </form>
+
+        <div className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setMode((m) => (m === 'signin' ? 'register' : 'signin'));
+              setError('');
+              setInfo('');
+            }}
+            className="text-xs font-medium text-[#0F2B5B] hover:underline cursor-pointer"
+          >
+            {mode === 'signin'
+              ? 'First time signing in with email? Create password'
+              : 'Already set a password? Sign in'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

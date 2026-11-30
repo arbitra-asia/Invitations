@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Myanmar', system-ui, sans-serif;
+  }
+}
+
+.font-arbitra-display {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Myanmar', sans-serif;
+}
+
+.font-arbitra-body {
+  font-family: 'DM Sans', 'Noto Sans Myanmar', sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-shwe-display {
+  font-family: 'Cinzel', 'Noto Serif Myanmar', serif;
+}
+
+.font-shwe-body {
+  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', serif;
+}
+
+.font-emerald-display {
+  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', serif;
+}
+
+.font-emerald-body {
+  font-family: 'DM Sans', 'Noto Serif Myanmar', sans-serif;
+}
+
+.font-midnight-display {
+  font-family: 'Bodoni Moda', 'Noto Sans Myanmar', serif;
+}
+
+.font-midnight-body {
+  font-family: 'Manrope', 'Noto Sans Myanmar', sans-serif;
+}
+
+.font-ivory-display {
+  font-family: 'Playfair Display', 'Noto Serif Myanmar', serif;
+}
+
+.font-ivory-body {
+  font-family: 'Plus Jakarta Sans', 'Noto Serif Myanmar', sans-serif;
+}
+
+.font-deco-display {
+  font-family: 'Cinzel', 'Noto Sans Myanmar', serif;
+}
+
+.font-deco-body {
+  font-family: 'Manrope', 'Noto Sans Myanmar', sans-serif;
+}
+
+/* Burmese script vertical diacritic safety */
+.my-prose {
+  font-family: 'Noto Serif Myanmar', 'Noto Sans Myanmar', serif;
+  line-height: 1.85;
+}
+
+.my-heading {
+  line-height: 1.5;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes goldShimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.shimmer-foil {
+  background-size: 200% auto;
+  animation: goldShimmer 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-foil {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

@@ -1,0 +1,478 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Arbitra platform administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "SlugLookup": {
+      "title": "SlugLookup",
+      "description": "Public constant-time slug resolver mapping URL slugs to invitation IDs.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "draft", "paused"]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["invitationId", "status", "expiresAt", "updatedAt"]
+    },
+    "CoupleAccess": {
+      "title": "CoupleAccess",
+      "description": "PII-isolated access mapping linking a couple login email to an invitation ID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "invitationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": ["couple"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "invitationId", "uid", "role", "updatedAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Tenant root storing bilingual Myanmar wedding invitation configuration, design, sections, events, and blessing accounts.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "draft", "paused"]
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["basic", "standard", "premium"]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "designId": {
+          "type": "string",
+          "enum": ["shwe-maroon", "emerald-champagne", "midnight-silver", "ivory-rosegold", "noir-deco"]
+        },
+        "paletteId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "customAccentColor": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "customSurfaceColors": {
+          "type": "object"
+        },
+        "autoApproveWishes": {
+          "type": "boolean"
+        },
+        "thankYouMode": {
+          "type": "boolean"
+        },
+        "visibleSections": {
+          "type": "object"
+        },
+        "content": {
+          "type": "object"
+        },
+        "events": {
+          "type": "array"
+        },
+        "giftAccounts": {
+          "type": "array"
+        },
+        "musicConfig": {
+          "type": "object"
+        },
+        "videoConfig": {
+          "type": "object"
+        },
+        "rsvpConfig": {
+          "type": "object"
+        },
+        "counters": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "ownerUid",
+        "status",
+        "plan",
+        "expiresAt",
+        "designId",
+        "paletteId",
+        "customAccentColor",
+        "autoApproveWishes",
+        "thankYouMode",
+        "visibleSections",
+        "content",
+        "events",
+        "giftAccounts",
+        "rsvpConfig",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuestRecord": {
+      "title": "GuestRecord",
+      "description": "Guest directory entry supporting personalized ?g= links, event group filtering, and table lookup.",
+      "type": "object",
+      "properties": {
+        "guestCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "maxSeats": {
+          "type": "integer"
+        },
+        "group": {
+          "type": "string",
+          "enum": ["all", "family", "friends", "vip", "colleagues"]
+        },
+        "tableNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "seatLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "rsvpStatus": {
+          "type": "string",
+          "enum": ["pending", "attending", "declined"]
+        },
+        "publicTableLookup": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "guestCode",
+        "name",
+        "maxSeats",
+        "group",
+        "tableNumber",
+        "seatLabel",
+        "rsvpStatus",
+        "publicTableLookup",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RsvpSubmission": {
+      "title": "RsvpSubmission",
+      "description": "Private guest RSVP submission containing attendance, seat count, phone, and dietary/note fields.",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "attending": {
+          "type": "boolean"
+        },
+        "seats": {
+          "type": "integer"
+        },
+        "mealChoice": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "guestCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "guestName",
+        "phone",
+        "attending",
+        "seats",
+        "mealChoice",
+        "notes",
+        "guestCode",
+        "ownerUid",
+        "createdAt"
+      ]
+    },
+    "WishEntry": {
+      "title": "WishEntry",
+      "description": "Guest Wishing Well message moderated by the couple.",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "relationship": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["guestName", "relationship", "message", "approved", "ownerUid", "createdAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Client-compressed WebP image asset (hero portrait, gallery photo, KBZPay QR, Wave QR).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["hero", "gallery", "kbzqr", "waveqr"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 240000
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["kind", "dataUrl", "caption", "sortOrder", "ownerUid", "createdAt"]
+    },
+    "CommercialOrder": {
+      "title": "CommercialOrder",
+      "description": "Admin-only commercial order and MMK payment ledger.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "coupleName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "loginEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["basic", "standard", "premium"]
+        },
+        "priceMmk": {
+          "type": "integer"
+        },
+        "paid": {
+          "type": "boolean"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invitationId",
+        "slug",
+        "coupleName",
+        "loginEmail",
+        "plan",
+        "priceMmk",
+        "paid",
+        "paymentMethod",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization registry."
+    },
+    "/slugs/{slug}": {
+      "schema": { "$ref": "#/entities/SlugLookup" },
+      "description": "Constant-time public slug resolver."
+    },
+    "/coupleAccess/{invitationId}": {
+      "schema": { "$ref": "#/entities/CoupleAccess" },
+      "description": "PII-isolated email-to-invitation access mapping."
+    },
+    "/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Couple invitation root document."
+    },
+    "/invitations/{invitationId}/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/GuestRecord" },
+      "description": "Guest directory and table assignment records."
+    },
+    "/invitations/{invitationId}/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/RsvpSubmission" },
+      "description": "Private guest RSVP submissions."
+    },
+    "/invitations/{invitationId}/wishes/{wishId}": {
+      "schema": { "$ref": "#/entities/WishEntry" },
+      "description": "Moderated Wishing Well messages."
+    },
+    "/invitations/{invitationId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Compressed WebP image assets."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CommercialOrder" },
+      "description": "Admin-only commercial MMK order ledger."
+    }
+  }
+}

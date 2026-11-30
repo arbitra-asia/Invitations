@@ -1,0 +1,878 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { User } from 'firebase/auth';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  CommercialOrder,
+  DesignId,
+  GuestGroup,
+  GuestRecord,
+  InvitationDoc,
+  InvitationStatus,
+  MediaAsset,
+  PlanTier,
+  RsvpSubmission,
+  WishEntry,
+} from '../types/invitation';
+import { DEFAULT_VISIBLE_SECTIONS, DESIGN_CATALOG, PLAN_DEFINITIONS } from '../utils/plans';
+import { DEMO_GUESTS, DEMO_INVITATIONS, DEMO_WISHES } from '../data/demoInvitations';
+
+function toIso(val: unknown): string {
+  if (!val) return new Date().toISOString();
+  if (val instanceof Timestamp) return val.toDate().toISOString();
+  if (typeof val === 'object' && val !== null && 'toDate' in val && typeof (val as { toDate: () => Date }).toDate === 'function') {
+    return (val as { toDate: () => Date }).toDate().toISOString();
+  }
+  if (typeof val === 'string') return val;
+  return new Date().toISOString();
+}
+
+function hydrateInvitation(id: string, data: Record<string, unknown>): InvitationDoc {
+  return {
+    id,
+    slug: String(data.slug || ''),
+    ownerUid: String(data.ownerUid || ''),
+    status: (data.status as InvitationStatus) || 'active',
+    plan: (data.plan as PlanTier) || 'basic',
+    expiresAt: toIso(data.expiresAt),
+    designId: (data.designId as DesignId) || 'shwe-maroon',
+    paletteId: String(data.paletteId || 'silk-garnet'),
+    customAccentColor: String(data.customAccentColor || ''),
+    customSurfaceColors: data.customSurfaceColors as InvitationDoc['customSurfaceColors'],
+    autoApproveWishes: Boolean(data.autoApproveWishes),
+    thankYouMode: Boolean(data.thankYouMode),
+    visibleSections: {
+      ...DEFAULT_VISIBLE_SECTIONS,
+      ...((data.visibleSections as Partial<InvitationDoc['visibleSections']>) || {}),
+    },
+    content: data.content as InvitationDoc['content'],
+    events: (data.events as InvitationDoc['events']) || [],
+    giftAccounts: (data.giftAccounts as InvitationDoc['giftAccounts']) || [],
+    musicConfig: data.musicConfig as InvitationDoc['musicConfig'],
+    videoConfig: data.videoConfig as InvitationDoc['videoConfig'],
+    rsvpConfig: data.rsvpConfig as InvitationDoc['rsvpConfig'],
+    counters: data.counters as InvitationDoc['counters'],
+    createdAt: toIso(data.createdAt),
+    updatedAt: toIso(data.updatedAt),
+  };
+}
+
+export async function resolveInvitationBySlug(slug: string): Promise<{
+  invitation: InvitationDoc | null;
+  statusReason?: 'not-found' | 'paused' | 'expired';
+}> {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(cleanSlug)) {
+    return { invitation: null, statusReason: 'not-found' };
+  }
+
+  try {
+    const slugSnap = await getDoc(doc(db, 'slugs', cleanSlug));
+    if (!slugSnap.exists()) {
+      return { invitation: null, statusReason: 'not-found' };
+    }
+    const slugData = slugSnap.data();
+    const expiresAtIso = toIso(slugData.expiresAt);
+    if (slugData.status !== 'active') {
+      return { invitation: null, statusReason: 'paused' };
+    }
+    if (new Date(expiresAtIso).getTime() < Date.now()) {
+      return { invitation: null, statusReason: 'expired' };
+    }
+
+    const invId = String(slugData.invitationId);
+    const invSnap = await getDoc(doc(db, 'invitations', invId));
+    if (!invSnap.exists()) {
+      return { invitation: null, statusReason: 'not-found' };
+    }
+
+    return { invitation: hydrateInvitation(invSnap.id, invSnap.data()) };
+  } catch (error) {
+    // Allow graceful fallback if Firestore rules block paused/draft read
+    console.warn('Slug lookup warning:', error);
+    return { invitation: null, statusReason: 'not-found' };
+  }
+}
+
+export async function fetchPublicInvitationBundles(invitationId: string, guestCode?: string): Promise<{
+  media: MediaAsset[];
+  wishes: WishEntry[];
+  matchedGuest: GuestRecord | null;
+  publicGuests: GuestRecord[];
+}> {
+  const media: MediaAsset[] = [];
+  const wishes: WishEntry[] = [];
+  const publicGuests: GuestRecord[] = [];
+  let matchedGuest: GuestRecord | null = null;
+
+  try {
+    const mediaSnap = await getDocs(collection(db, 'invitations', invitationId, 'media'));
+    mediaSnap.forEach((d) => {
+      const m = d.data();
+      media.push({
+        id: d.id,
+        kind: m.kind,
+        dataUrl: m.dataUrl,
+        caption: m.caption || '',
+        sortOrder: Number(m.sortOrder || 0),
+        ownerUid: m.ownerUid || '',
+        createdAt: toIso(m.createdAt),
+      });
+    });
+    media.sort((a, b) => a.sortOrder - b.sortOrder);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `invitations/${invitationId}/media`);
+  }
+
+  try {
+    const wishesQ = query(
+      collection(db, 'invitations', invitationId, 'wishes'),
+      where('approved', '==', true)
+    );
+    const wishesSnap = await getDocs(wishesQ);
+    wishesSnap.forEach((d) => {
+      const w = d.data();
+      wishes.push({
+        id: d.id,
+        guestName: w.guestName,
+        relationship: w.relationship || '',
+        message: w.message,
+        approved: Boolean(w.approved),
+        ownerUid: w.ownerUid || '',
+        createdAt: toIso(w.createdAt),
+      });
+    });
+    wishes.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `invitations/${invitationId}/wishes`);
+  }
+
+  if (guestCode) {
+    const cleanCode = guestCode.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    if (cleanCode) {
+      try {
+        const gSnap = await getDoc(doc(db, 'invitations', invitationId, 'guests', cleanCode));
+        if (gSnap.exists()) {
+          const g = gSnap.data();
+          matchedGuest = {
+            id: gSnap.id,
+            guestCode: g.guestCode,
+            name: g.name,
+            maxSeats: Number(g.maxSeats || 2),
+            group: (g.group as GuestGroup) || 'all',
+            tableNumber: g.tableNumber || '',
+            seatLabel: g.seatLabel || '',
+            rsvpStatus: g.rsvpStatus || 'pending',
+            publicTableLookup: Boolean(g.publicTableLookup),
+            ownerUid: g.ownerUid || '',
+          };
+        }
+      } catch (error) {
+        console.warn('Guest code lookup skipped:', error);
+      }
+    }
+  }
+
+  try {
+    const guestsQ = query(
+      collection(db, 'invitations', invitationId, 'guests'),
+      where('publicTableLookup', '==', true)
+    );
+    const guestsSnap = await getDocs(guestsQ);
+    guestsSnap.forEach((d) => {
+      const g = d.data();
+      publicGuests.push({
+        id: d.id,
+        guestCode: g.guestCode,
+        name: g.name,
+        maxSeats: Number(g.maxSeats || 2),
+        group: (g.group as GuestGroup) || 'all',
+        tableNumber: g.tableNumber || '',
+        seatLabel: g.seatLabel || '',
+        rsvpStatus: g.rsvpStatus || 'pending',
+        publicTableLookup: Boolean(g.publicTableLookup),
+        ownerUid: g.ownerUid || '',
+      });
+    });
+  } catch (error) {
+    console.warn('Table lookup skipped:', error);
+  }
+
+  return { media, wishes, matchedGuest, publicGuests };
+}
+
+export async function submitGuestRsvp(
+  invitationId: string,
+  ownerUid: string,
+  payload: {
+    guestName: string;
+    phone: string;
+    attending: boolean;
+    seats: number;
+    mealChoice: string;
+    notes: string;
+    guestCode: string;
+  }
+): Promise<string> {
+  const rsvpId = `rsvp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const path = `invitations/${invitationId}/rsvps/${rsvpId}`;
+  try {
+    await setDoc(doc(db, 'invitations', invitationId, 'rsvps', rsvpId), {
+      guestName: payload.guestName.trim().slice(0, 120),
+      phone: payload.phone.trim().slice(0, 40),
+      attending: Boolean(payload.attending),
+      seats: Math.max(0, Math.min(20, Math.round(payload.seats))),
+      mealChoice: payload.mealChoice.trim().slice(0, 80),
+      notes: payload.notes.trim().slice(0, 500),
+      guestCode: payload.guestCode.trim().slice(0, 64),
+      ownerUid: ownerUid || '',
+      createdAt: serverTimestamp(),
+    });
+    return rsvpId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function submitGuestWish(
+  invitationId: string,
+  ownerUid: string,
+  autoApprove: boolean,
+  payload: {
+    guestName: string;
+    relationship: string;
+    message: string;
+  }
+): Promise<WishEntry> {
+  const wishId = `wish_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const path = `invitations/${invitationId}/wishes/${wishId}`;
+  try {
+    await setDoc(doc(db, 'invitations', invitationId, 'wishes', wishId), {
+      guestName: payload.guestName.trim().slice(0, 100),
+      relationship: payload.relationship.trim().slice(0, 80),
+      message: payload.message.trim().slice(0, 600),
+      approved: Boolean(autoApprove),
+      ownerUid: ownerUid || '',
+      createdAt: serverTimestamp(),
+    });
+    return {
+      id: wishId,
+      guestName: payload.guestName.trim(),
+      relationship: payload.relationship.trim(),
+      message: payload.message.trim(),
+      approved: Boolean(autoApprove),
+      ownerUid,
+      createdAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function findCoupleInvitations(user: User, isAdminUser: boolean): Promise<InvitationDoc[]> {
+  if (!user.emailVerified && !isAdminUser) {
+    return [];
+  }
+
+  const results = new Map<string, InvitationDoc>();
+
+  if (isAdminUser) {
+    try {
+      const snap = await getDocs(collection(db, 'invitations'));
+      snap.forEach((d) => results.set(d.id, hydrateInvitation(d.id, d.data())));
+      return Array.from(results.values());
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'invitations');
+    }
+  }
+
+  // 1. Check coupleAccess by email to claim any newly provisioned invitations
+  if (user.email) {
+    try {
+      const accessQ = query(collection(db, 'coupleAccess'), where('email', '==', user.email.toLowerCase()));
+      const accessSnap = await getDocs(accessQ);
+      for (const accessDoc of accessSnap.docs) {
+        const accessData = accessDoc.data();
+        const invId = String(accessData.invitationId);
+        if (!accessData.uid) {
+          await updateDoc(doc(db, 'coupleAccess', accessDoc.id), {
+            uid: user.uid,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        const invSnap = await getDoc(doc(db, 'invitations', invId));
+        if (invSnap.exists()) {
+          const invData = invSnap.data();
+          if (!invData.ownerUid) {
+            await updateDoc(doc(db, 'invitations', invId), {
+              ownerUid: user.uid,
+              updatedAt: serverTimestamp(),
+            });
+            invData.ownerUid = user.uid;
+          }
+          results.set(invSnap.id, hydrateInvitation(invSnap.id, invData));
+        }
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'coupleAccess');
+    }
+  }
+
+  // 2. Also list invitations directly owned by user.uid
+  try {
+    const ownedQ = query(collection(db, 'invitations'), where('ownerUid', '==', user.uid));
+    const ownedSnap = await getDocs(ownedQ);
+    ownedSnap.forEach((d) => results.set(d.id, hydrateInvitation(d.id, d.data())));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'invitations');
+  }
+
+  return Array.from(results.values());
+}
+
+export async function fetchStudioSubcollections(
+  invitationId: string,
+  ownerUid: string,
+  isAdminUser: boolean
+): Promise<{
+  guests: GuestRecord[];
+  rsvps: RsvpSubmission[];
+  wishes: WishEntry[];
+  media: MediaAsset[];
+}> {
+  const guests: GuestRecord[] = [];
+  const rsvps: RsvpSubmission[] = [];
+  const wishes: WishEntry[] = [];
+  const media: MediaAsset[] = [];
+
+  try {
+    const gQuery = isAdminUser
+      ? collection(db, 'invitations', invitationId, 'guests')
+      : query(collection(db, 'invitations', invitationId, 'guests'), where('ownerUid', '==', ownerUid));
+    const gSnap = await getDocs(gQuery);
+    gSnap.forEach((d) => {
+      const g = d.data();
+      guests.push({
+        id: d.id,
+        guestCode: g.guestCode,
+        name: g.name,
+        maxSeats: Number(g.maxSeats || 1),
+        group: (g.group as GuestGroup) || 'all',
+        tableNumber: g.tableNumber || '',
+        seatLabel: g.seatLabel || '',
+        rsvpStatus: g.rsvpStatus || 'pending',
+        publicTableLookup: Boolean(g.publicTableLookup),
+        ownerUid: g.ownerUid || '',
+        createdAt: toIso(g.createdAt),
+      });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `invitations/${invitationId}/guests`);
+  }
+
+  try {
+    const rQuery = isAdminUser
+      ? collection(db, 'invitations', invitationId, 'rsvps')
+      : query(collection(db, 'invitations', invitationId, 'rsvps'), where('ownerUid', '==', ownerUid));
+    const rSnap = await getDocs(rQuery);
+    rSnap.forEach((d) => {
+      const r = d.data();
+      rsvps.push({
+        id: d.id,
+        guestName: r.guestName,
+        phone: r.phone || '',
+        attending: Boolean(r.attending),
+        seats: Number(r.seats || 0),
+        mealChoice: r.mealChoice || '',
+        notes: r.notes || '',
+        guestCode: r.guestCode || '',
+        ownerUid: r.ownerUid || '',
+        createdAt: toIso(r.createdAt),
+      });
+    });
+    rsvps.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `invitations/${invitationId}/rsvps`);
+  }
+
+  try {
+    const wQuery = isAdminUser
+      ? collection(db, 'invitations', invitationId, 'wishes')
+      : query(collection(db, 'invitations', invitationId, 'wishes'), where('ownerUid', '==', ownerUid));
+    const wSnap = await getDocs(wQuery);
+    wSnap.forEach((d) => {
+      const w = d.data();
+      wishes.push({
+        id: d.id,
+        guestName: w.guestName,
+        relationship: w.relationship || '',
+        message: w.message,
+        approved: Boolean(w.approved),
+        ownerUid: w.ownerUid || '',
+        createdAt: toIso(w.createdAt),
+      });
+    });
+    wishes.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `invitations/${invitationId}/wishes`);
+  }
+
+  try {
+    const mSnap = await getDocs(collection(db, 'invitations', invitationId, 'media'));
+    mSnap.forEach((d) => {
+      const m = d.data();
+      media.push({
+        id: d.id,
+        kind: m.kind,
+        dataUrl: m.dataUrl,
+        caption: m.caption || '',
+        sortOrder: Number(m.sortOrder || 0),
+        ownerUid: m.ownerUid || '',
+        createdAt: toIso(m.createdAt),
+      });
+    });
+    media.sort((a, b) => a.sortOrder - b.sortOrder);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `invitations/${invitationId}/media`);
+  }
+
+  return { guests, rsvps, wishes, media };
+}
+
+export async function saveCoupleInvitation(invitation: InvitationDoc): Promise<void> {
+  const path = `invitations/${invitation.id}`;
+  try {
+    const planRules = PLAN_DEFINITIONS[invitation.plan];
+    const safeDesignId = planRules.allowedDesigns.includes(invitation.designId)
+      ? invitation.designId
+      : 'shwe-maroon';
+
+    await updateDoc(doc(db, 'invitations', invitation.id), {
+      designId: safeDesignId,
+      paletteId: invitation.paletteId,
+      customAccentColor: invitation.customAccentColor || '',
+      ...(invitation.customSurfaceColors ? { customSurfaceColors: invitation.customSurfaceColors } : {}),
+      autoApproveWishes: Boolean(invitation.autoApproveWishes),
+      thankYouMode: planRules.thankYouMode ? Boolean(invitation.thankYouMode) : false,
+      visibleSections: invitation.visibleSections,
+      content: invitation.content,
+      events: invitation.events.slice(0, planRules.maxEvents),
+      giftAccounts: invitation.giftAccounts.slice(0, 6),
+      musicConfig: invitation.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
+      videoConfig: invitation.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
+      rsvpConfig: invitation.rsvpConfig,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function addGuestsBatch(
+  invitationId: string,
+  ownerUid: string,
+  entries: Array<{ name: string; maxSeats: number; group: GuestGroup; tableNumber: string }>
+): Promise<GuestRecord[]> {
+  const created: GuestRecord[] = [];
+  const batch = writeBatch(db);
+
+  entries.forEach((entry, idx) => {
+    const baseCode = entry.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 28) || 'guest';
+    const guestCode = `${baseCode}-${Math.random().toString(36).slice(2, 6)}${idx}`;
+    const ref = doc(db, 'invitations', invitationId, 'guests', guestCode);
+    batch.set(ref, {
+      guestCode,
+      name: entry.name.trim().slice(0, 120),
+      maxSeats: Math.max(1, Math.min(20, entry.maxSeats || 2)),
+      group: entry.group,
+      tableNumber: entry.tableNumber.trim().slice(0, 40),
+      seatLabel: '',
+      rsvpStatus: 'pending',
+      publicTableLookup: true,
+      ownerUid: ownerUid || '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    created.push({
+      id: guestCode,
+      guestCode,
+      name: entry.name.trim(),
+      maxSeats: entry.maxSeats || 2,
+      group: entry.group,
+      tableNumber: entry.tableNumber.trim(),
+      seatLabel: '',
+      rsvpStatus: 'pending',
+      publicTableLookup: true,
+      ownerUid: ownerUid || '',
+    });
+  });
+
+  try {
+    await batch.commit();
+    return created;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `invitations/${invitationId}/guests`);
+  }
+}
+
+export async function deleteGuestRecord(invitationId: string, guestId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'invitations', invitationId, 'guests', guestId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `invitations/${invitationId}/guests/${guestId}`);
+  }
+}
+
+export async function updateWishApproval(invitationId: string, wishId: string, approved: boolean): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'invitations', invitationId, 'wishes', wishId), { approved });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invitations/${invitationId}/wishes/${wishId}`);
+  }
+}
+
+export async function removeWishEntry(invitationId: string, wishId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'invitations', invitationId, 'wishes', wishId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `invitations/${invitationId}/wishes/${wishId}`);
+  }
+}
+
+export async function saveMediaAsset(
+  invitationId: string,
+  ownerUid: string,
+  asset: { kind: MediaAsset['kind']; dataUrl: string; caption: string; sortOrder: number }
+): Promise<MediaAsset> {
+  const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  try {
+    await setDoc(doc(db, 'invitations', invitationId, 'media', mediaId), {
+      kind: asset.kind,
+      dataUrl: asset.dataUrl,
+      caption: asset.caption.slice(0, 160),
+      sortOrder: asset.sortOrder,
+      ownerUid: ownerUid || '',
+      createdAt: serverTimestamp(),
+    });
+    return {
+      id: mediaId,
+      kind: asset.kind,
+      dataUrl: asset.dataUrl,
+      caption: asset.caption,
+      sortOrder: asset.sortOrder,
+      ownerUid,
+      createdAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `invitations/${invitationId}/media/${mediaId}`);
+  }
+}
+
+export async function removeMediaAsset(invitationId: string, mediaId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'invitations', invitationId, 'media', mediaId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `invitations/${invitationId}/media/${mediaId}`);
+  }
+}
+
+// --- Admin Console Services ---
+export async function fetchAllAdminOrders(): Promise<CommercialOrder[]> {
+  try {
+    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const o = d.data();
+      return {
+        id: d.id,
+        invitationId: o.invitationId,
+        slug: o.slug,
+        coupleName: o.coupleName,
+        loginEmail: o.loginEmail,
+        plan: o.plan as PlanTier,
+        priceMmk: Number(o.priceMmk || 0),
+        paid: Boolean(o.paid),
+        paymentMethod: o.paymentMethod || 'KBZPay',
+        expiresAt: toIso(o.expiresAt),
+        createdAt: toIso(o.createdAt),
+        updatedAt: toIso(o.updatedAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'orders');
+  }
+}
+
+export async function provisionCoupleTenant(input: {
+  slug: string;
+  loginEmail: string;
+  coupleName: string;
+  plan: PlanTier;
+  priceMmk: number;
+  expiresAtIso: string;
+  designId: DesignId;
+  paymentMethod?: string;
+  templateSource?: InvitationDoc;
+  ownerUidOverride?: string;
+}): Promise<{ invitationId: string; orderId: string }> {
+  const cleanSlug = input.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  const invitationId = `inv_${cleanSlug}_${Math.random().toString(36).slice(2, 6)}`;
+  const orderId = `ord_${cleanSlug}_${Math.random().toString(36).slice(2, 6)}`;
+  const expiresTs = Timestamp.fromDate(new Date(input.expiresAtIso));
+  const baseTemplate = input.templateSource || DEMO_INVITATIONS[input.designId];
+  const palette = DESIGN_CATALOG[input.designId].palettes[0];
+
+  const batch = writeBatch(db);
+
+  batch.set(doc(db, 'invitations', invitationId), {
+    slug: cleanSlug,
+    ownerUid: input.ownerUidOverride || '',
+    status: 'active',
+    plan: input.plan,
+    expiresAt: expiresTs,
+    designId: input.designId,
+    paletteId: baseTemplate.paletteId || palette.id,
+    customAccentColor: baseTemplate.customAccentColor || palette.accent,
+    autoApproveWishes: baseTemplate.autoApproveWishes ?? true,
+    thankYouMode: false,
+    visibleSections: baseTemplate.visibleSections || { ...DEFAULT_VISIBLE_SECTIONS },
+    content: baseTemplate.content,
+    events: baseTemplate.events,
+    giftAccounts: baseTemplate.giftAccounts,
+    musicConfig: baseTemplate.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
+    videoConfig: baseTemplate.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
+    rsvpConfig: baseTemplate.rsvpConfig,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(doc(db, 'slugs', cleanSlug), {
+    invitationId,
+    status: 'active',
+    expiresAt: expiresTs,
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(doc(db, 'coupleAccess', invitationId), {
+    email: input.loginEmail.trim().toLowerCase(),
+    invitationId,
+    uid: input.ownerUidOverride || '',
+    role: 'couple',
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(doc(db, 'orders', orderId), {
+    invitationId,
+    slug: cleanSlug,
+    coupleName: input.coupleName.trim().slice(0, 140),
+    loginEmail: input.loginEmail.trim().toLowerCase(),
+    plan: input.plan,
+    priceMmk: Math.round(input.priceMmk),
+    paid: false,
+    paymentMethod: input.paymentMethod || 'KBZPay',
+    expiresAt: expiresTs,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return { invitationId, orderId };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `orders/${orderId}`);
+  }
+}
+
+export async function toggleOrderPaidStatus(orderId: string, paid: boolean): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      paid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+  }
+}
+
+export async function extendOrderExpiry(
+  orderId: string,
+  invitationId: string,
+  slug: string,
+  currentExpiryIso: string,
+  days = 30
+): Promise<string> {
+  const baseDate = new Date(currentExpiryIso);
+  const start = baseDate.getTime() > Date.now() ? baseDate : new Date();
+  const next = new Date(start.getTime() + days * 24 * 60 * 60 * 1000);
+  const nextTs = Timestamp.fromDate(next);
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'orders', orderId), { expiresAt: nextTs, updatedAt: serverTimestamp() });
+  batch.update(doc(db, 'invitations', invitationId), { expiresAt: nextTs, updatedAt: serverTimestamp() });
+  batch.update(doc(db, 'slugs', slug), { expiresAt: nextTs, updatedAt: serverTimestamp() });
+
+  try {
+    await batch.commit();
+    return next.toISOString();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+  }
+}
+
+export async function updateInvitationStatusAndPlan(
+  orderId: string,
+  invitationId: string,
+  slug: string,
+  updates: { status?: InvitationStatus; plan?: PlanTier }
+): Promise<void> {
+  const batch = writeBatch(db);
+  const invPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  const slugPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  const ordPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+
+  if (updates.status) {
+    invPatch.status = updates.status;
+    slugPatch.status = updates.status;
+  }
+  if (updates.plan) {
+    invPatch.plan = updates.plan;
+    ordPatch.plan = updates.plan;
+    ordPatch.priceMmk = PLAN_DEFINITIONS[updates.plan].priceMmk;
+  }
+
+  batch.update(doc(db, 'invitations', invitationId), invPatch);
+  if (updates.status) {
+    batch.update(doc(db, 'slugs', slug), slugPatch);
+  }
+  if (updates.plan) {
+    batch.update(doc(db, 'orders', orderId), ordPatch);
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invitations/${invitationId}`);
+  }
+}
+
+export async function seedFiveDemoCouples(adminUid: string, adminEmail: string): Promise<number> {
+  const designs = Object.keys(DEMO_INVITATIONS) as DesignId[];
+  let count = 0;
+
+  for (const designId of designs) {
+    const demo = DEMO_INVITATIONS[designId];
+    const existingSlug = await getDoc(doc(db, 'slugs', demo.slug));
+    if (existingSlug.exists()) {
+      continue;
+    }
+
+    const invId = `inv_${demo.slug}`;
+    const orderId = `ord_${demo.slug}`;
+    const expiresTs = Timestamp.fromDate(new Date(Date.now() + 180 * 24 * 60 * 60 * 1000));
+    const batch = writeBatch(db);
+
+    batch.set(doc(db, 'invitations', invId), {
+      slug: demo.slug,
+      ownerUid: adminUid,
+      status: 'active',
+      plan: 'premium',
+      expiresAt: expiresTs,
+      designId: demo.designId,
+      paletteId: demo.paletteId,
+      customAccentColor: demo.customAccentColor,
+      autoApproveWishes: true,
+      thankYouMode: false,
+      visibleSections: demo.visibleSections,
+      content: demo.content,
+      events: demo.events,
+      giftAccounts: demo.giftAccounts,
+      musicConfig: demo.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
+      rsvpConfig: demo.rsvpConfig,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'slugs', demo.slug), {
+      invitationId: invId,
+      status: 'active',
+      expiresAt: expiresTs,
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'coupleAccess', invId), {
+      email: adminEmail.toLowerCase(),
+      invitationId: invId,
+      uid: adminUid,
+      role: 'couple',
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'orders', orderId), {
+      invitationId: invId,
+      slug: demo.slug,
+      coupleName: `${demo.content.en.groomName} & ${demo.content.en.brideName}`,
+      loginEmail: adminEmail.toLowerCase(),
+      plan: 'premium',
+      priceMmk: PLAN_DEFINITIONS.premium.priceMmk,
+      paid: true,
+      paymentMethod: 'Demo Seed',
+      expiresAt: expiresTs,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    DEMO_GUESTS.forEach((g) => {
+      batch.set(doc(db, 'invitations', invId, 'guests', g.guestCode), {
+        guestCode: g.guestCode,
+        name: g.name,
+        maxSeats: g.maxSeats,
+        group: g.group,
+        tableNumber: g.tableNumber,
+        seatLabel: g.seatLabel,
+        rsvpStatus: g.rsvpStatus,
+        publicTableLookup: true,
+        ownerUid: adminUid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    DEMO_WISHES.forEach((w, idx) => {
+      batch.set(doc(db, 'invitations', invId, 'wishes', `seed_wish_${idx + 1}`), {
+        guestName: w.guestName,
+        relationship: w.relationship,
+        message: w.message,
+        approved: true,
+        ownerUid: adminUid,
+        createdAt: serverTimestamp(),
+      });
+    });
+
+    try {
+      await batch.commit();
+      count += 1;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `invitations/${invId}`);
+    }
+  }
+
+  return count;
+}

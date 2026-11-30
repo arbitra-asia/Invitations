@@ -1,0 +1,1086 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Calendar,
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  MapPin,
+  Music,
+  Pause,
+  Search,
+  Video,
+} from 'lucide-react';
+import {
+  DesignId,
+  GuestRecord,
+  InvitationDoc,
+  Language,
+  MediaAsset,
+  WishEntry,
+} from '../../types/invitation';
+import { DesignPalette, PLAN_DEFINITIONS } from '../../utils/plans';
+import { downloadEventsIcs } from '../../utils/media';
+import { startGentleChime, stopGentleChime } from '../../utils/audio';
+import { submitGuestRsvp, submitGuestWish } from '../../services/firestoreService';
+import { SectionOrnamentDivider } from './Ornaments';
+
+interface InvitationSectionsProps {
+  invitation: InvitationDoc;
+  palette: DesignPalette;
+  language: Language;
+  onLanguageChange: (lang: Language) => void;
+  media: MediaAsset[];
+  wishes: WishEntry[];
+  onWishAdded: (wish: WishEntry) => void;
+  matchedGuest: GuestRecord | null;
+  publicGuests: GuestRecord[];
+  isDemoMode?: boolean;
+  displayClass: string;
+  bodyClass: string;
+}
+
+export const InvitationTopUtilityBar: React.FC<{
+  language: Language;
+  onLanguageChange: (lang: Language) => void;
+  invitation: InvitationDoc;
+  palette: DesignPalette;
+}> = ({ language, onLanguageChange, invitation, palette }) => {
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const plan = PLAN_DEFINITIONS[invitation.plan];
+  const showMusic = invitation.visibleSections.music && plan.musicAndVideo;
+
+  useEffect(() => {
+    return () => {
+      stopGentleChime();
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
+
+  const toggleAudio = () => {
+    if (playing) {
+      stopGentleChime();
+      if (audioRef.current) audioRef.current.pause();
+      setPlaying(false);
+    } else {
+      if (invitation.musicConfig?.mode === 'url' && invitation.musicConfig.audioUrl) {
+        if (!audioRef.current) {
+          audioRef.current = new Audio(invitation.musicConfig.audioUrl);
+          audioRef.current.loop = true;
+        }
+        audioRef.current.play().catch(() => startGentleChime());
+      } else {
+        startGentleChime();
+      }
+      setPlaying(true);
+    }
+  };
+
+  return (
+    <div
+      className="sticky top-0 z-30 border-b backdrop-blur-md"
+      style={{
+        backgroundColor: `${palette.bg}E8`,
+        borderColor: `${palette.accent}33`,
+      }}
+    >
+      <div className="mx-auto max-w-4xl px-4 h-14 flex items-center justify-between gap-3">
+        <span className="text-xs sm:text-sm font-medium tracking-wider truncate" style={{ color: palette.accent }}>
+          {invitation.content[language].monogramLetters}
+        </span>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {showMusic && (
+            <button
+              type="button"
+              onClick={toggleAudio}
+              className="min-h-[40px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-opacity hover:opacity-85 whitespace-nowrap cursor-pointer"
+              style={{
+                borderColor: `${palette.accent}55`,
+                color: palette.text,
+              }}
+              aria-label={playing ? 'Pause music' : 'Play music'}
+            >
+              {playing ? <Pause className="w-3.5 h-3.5" /> : <Music className="w-3.5 h-3.5" />}
+              <span>{playing ? (language === 'my' ? 'ပိတ်ရန်' : 'Pause') : (language === 'my' ? 'တေးသံ' : 'Music')}</span>
+            </button>
+          )}
+
+          <div
+            className="inline-flex rounded-lg p-0.5 border"
+            style={{ borderColor: `${palette.accent}44`, backgroundColor: palette.surface }}
+          >
+            <button
+              type="button"
+              onClick={() => onLanguageChange('en')}
+              className="min-h-[36px] px-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              style={
+                language === 'en'
+                  ? { backgroundColor: palette.accent, color: palette.accentText }
+                  : { color: palette.muted }
+              }
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => onLanguageChange('my')}
+              className="min-h-[36px] px-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              style={
+                language === 'my'
+                  ? { backgroundColor: palette.accent, color: palette.accentText }
+                  : { color: palette.muted }
+              }
+            >
+              မြန်မာ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const InvitationSections: React.FC<InvitationSectionsProps> = ({
+  invitation,
+  palette,
+  language,
+  media,
+  wishes,
+  onWishAdded,
+  matchedGuest,
+  publicGuests,
+  isDemoMode = false,
+  displayClass,
+  bodyClass,
+}) => {
+  const c = invitation.content[language];
+  const plan = PLAN_DEFINITIONS[invitation.plan];
+  const vis = invitation.visibleSections;
+  const designId: DesignId = invitation.designId;
+
+  // Countdown timer
+  const targetTimestamp = useMemo(() => {
+    const firstEvent = invitation.events[0]?.dateTimeIso;
+    const t = firstEvent ? new Date(firstEvent).getTime() : Date.now() + 30 * 86400000;
+    return Number.isNaN(t) ? Date.now() + 30 * 86400000 : t;
+  }, [invitation.events]);
+
+  const [countdown, setCountdown] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
+  useEffect(() => {
+    const update = () => {
+      const diff = Math.max(0, targetTimestamp - Date.now());
+      setCountdown({
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff / 3600000) % 24),
+        mins: Math.floor((diff / 60000) % 60),
+        secs: Math.floor((diff / 1000) % 60),
+      });
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [targetTimestamp]);
+
+  // Event group filter
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const visibleEvents = useMemo(() => {
+    const capped = invitation.events.slice(0, plan.maxEvents);
+    if (!matchedGuest || showAllEvents || matchedGuest.group === 'all') {
+      return capped;
+    }
+    const filtered = capped.filter(
+      (ev) => ev.targetGroups.includes('all') || ev.targetGroups.includes(matchedGuest.group)
+    );
+    return filtered.length > 0 ? filtered : capped;
+  }, [invitation.events, matchedGuest, plan.maxEvents, showAllEvents]);
+
+  // FAQ accordion
+  const [openFaqId, setOpenFaqId] = useState<string | null>(c.faqItems[0]?.id || null);
+
+  // Table lookup
+  const [tableQuery, setTableQuery] = useState('');
+  const tableMatches = useMemo(() => {
+    const q = tableQuery.trim().toLowerCase();
+    if (!q) return [];
+    return publicGuests.filter((g) => g.name.toLowerCase().includes(q)).slice(0, 6);
+  }, [publicGuests, tableQuery]);
+
+  // Gift copy toast
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyAccountNumber = (id: string, num: string) => {
+    navigator.clipboard.writeText(num.replace(/\s+/g, '')).catch(() => undefined);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  // Gallery photos (respecting plan photoCap)
+  const galleryAssets = useMemo(
+    () => media.filter((m) => m.kind === 'gallery').slice(0, plan.photoCap),
+    [media, plan.photoCap]
+  );
+  const kbzQr = media.find((m) => m.kind === 'kbzqr');
+  const waveQr = media.find((m) => m.kind === 'waveqr');
+
+  // Wishing Well state
+  const [wishName, setWishName] = useState(matchedGuest?.name || '');
+  const [wishRelation, setWishRelation] = useState('');
+  const [wishMessage, setWishMessage] = useState('');
+  const [wishSubmitting, setWishSubmitting] = useState(false);
+  const [wishFeedback, setWishFeedback] = useState('');
+
+  const handleWishSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wishName.trim() || !wishMessage.trim()) return;
+    setWishSubmitting(true);
+    setWishFeedback('');
+    try {
+      if (isDemoMode) {
+        onWishAdded({
+          id: `demo_${Date.now()}`,
+          guestName: wishName.trim(),
+          relationship: wishRelation.trim(),
+          message: wishMessage.trim(),
+          approved: true,
+          ownerUid: '',
+          createdAt: new Date().toISOString(),
+        });
+        setWishFeedback(
+          language === 'my'
+            ? 'မင်္ဂလာဆုမွန်ကောင်း ပေးပို့ပြီးပါပြီ။'
+            : 'Your blessing has been posted to the Wishing Well.'
+        );
+      } else {
+        const added = await submitGuestWish(
+          invitation.id,
+          invitation.ownerUid,
+          invitation.autoApproveWishes,
+          {
+            guestName: wishName,
+            relationship: wishRelation,
+            message: wishMessage,
+          }
+        );
+        if (added.approved) {
+          onWishAdded(added);
+        }
+        setWishFeedback(
+          invitation.autoApproveWishes
+            ? language === 'my'
+              ? 'မင်္ဂလာဆုမွန်ကောင်း ပေးပို့ပြီးပါပြီ။'
+              : 'Your blessing has been posted to the Wishing Well.'
+            : language === 'my'
+              ? 'ဆုမွန်ကောင်း လက်ခံရရှိပါပြီ။ စိစစ်ပြီးနောက် ဖော်ပြပေးပါမည်။'
+              : 'Thank you! Your blessing has been received for the couple.'
+        );
+      }
+      setWishMessage('');
+      setWishRelation('');
+    } catch {
+      setWishFeedback(
+        language === 'my' ? 'ပေးပို့မှု မအောင်မြင်ပါ။ ထပ်မံကြိုးစားပါ။' : 'Could not send blessing. Please try again.'
+      );
+    } finally {
+      setWishSubmitting(false);
+    }
+  };
+
+  // RSVP state
+  const maxParty = matchedGuest?.maxSeats || invitation.rsvpConfig.maxPartySize || 5;
+  const [rsvpName, setRsvpName] = useState(matchedGuest?.name || '');
+  const [rsvpPhone, setRsvpPhone] = useState('');
+  const [rsvpAttending, setRsvpAttending] = useState(true);
+  const [rsvpSeats, setRsvpSeats] = useState(Math.min(2, maxParty));
+  const [rsvpMeal, setRsvpMeal] = useState('Standard');
+  const [rsvpNotes, setRsvpNotes] = useState('');
+  const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
+  const [rsvpSuccess, setRsvpSuccess] = useState(false);
+  const [rsvpError, setRsvpError] = useState('');
+
+  const deadlinePassed = useMemo(() => {
+    if (!invitation.rsvpConfig.deadlineIso) return false;
+    const d = new Date(invitation.rsvpConfig.deadlineIso);
+    if (Number.isNaN(d.getTime())) return false;
+    return Date.now() > d.getTime() + 86400000;
+  }, [invitation.rsvpConfig.deadlineIso]);
+
+  const handleRsvpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rsvpName.trim()) {
+      setRsvpError(language === 'my' ? 'အမည် ဖြည့်သွင်းပါ။' : 'Please enter your name.');
+      return;
+    }
+    setRsvpSubmitting(true);
+    setRsvpError('');
+    try {
+      if (!isDemoMode) {
+        await submitGuestRsvp(invitation.id, invitation.ownerUid, {
+          guestName: rsvpName,
+          phone: rsvpPhone,
+          attending: rsvpAttending,
+          seats: rsvpAttending ? rsvpSeats : 0,
+          mealChoice: invitation.rsvpConfig.askMeal ? rsvpMeal : '',
+          notes: invitation.rsvpConfig.askNotes ? rsvpNotes : '',
+          guestCode: matchedGuest?.guestCode || '',
+        });
+      }
+      setRsvpSuccess(true);
+    } catch {
+      setRsvpError(
+        language === 'my' ? 'စာရင်းပေးသွင်းမှု မအောင်မြင်ပါ။' : 'Unable to submit RSVP right now. Please try again.'
+      );
+    } finally {
+      setRsvpSubmitting(false);
+    }
+  };
+
+  return (
+    <div className={`mx-auto max-w-3xl px-5 pb-24 space-y-10 ${bodyClass}`}>
+      {/* Thank You Mode Banner */}
+      {invitation.thankYouMode && plan.thankYouMode && (
+        <section
+          className="rounded-2xl border p-6 text-center"
+          style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}55` }}
+        >
+          <p className="text-xs uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
+            {language === 'my' ? 'ကျေးဇူးတင်လွှာ' : 'With Gratitude'}
+          </p>
+          <p className={`mt-3 text-base sm:text-lg ${language === 'my' ? 'my-prose' : ''}`}>
+            {c.thankYouMessage}
+          </p>
+        </section>
+      )}
+
+      {/* Personalized Guest Banner */}
+      {matchedGuest && plan.personalizedLinks && (
+        <section
+          className="rounded-2xl border p-5 sm:p-6 text-center"
+          style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}66` }}
+        >
+          <p className="text-xs uppercase tracking-[0.18em]" style={{ color: palette.accent }}>
+            {language === 'my' ? 'အထူးဖိတ်ကြားလွှာ' : 'Personal Invitation'}
+          </p>
+          <h2 className={`mt-1.5 text-xl font-semibold ${displayClass}`}>{matchedGuest.name}</h2>
+          <p className="mt-1.5 text-sm" style={{ color: palette.muted }}>
+            {language === 'my'
+              ? `သတ်မှတ်ထိုင်ခုံ - ${matchedGuest.maxSeats} နေရာ${matchedGuest.tableNumber ? ` · စားပွဲ ${matchedGuest.tableNumber}` : ''}`
+              : `Reserved Seats: ${matchedGuest.maxSeats}${matchedGuest.tableNumber ? ` · ${matchedGuest.tableNumber}` : ''}`}
+          </p>
+        </section>
+      )}
+
+      {/* Countdown */}
+      {vis.countdown && (
+        <section className="text-center pt-2">
+          <p className="text-xs uppercase tracking-[0.22em]" style={{ color: palette.muted }}>
+            {language === 'my' ? 'မင်္ဂလာရက်မြတ်သို့' : 'Counting Down To Our Day'}
+          </p>
+          <div className="mt-4 grid grid-cols-4 gap-3 max-w-md mx-auto">
+            {[
+              { val: countdown.days, label: language === 'my' ? 'ရက်' : 'Days' },
+              { val: countdown.hours, label: language === 'my' ? 'နာရီ' : 'Hours' },
+              { val: countdown.mins, label: language === 'my' ? 'မိနစ်' : 'Mins' },
+              { val: countdown.secs, label: language === 'my' ? 'စက္ကန့်' : 'Secs' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border py-3 px-2"
+                style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+              >
+                <div className="text-2xl sm:text-3xl font-semibold tabular-nums" style={{ color: palette.accent }}>
+                  {String(item.val).padStart(2, '0')}
+                </div>
+                <div className="mt-1 text-xs" style={{ color: palette.muted }}>
+                  {item.label}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Our Story */}
+      {vis.ourStory && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="text-center max-w-2xl mx-auto rounded-3xl border p-7 sm:p-9"
+            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+          >
+            <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass} my-heading`} style={{ color: palette.accent }}>
+              {c.storyTitle}
+            </h2>
+            <p className={`mt-4 text-base sm:text-lg leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
+              {c.storyText}
+            </p>
+          </motion.section>
+        </>
+      )}
+
+      {/* Events & Schedule */}
+      <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+      <motion.section
+        initial={{ opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.15 }}
+        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass} my-heading`} style={{ color: palette.accent }}>
+            {language === 'my' ? 'မင်္ဂလာအခမ်းအနား အစီအစဉ်' : 'Ceremony & Schedule'}
+          </h2>
+
+          <div className="flex items-center gap-2">
+            {matchedGuest && invitation.events.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShowAllEvents((prev) => !prev)}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
+                style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+              >
+                {showAllEvents
+                  ? language === 'my' ? 'မိမိပွဲစဉ်သာကြည့်ရန်' : 'My Events Only'
+                  : language === 'my' ? 'ပွဲစဉ်အားလုံးကြည့်ရန်' : 'Show All Events'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => downloadEventsIcs(`${invitation.content.en.groomName} & ${invitation.content.en.brideName}`, visibleEvents)}
+              className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ backgroundColor: palette.accent, color: palette.accentText }}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>{language === 'my' ? 'ပြက္ခဒိန်တွင်မှတ်ရန် (.ics)' : 'Save to Calendar'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {visibleEvents.map((ev) => (
+            <div
+              key={ev.id}
+              className="rounded-2xl border p-6 transition-transform"
+              style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+            >
+              <h3 className={`text-lg sm:text-xl font-semibold ${displayClass} my-heading`}>
+                {language === 'my' ? ev.titleMy : ev.titleEn}
+              </h3>
+              <p className="mt-2 text-sm font-medium tabular-nums" style={{ color: palette.accent }}>
+                {language === 'my' ? ev.timeLabelMy : ev.timeLabelEn}
+              </p>
+              <p className="mt-2 text-base font-medium">
+                {language === 'my' ? ev.venueMy : ev.venueEn}
+              </p>
+              <p className={`mt-1 text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                {language === 'my' ? ev.addressMy : ev.addressEn}
+              </p>
+              {ev.googleMapsUrl && (
+                <div className="mt-4">
+                  <a
+                    href={ev.googleMapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg border text-xs font-semibold transition-opacity hover:opacity-85"
+                    style={{ borderColor: `${palette.accent}66`, color: palette.accent }}
+                  >
+                    <MapPin className="w-4 h-4" />
+                    <span>{language === 'my' ? 'Google Maps ဖြင့်လမ်းညွှန်ကြည့်ရန်' : 'Open in Google Maps'}</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </motion.section>
+
+      {/* Gallery */}
+      {vis.gallery && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.65 }}
+          >
+            <h2 className={`text-2xl sm:text-3xl font-semibold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
+              {language === 'my' ? 'အမှတ်တရ ဓာတ်ပုံများ' : 'Captured Moments'}
+            </h2>
+            {galleryAssets.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {galleryAssets.map((img) => (
+                  <figure
+                    key={img.id}
+                    className="overflow-hidden rounded-2xl border"
+                    style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                  >
+                    <img
+                      src={img.dataUrl}
+                      alt={img.caption || c.brideName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-72 object-cover"
+                    />
+                    {img.caption && (
+                      <figcaption className="p-3 text-xs text-center" style={{ color: palette.muted }}>
+                        {img.caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <div
+                className="rounded-2xl border p-8 text-center"
+                style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+              >
+                <p className={`text-base font-medium ${displayClass}`} style={{ color: palette.accent }}>
+                  {c.groomName} &amp; {c.brideName}
+                </p>
+                <p className="mt-2 text-sm" style={{ color: palette.muted }}>
+                  {c.weddingDateLabel}
+                </p>
+              </div>
+            )}
+          </motion.section>
+        </>
+      )}
+
+      {/* Video Invite */}
+      {vis.video && plan.musicAndVideo && invitation.videoConfig?.youtubeOrVideoUrl && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.65 }}
+            className="rounded-2xl border p-6 text-center"
+            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+          >
+            <h2 className={`text-xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+              {language === 'my' ? 'မင်္ဂလာ ဗီဒီယိုဖိတ်စာ' : 'Wedding Film'}
+            </h2>
+            <p className="mt-2 text-sm" style={{ color: palette.muted }}>
+              {language === 'my' ? invitation.videoConfig.captionMy : invitation.videoConfig.captionEn}
+            </p>
+            <a
+              href={invitation.videoConfig.youtubeOrVideoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold"
+              style={{ backgroundColor: palette.accent, color: palette.accentText }}
+            >
+              <Video className="w-4 h-4" />
+              <span>{language === 'my' ? 'ဗီဒီယို ဖွင့်ကြည့်ရန်' : 'Watch Invitation Video'}</span>
+            </a>
+          </motion.section>
+        </>
+      )}
+
+      {/* Dress Code, Travel & Live Stream */}
+      {(vis.dressCode || vis.travelInfo || vis.liveStream) && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.65 }}
+            className="grid grid-cols-1 md:grid-cols-2 gap-4"
+          >
+            {vis.dressCode && (
+              <div className="rounded-2xl border p-6" style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}>
+                <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+                  {c.dressCodeTitle}
+                </h3>
+                <p className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
+                  {c.dressCodeText}
+                </p>
+              </div>
+            )}
+
+            {vis.travelInfo && (
+              <div className="rounded-2xl border p-6" style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}>
+                <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+                  {language === 'my' ? 'ကားရပ်နားရန်နှင့် ဟိုတယ်အချက်အလက်' : 'Parking & Travel Guide'}
+                </h3>
+                <p className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
+                  {c.travelText}
+                </p>
+              </div>
+            )}
+
+            {vis.liveStream && c.liveStreamUrl && (
+              <div className="md:col-span-2 rounded-2xl border p-6 flex flex-col sm:flex-row items-center justify-between gap-4" style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}>
+                <div>
+                  <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+                    {c.liveStreamLabel}
+                  </h3>
+                  <p className="mt-1 text-sm" style={{ color: palette.muted }}>
+                    {language === 'my' ? 'အဝေးရောက်မိတ်ဆွေများအတွက် တိုက်ရိုက်ထုတ်လွှင့်မှု' : 'Join our ceremony live from anywhere in the world'}
+                  </p>
+                </div>
+                <a
+                  href={c.liveStreamUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-h-[44px] px-5 py-2.5 rounded-lg text-sm font-semibold inline-flex items-center gap-2 shrink-0"
+                  style={{ backgroundColor: palette.accent, color: palette.accentText }}
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>{language === 'my' ? 'ကြည့်ရှုရန်' : 'Watch Live'}</span>
+                </a>
+              </div>
+            )}
+          </motion.section>
+        </>
+      )}
+
+      {/* FAQ */}
+      {vis.faq && c.faqItems.length > 0 && (
+        <section className="space-y-3">
+          <h2 className={`text-2xl font-semibold text-center mb-4 ${displayClass}`} style={{ color: palette.accent }}>
+            {language === 'my' ? 'မေးလေ့ရှိသော မေးခွန်းများ' : 'Guest Guide & FAQ'}
+          </h2>
+          {c.faqItems.map((item) => {
+            const open = openFaqId === item.id;
+            return (
+              <div
+                key={item.id}
+                className="rounded-xl border overflow-hidden"
+                style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqId(open ? null : item.id)}
+                  className="w-full min-h-[48px] px-5 py-3.5 text-left flex items-center justify-between gap-4 font-medium text-sm sm:text-base cursor-pointer"
+                >
+                  <span className={language === 'my' ? 'my-prose' : ''}>{item.question}</span>
+                  <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+                </button>
+                {open && (
+                  <div className={`px-5 pb-4 text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                    {item.answer}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Table Lookup */}
+      {vis.tableLookup && plan.tableLookup && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.65 }}
+            className="rounded-2xl border p-6"
+            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+          >
+            <h2 className={`text-xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+              {language === 'my' ? 'ထိုင်ခုံနှင့် စားပွဲနံပါတ် ရှာဖွေရန်' : 'Find Your Table'}
+            </h2>
+            <div className="mt-3 relative">
+              <Search className="w-4 h-4 absolute left-3.5 top-3.5 opacity-60" />
+              <input
+                type="text"
+                value={tableQuery}
+                onChange={(e) => setTableQuery(e.target.value)}
+                placeholder={language === 'my' ? 'လူကြီးမင်း၏ အမည်ရိုက်ထည့်ပါ...' : 'Type your name to find your table...'}
+                className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+              />
+            </div>
+            {tableQuery.trim() && (
+              <div className="mt-3 space-y-2">
+                {tableMatches.length === 0 ? (
+                  <p className="text-sm" style={{ color: palette.muted }}>
+                    {language === 'my' ? 'အမည်စာရင်း မတွေ့ရှိပါ။ ဧည့်ကြိုကောင်တာတွင် မေးမြန်းနိုင်ပါသည်။' : 'No matching guest name found. Our reception desk will gladly assist you.'}
+                  </p>
+                ) : (
+                  tableMatches.map((g) => (
+                    <div
+                      key={g.id}
+                      className="flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm"
+                      style={{ borderColor: `${palette.accent}33` }}
+                    >
+                      <span className="font-medium">{g.name}</span>
+                      <span className="font-semibold" style={{ color: palette.accent }}>
+                        {g.tableNumber || 'Assigned at Reception'} {g.seatLabel ? `· ${g.seatLabel}` : ''}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </motion.section>
+        </>
+      )}
+
+      {/* Gifts & KBZPay / Wave QR */}
+      {vis.gifts && (invitation.giftAccounts.length > 0 || kbzQr || waveQr) && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.65 }}
+            className="rounded-2xl border p-6 sm:p-8 text-center"
+            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+          >
+            <h2 className={`text-2xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+              {language === 'my' ? 'မင်္ဂလာလက်ဖွဲ့နှင့် ဆုမွန်' : 'Digital Blessing & Gifts'}
+            </h2>
+            <p className={`mt-3 text-sm max-w-xl mx-auto ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+              {c.giftNote}
+            </p>
+
+            {(kbzQr || waveQr) && (
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto">
+                {kbzQr && (
+                  <div className="rounded-xl border p-4 bg-white text-slate-900">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">KBZPay QR</p>
+                    <img src={kbzQr.dataUrl} alt="KBZPay QR" referrerPolicy="no-referrer" className="w-44 h-44 mx-auto object-contain" />
+                  </div>
+                )}
+                {waveQr && (
+                  <div className="rounded-xl border p-4 bg-white text-slate-900">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">WavePay QR</p>
+                    <img src={waveQr.dataUrl} alt="WavePay QR" referrerPolicy="no-referrer" className="w-44 h-44 mx-auto object-contain" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-left">
+              {invitation.giftAccounts.map((acc) => (
+                <div
+                  key={acc.id}
+                  className="rounded-xl border p-4 flex items-center justify-between gap-3"
+                  style={{ borderColor: `${palette.accent}44` }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: palette.accent }}>
+                      {acc.provider}
+                    </p>
+                    <p className="text-sm font-medium truncate">{acc.accountName}</p>
+                    <p className="text-sm tabular-nums" style={{ color: palette.muted }}>
+                      {acc.accountNumber}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyAccountNumber(acc.id, acc.accountNumber)}
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                  >
+                    {copiedId === acc.id ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    <span>{copiedId === acc.id ? (language === 'my' ? 'ကူးပြီး' : 'Copied') : (language === 'my' ? 'ကူးရန်' : 'Copy')}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </motion.section>
+        </>
+      )}
+
+      {/* Wishing Well */}
+      {vis.wishingWell && plan.wishingWell && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.12 }}
+            transition={{ duration: 0.65 }}
+            className="space-y-6"
+          >
+            <div className="text-center">
+              <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+                {language === 'my' ? 'မင်္ဂလာဆုတောင်းစကားများ' : 'Wishing Well'}
+              </h2>
+            </div>
+
+            <form
+              onSubmit={handleWishSubmit}
+              className="rounded-2xl border p-6 space-y-4"
+              style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                    {language === 'my' ? 'အမည်' : 'Your Name'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={wishName}
+                    onChange={(e) => setWishName(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                    style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                    {language === 'my' ? 'တော်စပ်ပုံ (ဥပမာ - သူငယ်ချင်း)' : 'Relationship (optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={wishRelation}
+                    onChange={(e) => setWishRelation(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                    style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  {language === 'my' ? 'ဆုမွန်ကောင်းစကား' : 'Your Blessing for the Couple'}
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  maxLength={600}
+                  value={wishMessage}
+                  onChange={(e) => setWishMessage(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg border bg-transparent text-sm focus:outline-none"
+                  style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="submit"
+                  disabled={wishSubmitting}
+                  className="min-h-[44px] px-6 py-2.5 rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-50"
+                  style={{ backgroundColor: palette.accent, color: palette.accentText }}
+                >
+                  {wishSubmitting
+                    ? language === 'my' ? 'ပေးပို့နေပါသည်...' : 'Sending...'
+                    : language === 'my' ? 'ဆုတောင်းစကား ပေးပို့ရန်' : 'Send Blessing'}
+                </button>
+                {wishFeedback && <p className="text-xs font-medium" style={{ color: palette.accent }}>{wishFeedback}</p>}
+              </div>
+            </form>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {wishes.map((w) => (
+                <article
+                  key={w.id}
+                  className="rounded-2xl border p-5"
+                  style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                >
+                  <p className={`text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`}>
+                    “{w.message}”
+                  </p>
+                  <div className="mt-3 text-xs font-semibold" style={{ color: palette.accent }}>
+                    {w.guestName}
+                    {w.relationship && <span className="font-normal opacity-80"> · {w.relationship}</span>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </motion.section>
+        </>
+      )}
+
+      {/* RSVP Form */}
+      <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+      <motion.section
+        id="rsvp-section"
+        initial={{ opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.15 }}
+        transition={{ duration: 0.65 }}
+        className="rounded-3xl border p-6 sm:p-8 shadow-sm"
+        style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}55` }}
+      >
+        <div className="text-center mb-6">
+          <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+            {language === 'my' ? 'တက်ရောက်မှု စာရင်းပေးသွင်းရန် (RSVP)' : 'Confirm Your Attendance'}
+          </h2>
+          {invitation.rsvpConfig.deadlineIso && (
+            <p className="mt-1.5 text-xs tabular-nums" style={{ color: palette.muted }}>
+              {language === 'my'
+                ? `နောက်ဆုံးအကြောင်းကြားရန်ရက် - ${invitation.rsvpConfig.deadlineIso}`
+                : `Kindly respond by ${invitation.rsvpConfig.deadlineIso}`}
+            </p>
+          )}
+        </div>
+
+        {deadlinePassed ? (
+          <p className="text-center text-sm py-4" style={{ color: palette.muted }}>
+            {language === 'my'
+              ? 'RSVP စာရင်းပေးသွင်းရန် သတ်မှတ်ရက် ကျော်လွန်သွားပါပြီ။'
+              : 'The RSVP deadline for this ceremony has passed. Please contact the couple directly.'}
+          </p>
+        ) : rsvpSuccess ? (
+          <div className="text-center py-6 space-y-2">
+            <div
+              className="mx-auto w-12 h-12 rounded-full flex items-center justify-center"
+              style={{ backgroundColor: palette.accent, color: palette.accentText }}
+            >
+              <Check className="w-6 h-6" />
+            </div>
+            <h3 className={`text-xl font-semibold pt-2 ${displayClass}`}>
+              {language === 'my' ? 'စာရင်းပေးသွင်းပြီးပါပြီ' : 'Thank You for Responding'}
+            </h3>
+            <p className="text-sm" style={{ color: palette.muted }}>
+              {rsvpAttending
+                ? language === 'my'
+                  ? `${rsvpName} (${rsvpSeats} ဦး) အား ကြိုဆိုရန် မျှော်လင့်နေပါသည်။`
+                  : `We look forward to celebrating with ${rsvpName} (${rsvpSeats} seat${rsvpSeats === 1 ? '' : 's'}).`
+                : language === 'my'
+                  ? 'အကြောင်းကြားပေးသည့်အတွက် ကျေးဇူးတင်ရှိပါသည်။'
+                  : 'We appreciate you letting us know and will miss you on our special day.'}
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleRsvpSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  {language === 'my' ? 'အမည်' : 'Full Name'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={rsvpName}
+                  onChange={(e) => setRsvpName(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                  style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  {language === 'my' ? 'ဖုန်းနံပါတ် / Viber' : 'Phone / Viber'}
+                </label>
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={rsvpPhone}
+                  onChange={(e) => setRsvpPhone(e.target.value)}
+                  placeholder="09 ..."
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                  style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setRsvpAttending(true)}
+                className="min-h-[48px] px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer transition-colors"
+                style={
+                  rsvpAttending
+                    ? { backgroundColor: palette.accent, color: palette.accentText, borderColor: palette.accent }
+                    : { borderColor: `${palette.accent}55`, color: palette.text }
+                }
+              >
+                {language === 'my' ? 'တက်ရောက်ပါမည်' : 'Joyfully Attending'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRsvpAttending(false)}
+                className="min-h-[48px] px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer transition-colors"
+                style={
+                  !rsvpAttending
+                    ? { backgroundColor: palette.accent, color: palette.accentText, borderColor: palette.accent }
+                    : { borderColor: `${palette.accent}55`, color: palette.text }
+                }
+              >
+                {language === 'my' ? 'မတက်ရောက်နိုင်ပါ' : 'Regretfully Decline'}
+              </button>
+            </div>
+
+            {rsvpAttending && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                    {language === 'my' ? 'တက်ရောက်မည့် ဦးရေ' : 'Number of Guests'}
+                  </label>
+                  <select
+                    value={rsvpSeats}
+                    onChange={(e) => setRsvpSeats(Number(e.target.value))}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                    style={{ borderColor: `${palette.accent}55`, color: palette.text, backgroundColor: palette.surface }}
+                  >
+                    {Array.from({ length: maxParty }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n} {language === 'my' ? 'ဦး' : n === 1 ? 'Guest' : 'Guests'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {invitation.rsvpConfig.askMeal && (
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                      {language === 'my' ? 'အစားအသောက် ရွေးချယ်မှု' : 'Dietary Preference'}
+                    </label>
+                    <select
+                      value={rsvpMeal}
+                      onChange={(e) => setRsvpMeal(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                      style={{ borderColor: `${palette.accent}55`, color: palette.text, backgroundColor: palette.surface }}
+                    >
+                      <option value="Standard">{language === 'my' ? 'ပုံမှန် မင်္ဂလာဟင်းလျာ' : 'Standard Banquet'}</option>
+                      <option value="Halal">{language === 'my' ? 'ဟာလာလ် (Halal)' : 'Halal'}</option>
+                      <option value="Vegetarian">{language === 'my' ? 'သက်သတ်လွတ်' : 'Vegetarian'}</option>
+                      <option value="No Pork / Beef">{language === 'my' ? 'ဝက်/အမဲ ရှောင်' : 'No Pork / Beef'}</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {invitation.rsvpConfig.askNotes && (
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  {language === 'my' ? 'မှတ်ချက် (ရှိပါက)' : 'Notes for the Couple (optional)'}
+                </label>
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={rsvpNotes}
+                  onChange={(e) => setRsvpNotes(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
+                  style={{ borderColor: `${palette.accent}55`, color: palette.text }}
+                />
+              </div>
+            )}
+
+            {rsvpError && <p className="text-xs text-rose-400">{rsvpError}</p>}
+
+            <button
+              type="submit"
+              disabled={rsvpSubmitting}
+              className="w-full min-h-[48px] px-6 py-3 rounded-lg text-sm font-semibold tracking-wide cursor-pointer disabled:opacity-50"
+              style={{ backgroundColor: palette.accent, color: palette.accentText }}
+            >
+              {rsvpSubmitting
+                ? language === 'my' ? 'စာရင်းပေးသွင်းနေပါသည်...' : 'Submitting...'
+                : language === 'my' ? 'RSVP အတည်ပြုပေးပို့ရန်' : 'Confirm RSVP'}
+            </button>
+          </form>
+        )}
+      </motion.section>
+    </div>
+  );
+};
