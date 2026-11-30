@@ -1,8 +1,21 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { DesignId, GuestRecord, InvitationDoc, Language, MediaAsset, WishEntry } from '../../types/invitation';
-import { getEffectivePalette } from '../../utils/plans';
+import {
+  BuiltinDesignId,
+  DesignTemplate,
+  GuestRecord,
+  InvitationDoc,
+  Language,
+  MediaAsset,
+  WishEntry,
+} from '../../types/invitation';
+import { DESIGN_IDS, getEffectivePalette } from '../../utils/plans';
 import { DEMO_GUESTS, DEMO_WISHES, getDemoBySlug } from '../../data/demoInvitations';
-import { fetchPublicInvitationBundles, resolveInvitationBySlug } from '../../services/firestoreService';
+import {
+  fetchDesignById,
+  fetchPublicInvitationBundles,
+  resolveInvitationBySlug,
+} from '../../services/firestoreService';
+import { KanotePatternBorder } from './KanotePatternBorder';
 import { OpeningRitual } from './OpeningRituals';
 import { ThemeRenderProps } from './themes/ThemeProps';
 
@@ -11,8 +24,9 @@ const EmeraldChampagneTheme = lazy(() => import('./themes/EmeraldChampagneTheme'
 const MidnightSilverTheme = lazy(() => import('./themes/MidnightSilverTheme'));
 const IvoryRoseGoldTheme = lazy(() => import('./themes/IvoryRoseGoldTheme'));
 const NoirDecoTheme = lazy(() => import('./themes/NoirDecoTheme'));
+const DynamicEditorialTheme = lazy(() => import('./themes/DynamicEditorialTheme'));
 
-const THEME_MAP: Record<DesignId, React.LazyExoticComponent<React.ComponentType<ThemeRenderProps>>> = {
+const THEME_MAP: Record<BuiltinDesignId, React.LazyExoticComponent<React.ComponentType<ThemeRenderProps>>> = {
   'shwe-maroon': ShweMaroonTheme,
   'emerald-champagne': EmeraldChampagneTheme,
   'midnight-silver': MidnightSilverTheme,
@@ -20,11 +34,46 @@ const THEME_MAP: Record<DesignId, React.LazyExoticComponent<React.ComponentType<
   'noir-deco': NoirDecoTheme,
 };
 
+const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
+  bg = 'linear-gradient(145deg, #F7E6CA 0%, #EBD0A7 52%, #D9B27D 100%)',
+  label = 'Preparing wedding invitation...',
+}) => (
+  <div
+    className="min-h-screen flex items-center justify-center p-6"
+    style={{ background: bg }}
+  >
+    <div
+      className="max-w-lg w-full border rounded-lg p-8 sm:p-10 card-3d-sculpted backdrop-blur-xl space-y-6 text-center"
+      style={{
+        background: 'linear-gradient(155deg, rgba(255,249,240,0.68) 0%, rgba(255,249,240,0.44) 100%)',
+        borderColor: 'rgba(148, 98, 24, 0.45)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.85), 0 0 26px -4px rgba(148,98,24,0.28), 0 18px 42px -12px rgba(20,24,38,0.16)',
+      }}
+    >
+      <div className="mx-auto w-20 h-20 rounded-full silk-skeleton border border-amber-700/25" />
+      <div className="space-y-3">
+        <div className="h-3 w-36 mx-auto rounded silk-skeleton" />
+        <div className="h-8 w-64 mx-auto rounded silk-skeleton" />
+        <div className="h-4 w-48 mx-auto rounded silk-skeleton" />
+      </div>
+      <div className="grid grid-cols-2 gap-4 pt-4 border-t border-amber-900/10">
+        <div className="h-16 rounded silk-skeleton" />
+        <div className="h-16 rounded silk-skeleton" />
+      </div>
+      <p className="text-xs font-semibold tracking-wider uppercase text-amber-950/75">
+        {label}
+      </p>
+    </div>
+  </div>
+);
+
 interface GuestInvitationViewProps {
   slug?: string;
   guestCode?: string;
   previewInvitation?: InvitationDoc;
   previewMedia?: MediaAsset[];
+  previewDesignId?: string;
+  previewDesignTemplates?: DesignTemplate[];
   skipRitual?: boolean;
   onNavigateHome?: () => void;
 }
@@ -34,6 +83,8 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   guestCode,
   previewInvitation,
   previewMedia,
+  previewDesignId,
+  previewDesignTemplates = [],
   skipRitual = false,
   onNavigateHome,
 }) => {
@@ -46,6 +97,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   const [wishes, setWishes] = useState<WishEntry[]>([]);
   const [matchedGuest, setMatchedGuest] = useState<GuestRecord | null>(null);
   const [publicGuests, setPublicGuests] = useState<GuestRecord[]>([]);
+  const [customDesign, setCustomDesign] = useState<DesignTemplate | null>(null);
 
   const [language, setLanguage] = useState<Language>('en');
   const [ritualDone, setRitualDone] = useState(skipRitual);
@@ -75,9 +127,10 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
       if (cancelled) return;
 
       if (resolved.invitation) {
-        setInvitation(resolved.invitation);
+        const inv = resolved.invitation;
+        setInvitation(inv);
         setIsDemoMode(false);
-        const bundles = await fetchPublicInvitationBundles(resolved.invitation.id, guestCode);
+        const bundles = await fetchPublicInvitationBundles(inv.id, guestCode);
         if (cancelled) return;
         setMedia(bundles.media);
         setWishes(bundles.wishes);
@@ -87,10 +140,18 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
         return;
       }
 
-      // Showcase demo fallback if slug matches one of the 5 official Arbitra designs
       const demo = getDemoBySlug(slug);
       if (demo && resolved.statusReason !== 'paused' && resolved.statusReason !== 'expired') {
-        setInvitation(demo);
+        const overriddenDemo = previewDesignId
+          ? {
+              ...demo,
+              designId: previewDesignId,
+              paletteId: `${previewDesignId}-primary`,
+              customAccentColor: '',
+              customSurfaceColors: undefined,
+            }
+          : demo;
+        setInvitation(overriddenDemo);
         setIsDemoMode(true);
         setMedia([]);
         setWishes(DEMO_WISHES);
@@ -111,21 +172,43 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [slug, guestCode, previewInvitation, previewMedia]);
+  }, [slug, guestCode, previewInvitation, previewMedia, previewDesignId]);
+
+  const effectiveDesignId =
+    previewDesignId && previewInvitation
+      ? previewDesignId
+      : invitation?.designId || 'shwe-maroon';
+
+  // Fetch custom Admin design template from Firestore whenever designId is outside the 5 built-ins
+  useEffect(() => {
+    const inPreview = previewDesignTemplates.find((d) => d.id === effectiveDesignId);
+    if (inPreview) {
+      setCustomDesign(inPreview);
+      return;
+    }
+    if (DESIGN_IDS.includes(effectiveDesignId as BuiltinDesignId)) {
+      setCustomDesign(null);
+      return;
+    }
+    let cancelled = false;
+    fetchDesignById(effectiveDesignId).then((tpl) => {
+      if (!cancelled) {
+        setCustomDesign(tpl);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveDesignId, previewDesignTemplates]);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0F2B5B] text-white flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-10 h-10 rounded-full border-2 border-[#B98FD0] border-t-transparent animate-spin" />
-        <p className="mt-4 text-sm tracking-wide text-slate-200">Preparing wedding invitation...</p>
-      </div>
-    );
+    return <SilkSkeletonLoader />;
   }
 
   if (!invitation) {
     return (
       <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-lg p-8 card-3d-soft">
           <h1 className="text-xl font-semibold text-[#0F2B5B]">
             {statusReason === 'paused'
               ? 'Invitation Currently Paused'
@@ -154,20 +237,26 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     );
   }
 
+  const combinedTemplates = customDesign
+    ? [customDesign, ...previewDesignTemplates.filter((d) => d.id !== customDesign.id)]
+    : previewDesignTemplates;
+
   const palette = getEffectivePalette(
-    invitation.designId,
+    effectiveDesignId,
     invitation.paletteId,
     invitation.customAccentColor,
-    invitation.customSurfaceColors
+    invitation.customSurfaceColors,
+    combinedTemplates
   );
-  const ThemeComponent = THEME_MAP[invitation.designId] || ShweMaroonTheme;
+
+  const builtinTheme = THEME_MAP[effectiveDesignId as BuiltinDesignId];
   const c = invitation.content[language];
 
   return (
     <div className="relative min-h-screen">
       {!ritualDone && (
         <OpeningRitual
-          designId={invitation.designId}
+          designId={effectiveDesignId}
           palette={palette}
           monogram={c.monogramLetters}
           coupleNames={`${c.groomName} & ${c.brideName}`}
@@ -179,9 +268,9 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
       )}
 
       {isDemoMode && !previewInvitation && onNavigateHome && (
-        <div className="bg-[#0F2B5B] text-white text-xs px-4 py-2 flex items-center justify-between gap-4 no-print">
+        <div className="relative z-30 bg-[#0F2B5B] text-white text-xs px-4 py-2 flex items-center justify-between gap-4 no-print">
           <span className="truncate">
-            Live Showcase Demo · {invitation.slug}
+            Live Showcase Demo · {customDesign ? customDesign.nameEn : invitation.slug}
           </span>
           <div className="flex items-center gap-3 shrink-0">
             <button
@@ -202,29 +291,50 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
         </div>
       )}
 
-      <Suspense
-        fallback={
-          <div
-            className="min-h-screen flex items-center justify-center"
-            style={{ backgroundColor: palette.bg, color: palette.text }}
-          >
-            <span className="text-sm">Loading design...</span>
-          </div>
-        }
-      >
-        <ThemeComponent
-          invitation={invitation}
-          palette={palette}
-          language={language}
-          onLanguageChange={setLanguage}
-          media={media}
-          wishes={wishes}
-          onWishAdded={(w) => setWishes((prev) => [w, ...prev])}
-          matchedGuest={matchedGuest}
-          publicGuests={publicGuests}
-          isDemoMode={isDemoMode}
+      <div className="relative">
+        {/* Decorative Myanmar Kanote / Custom SVG Border Layer */}
+        <KanotePatternBorder
+          mode={palette.kanoteBorderMode}
+          patternId={palette.kanotePatternId}
+          accent={palette.accent}
+          secondary={palette.accentSecondary}
+          customSvg={palette.customSvg}
+          className="z-20 pointer-events-none"
         />
-      </Suspense>
+
+        <Suspense
+          fallback={<SilkSkeletonLoader bg={palette.gradientCss || palette.bg} label="Loading stationery layout..." />}
+        >
+          {builtinTheme ? (
+            React.createElement(builtinTheme, {
+              invitation,
+              palette,
+              language,
+              onLanguageChange: setLanguage,
+              media,
+              wishes,
+              onWishAdded: (w: WishEntry) => setWishes((prev) => [w, ...prev]),
+              matchedGuest,
+              publicGuests,
+              isDemoMode,
+            })
+          ) : (
+            <DynamicEditorialTheme
+              baseLayout={customDesign?.baseLayout || 'editorial'}
+              invitation={invitation}
+              palette={palette}
+              language={language}
+              onLanguageChange={setLanguage}
+              media={media}
+              wishes={wishes}
+              onWishAdded={(w: WishEntry) => setWishes((prev) => [w, ...prev])}
+              matchedGuest={matchedGuest}
+              publicGuests={publicGuests}
+              isDemoMode={isDemoMode}
+            />
+          )}
+        </Suspense>
+      </div>
     </div>
   );
 };

@@ -38,7 +38,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email == 'yunbira2412@gmail.com' ||
+        request.auth.token.email == 'arbitra.co@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -105,7 +105,7 @@ service cloud.firestore {
         data.status in ['active', 'draft', 'paused'] &&
         data.plan in ['basic', 'standard', 'premium'] &&
         data.expiresAt is timestamp &&
-        data.designId in ['shwe-maroon', 'emerald-champagne', 'midnight-silver', 'ivory-rosegold', 'noir-deco'] &&
+        data.designId is string && isValidId(data.designId) && data.designId.size() <= 80 &&
         data.paletteId is string && data.paletteId.size() >= 1 && data.paletteId.size() <= 64 &&
         data.customAccentColor is string && data.customAccentColor.size() <= 16 &&
         data.autoApproveWishes is bool &&
@@ -215,10 +215,56 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidDesignTemplate(data) {
+      return data.keys().hasAll([
+          'id', 'nameEn', 'nameMy', 'status', 'tierAccess', 'baseLayout',
+          'gradient', 'surface', 'text', 'muted', 'accent', 'accentSecondary',
+          'accentText', 'displayFont', 'bodyFont', 'borderRadius', 'shadowPreset',
+          'borderStyle', 'kanoteBorderMode', 'kanotePatternId', 'ritualStyle',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'nameEn', 'nameMy', 'tagline', 'ritualLabel', 'motifLabel',
+          'status', 'tierAccess', 'baseLayout', 'gradient', 'surface', 'text',
+          'muted', 'accent', 'accentSecondary', 'accentText', 'displayFont',
+          'bodyFont', 'borderRadius', 'shadowPreset', 'borderStyle',
+          'kanoteBorderMode', 'kanotePatternId', 'customSvg', 'ritualStyle',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 100 &&
+        data.nameMy is string && data.nameMy.size() <= 140 &&
+        data.status in ['published', 'draft'] &&
+        data.tierAccess in ['all', 'standard', 'premium'] &&
+        data.baseLayout in ['editorial', 'silk-card', 'botanical', 'evening', 'archival'] &&
+        data.gradient is map &&
+        data.surface is string && data.surface.size() >= 3 && data.surface.size() <= 16 &&
+        data.text is string && data.text.size() >= 3 && data.text.size() <= 16 &&
+        data.muted is string && data.muted.size() >= 3 && data.muted.size() <= 16 &&
+        data.accent is string && data.accent.size() >= 3 && data.accent.size() <= 16 &&
+        data.accentSecondary is string && data.accentSecondary.size() >= 3 && data.accentSecondary.size() <= 16 &&
+        data.accentText is string && data.accentText.size() >= 3 && data.accentText.size() <= 16 &&
+        data.displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant'] &&
+        data.bodyFont in ['dm-sans', 'plus-jakarta', 'manrope'] &&
+        data.borderRadius in ['crisp-4', 'subtle-8', 'soft-12'] &&
+        data.shadowPreset in ['none', 'soft-float', 'elevated-3d'] &&
+        data.borderStyle in ['none', 'hairline', 'double-line'] &&
+        data.kanoteBorderMode in ['none', 'corners', 'header-footer', 'full-frame', 'custom-svg'] &&
+        data.kanotePatternId is string && data.kanotePatternId.size() <= 64 &&
+        data.ritualStyle in ['silk-veil', 'wax-seal', 'editorial-fade', 'split-curtain', 'minimal'] &&
+        data.createdByUid is string && data.createdByUid.size() <= 128 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160)) &&
+        (!('ritualLabel' in data) || (data.ritualLabel is string && data.ritualLabel.size() <= 140)) &&
+        (!('motifLabel' in data) || (data.motifLabel is string && data.motifLabel.size() <= 140)) &&
+        (!('customSvg' in data) || (data.customSvg is map && data.customSvg.keys().hasAll(['viewBox', 'elements']) && data.customSvg.keys().hasOnly(['viewBox', 'elements']) && data.customSvg.viewBox is string && data.customSvg.viewBox.size() <= 64 && data.customSvg.elements is list && data.customSvg.elements.size() <= 80)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /admins/{uid} {
       allow get: if isValidId(uid) && isVerified() && (uid == request.auth.uid || isAdmin());
-      allow list: if isVerified() && (request.auth.token.email == 'yunbira2412@gmail.com' || resource.data.uid == request.auth.uid);
+      allow list: if isVerified() && (request.auth.token.email == 'arbitra.co@gmail.com' || resource.data.uid == request.auth.uid);
       allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
       allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(uid) && isAdmin();
@@ -241,7 +287,7 @@ service cloud.firestore {
       allow list: if isVerified() && (
         resource.data.email == request.auth.token.email ||
         resource.data.uid == request.auth.uid ||
-        request.auth.token.email == 'yunbira2412@gmail.com'
+        request.auth.token.email == 'arbitra.co@gmail.com'
       );
       allow create: if isValidId(invitationId) && isAdmin() && isValidCoupleAccess(incoming()) && incoming().updatedAt == request.time;
       allow update: if isValidId(invitationId) && isVerified() && isValidCoupleAccess(incoming()) && (
@@ -270,7 +316,7 @@ service cloud.firestore {
       );
       allow list: if isVerified() && (
         resource.data.ownerUid == request.auth.uid ||
-        request.auth.token.email == 'yunbira2412@gmail.com'
+        request.auth.token.email == 'arbitra.co@gmail.com'
       );
       allow create: if isValidId(invitationId) && isAdmin() && isValidInvitation(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time;
@@ -312,7 +358,7 @@ service cloud.firestore {
           resource.data.publicTableLookup == true ||
           (isVerified() && (
             resource.data.ownerUid == request.auth.uid ||
-            request.auth.token.email == 'yunbira2412@gmail.com'
+            request.auth.token.email == 'arbitra.co@gmail.com'
           ))
         );
         allow create: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
@@ -340,7 +386,7 @@ service cloud.firestore {
         );
         allow list: if isValidId(invitationId) && isVerified() && (
           resource.data.ownerUid == request.auth.uid ||
-          request.auth.token.email == 'yunbira2412@gmail.com'
+          request.auth.token.email == 'arbitra.co@gmail.com'
         );
         allow create: if isValidId(invitationId) && isValidId(rsvpId) &&
           isValidRsvp(incoming()) &&
@@ -364,7 +410,7 @@ service cloud.firestore {
           resource.data.approved == true ||
           (isVerified() && (
             resource.data.ownerUid == request.auth.uid ||
-            request.auth.token.email == 'yunbira2412@gmail.com'
+            request.auth.token.email == 'arbitra.co@gmail.com'
           ))
         );
         allow create: if isValidId(invitationId) && isValidId(wishId) &&
@@ -410,12 +456,24 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isAdmin();
-      allow list: if isVerified() && request.auth.token.email == 'yunbira2412@gmail.com';
+      allow list: if isVerified() && request.auth.token.email == 'arbitra.co@gmail.com';
       allow create: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /designs/{designId} {
+      allow get: if isValidId(designId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || (isVerified() && request.auth.token.email == 'arbitra.co@gmail.com');
+      allow create: if isValidId(designId) && isAdmin() && isValidDesignTemplate(incoming()) &&
+        incoming().id == designId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(designId) && isAdmin() && isValidDesignTemplate(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(designId) && isAdmin();
     }
   }
 }

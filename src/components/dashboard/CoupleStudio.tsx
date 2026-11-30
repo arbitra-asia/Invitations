@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import {
+  BuiltinDesignId,
   DesignId,
+  DesignTemplate,
   GuestGroup,
   GuestRecord,
   InvitationDoc,
@@ -29,6 +31,7 @@ import {
   DESIGN_IDS,
   PLAN_DEFINITIONS,
   getEffectivePalette,
+  mergeDesignCatalog,
 } from '../../utils/plans';
 import { getContrastRatio } from '../../utils/contrast';
 import {
@@ -41,6 +44,7 @@ import { DEMO_INVITATIONS } from '../../data/demoInvitations';
 import {
   addGuestsBatch,
   deleteGuestRecord,
+  fetchPublishedDesigns,
   fetchStudioSubcollections,
   findCoupleInvitations,
   removeMediaAsset,
@@ -95,6 +99,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [rsvps, setRsvps] = useState<RsvpSubmission[]>([]);
   const [wishes, setWishes] = useState<WishEntry[]>([]);
   const [media, setMedia] = useState<MediaAsset[]>([]);
+  const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
 
   const [activeTab, setActiveTab] = useState<StudioTab>('overview');
   const [openAccordion, setOpenAccordion] = useState<string>('couple');
@@ -117,8 +122,12 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const list = await findCoupleInvitations(user, isAdmin);
+      const [list, publishedDesigns] = await Promise.all([
+        findCoupleInvitations(user, isAdmin),
+        fetchPublishedDesigns(),
+      ]);
       if (cancelled) return;
+      setCustomDesigns(publishedDesigns);
       setInvitations(list);
       const target =
         (initialInvitationId && list.find((i) => i.id === initialInvitationId)) ||
@@ -167,6 +176,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
   const plan = draft ? PLAN_DEFINITIONS[draft.plan] : PLAN_DEFINITIONS.basic;
 
+  const mergedCatalog = useMemo(() => mergeDesignCatalog(customDesigns), [customDesigns]);
+  const availableDesignIds = useMemo(() => Object.keys(mergedCatalog), [mergedCatalog]);
+
   // Contrast validation for custom accent
   const contrastCheck = useMemo(() => {
     if (!draft) return { ratio: 7, ok: true };
@@ -174,11 +186,12 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       draft.designId,
       draft.paletteId,
       draft.customAccentColor,
-      draft.customSurfaceColors
+      draft.customSurfaceColors,
+      customDesigns
     );
     const ratio = getContrastRatio(pal.accent, pal.bg);
     return { ratio, ok: ratio >= 3.0 };
-  }, [draft]);
+  }, [draft, customDesigns]);
 
   const handleSave = async () => {
     if (!draft) return;
@@ -189,7 +202,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     setSaving(true);
     setSaveNotice('');
     try {
-      await saveCoupleInvitation(draft);
+      await saveCoupleInvitation(draft, customDesigns);
       setInvitations((prev) => prev.map((i) => (i.id === draft.id ? draft : i)));
       setSaveNotice('Changes saved to live invitation.');
       window.setTimeout(() => setSaveNotice(''), 3500);
@@ -202,7 +215,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
   const fillSampleMyanmarCopy = () => {
     if (!draft) return;
-    const sample = DEMO_INVITATIONS[draft.designId] || DEMO_INVITATIONS['shwe-maroon'];
+    const sample =
+      DEMO_INVITATIONS[draft.designId as BuiltinDesignId] || DEMO_INVITATIONS['shwe-maroon'];
     setDraft({
       ...draft,
       content: sample.content,
@@ -1438,6 +1452,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                     <GuestInvitationView
                       previewInvitation={draft}
                       previewMedia={media}
+                      previewDesignTemplates={customDesigns}
                       skipRitual={true}
                     />
                   </div>
@@ -1451,12 +1466,16 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         {activeTab === 'design' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 space-y-6">
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
                 <h2 className="text-base font-semibold text-[#0F2B5B]">Select Signature Design</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {DESIGN_IDS.map((id) => {
-                    const meta = DESIGN_CATALOG[id];
-                    const allowed = plan.allowedDesigns.includes(id);
+                  {availableDesignIds.map((id) => {
+                    const meta = mergedCatalog[id];
+                    const allowed = DESIGN_IDS.includes(id as BuiltinDesignId)
+                      ? plan.allowedDesigns.includes(id as BuiltinDesignId)
+                      : meta.tierAccess === 'all' ||
+                        draft.plan === 'premium' ||
+                        (meta.tierAccess === 'standard' && draft.plan === 'standard');
                     const active = draft.designId === id;
                     const p = meta.palettes[0];
                     return (
@@ -1470,9 +1489,10 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             designId: id,
                             paletteId: meta.palettes[0].id,
                             customAccentColor: meta.palettes[0].accent,
+                            customSurfaceColors: undefined,
                           })
                         }
-                        className={`text-left rounded-xl border p-4 transition-colors ${
+                        className={`text-left rounded-lg border p-4 transition-colors ${
                           active ? 'border-[#0F2B5B] ring-1 ring-[#0F2B5B]' : 'border-slate-200'
                         } ${allowed ? 'cursor-pointer hover:border-slate-400' : 'opacity-50 cursor-not-allowed'}`}
                       >
@@ -1480,8 +1500,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           <span className="text-sm font-semibold text-slate-900">{meta.nameEn}</span>
                           <span className="flex items-center gap-1 shrink-0">
                             <span
-                              className="w-4 h-4 rounded-full border border-black/15"
-                              style={{ backgroundColor: p.bg }}
+                              className="w-5 h-5 rounded border border-black/15"
+                              style={{ background: p.gradientCss || p.bg }}
                             />
                             <span
                               className="w-4 h-4 rounded-full border border-black/15"
@@ -1503,10 +1523,10 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-                <h2 className="text-base font-semibold text-[#0F2B5B]">Luxury Palettes &amp; Contrast Guard</h2>
+              <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+                <h2 className="text-base font-semibold text-[#0F2B5B]">Silk Gradient Palettes &amp; Contrast Guard</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {DESIGN_CATALOG[draft.designId].palettes.map((pal) => (
+                  {(mergedCatalog[draft.designId] || DESIGN_CATALOG['shwe-maroon']).palettes.map((pal) => (
                     <button
                       key={pal.id}
                       type="button"
@@ -1518,12 +1538,15 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           customSurfaceColors: undefined,
                         })
                       }
-                      className={`rounded-xl border p-3.5 text-left cursor-pointer ${
+                      className={`rounded-lg border p-3.5 text-left cursor-pointer ${
                         draft.paletteId === pal.id ? 'border-[#0F2B5B] ring-1 ring-[#0F2B5B]' : 'border-slate-200'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 mb-2">
-                        <span className="w-4 h-4 rounded-full border border-black/15" style={{ backgroundColor: pal.bg }} />
+                        <span
+                          className="w-6 h-4 rounded border border-black/15"
+                          style={{ background: pal.gradientCss || pal.bg }}
+                        />
                         <span className="w-4 h-4 rounded-full border border-black/15" style={{ backgroundColor: pal.accent }} />
                         <span className="w-4 h-4 rounded-full border border-black/15" style={{ backgroundColor: pal.accentSecondary }} />
                       </div>
@@ -1540,7 +1563,10 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   <div className="flex items-center gap-3">
                     <input
                       type="color"
-                      value={draft.customAccentColor || DESIGN_CATALOG[draft.designId].palettes[0].accent}
+                      value={
+                        draft.customAccentColor ||
+                        (mergedCatalog[draft.designId] || DESIGN_CATALOG['shwe-maroon']).palettes[0].accent
+                      }
                       onChange={(e) => setDraft({ ...draft, customAccentColor: e.target.value })}
                       className="w-10 h-10 rounded cursor-pointer border border-slate-300"
                     />
@@ -1557,8 +1583,13 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             </div>
 
             <div className="lg:col-span-5">
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden max-h-[72vh] overflow-y-auto">
-                <GuestInvitationView previewInvitation={draft} previewMedia={media} skipRitual={true} />
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-[72vh] overflow-y-auto">
+                <GuestInvitationView
+                  previewInvitation={draft}
+                  previewMedia={media}
+                  previewDesignTemplates={customDesigns}
+                  skipRitual={true}
+                />
               </div>
             </div>
           </div>

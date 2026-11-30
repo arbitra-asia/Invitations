@@ -38,7 +38,7 @@ export const db = createFirestoreClient();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-export const ADMIN_EMAIL = 'yunbira2412@gmail.com';
+export const ADMIN_EMAIL = 'arbitra.co@gmail.com';
 
 export enum OperationType {
   CREATE = 'create',

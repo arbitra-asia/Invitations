@@ -16,18 +16,35 @@ import {
 import { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
+  BaseLayoutId,
+  BodyFontId,
+  BorderRadiusId,
+  BorderStyleId,
+  BuiltinDesignId,
   CommercialOrder,
   DesignId,
+  DesignTemplate,
+  DisplayFontId,
+  GradientSpec,
   GuestGroup,
   GuestRecord,
   InvitationDoc,
   InvitationStatus,
+  KanoteBorderMode,
   MediaAsset,
   PlanTier,
+  RitualStyleId,
   RsvpSubmission,
+  SanitizedSvgData,
+  ShadowPresetId,
   WishEntry,
 } from '../types/invitation';
-import { DEFAULT_VISIBLE_SECTIONS, DESIGN_CATALOG, PLAN_DEFINITIONS } from '../utils/plans';
+import {
+  DEFAULT_VISIBLE_SECTIONS,
+  DESIGN_CATALOG,
+  PLAN_DEFINITIONS,
+  designTemplateToPalette,
+} from '../utils/plans';
 import { DEMO_GUESTS, DEMO_INVITATIONS, DEMO_WISHES } from '../data/demoInvitations';
 
 function toIso(val: unknown): string {
@@ -452,13 +469,24 @@ export async function fetchStudioSubcollections(
   return { guests, rsvps, wishes, media };
 }
 
-export async function saveCoupleInvitation(invitation: InvitationDoc): Promise<void> {
+export async function saveCoupleInvitation(
+  invitation: InvitationDoc,
+  customDesigns: DesignTemplate[] = []
+): Promise<void> {
   const path = `invitations/${invitation.id}`;
   try {
     const planRules = PLAN_DEFINITIONS[invitation.plan];
-    const safeDesignId = planRules.allowedDesigns.includes(invitation.designId)
-      ? invitation.designId
-      : 'shwe-maroon';
+    const matchedCustom = customDesigns.find((d) => d.id === invitation.designId);
+    const customAllowed = matchedCustom
+      ? matchedCustom.tierAccess === 'all' ||
+        invitation.plan === 'premium' ||
+        (matchedCustom.tierAccess === 'standard' && invitation.plan === 'standard')
+      : invitation.plan !== 'basic' && /^[a-zA-Z0-9_-]{1,80}$/.test(invitation.designId);
+
+    const safeDesignId =
+      planRules.allowedDesigns.includes(invitation.designId as BuiltinDesignId) || customAllowed
+        ? invitation.designId
+        : 'shwe-maroon';
 
     await updateDoc(doc(db, 'invitations', invitation.id), {
       designId: safeDesignId,
@@ -629,6 +657,7 @@ export async function provisionCoupleTenant(input: {
   priceMmk: number;
   expiresAtIso: string;
   designId: DesignId;
+  customDesignTemplate?: DesignTemplate;
   paymentMethod?: string;
   templateSource?: InvitationDoc;
   ownerUidOverride?: string;
@@ -637,8 +666,12 @@ export async function provisionCoupleTenant(input: {
   const invitationId = `inv_${cleanSlug}_${Math.random().toString(36).slice(2, 6)}`;
   const orderId = `ord_${cleanSlug}_${Math.random().toString(36).slice(2, 6)}`;
   const expiresTs = Timestamp.fromDate(new Date(input.expiresAtIso));
-  const baseTemplate = input.templateSource || DEMO_INVITATIONS[input.designId];
-  const palette = DESIGN_CATALOG[input.designId].palettes[0];
+  const builtinDemo = DEMO_INVITATIONS[input.designId as BuiltinDesignId];
+  const baseTemplate = input.templateSource || builtinDemo || DEMO_INVITATIONS['shwe-maroon'];
+  const palette = input.customDesignTemplate
+    ? designTemplateToPalette(input.customDesignTemplate)
+    : DESIGN_CATALOG[input.designId as BuiltinDesignId]?.palettes[0] ||
+      DESIGN_CATALOG['shwe-maroon'].palettes[0];
 
   const batch = writeBatch(db);
 
@@ -649,8 +682,8 @@ export async function provisionCoupleTenant(input: {
     plan: input.plan,
     expiresAt: expiresTs,
     designId: input.designId,
-    paletteId: baseTemplate.paletteId || palette.id,
-    customAccentColor: baseTemplate.customAccentColor || palette.accent,
+    paletteId: input.customDesignTemplate ? palette.id : baseTemplate.paletteId || palette.id,
+    customAccentColor: input.customDesignTemplate ? palette.accent : baseTemplate.customAccentColor || palette.accent,
     autoApproveWishes: baseTemplate.autoApproveWishes ?? true,
     thankYouMode: false,
     visibleSections: baseTemplate.visibleSections || { ...DEFAULT_VISIBLE_SECTIONS },
@@ -875,4 +908,142 @@ export async function seedFiveDemoCouples(adminUid: string, adminEmail: string):
   }
 
   return count;
+}
+
+function hydrateDesignTemplate(id: string, data: Record<string, unknown>): DesignTemplate {
+  const rawGrad = (data.gradient as Partial<GradientSpec>) || {};
+  return {
+    id: String(data.id || id),
+    nameEn: String(data.nameEn || 'Custom Wedding Design'),
+    nameMy: String(data.nameMy || ''),
+    tagline: data.tagline ? String(data.tagline) : undefined,
+    ritualLabel: data.ritualLabel ? String(data.ritualLabel) : undefined,
+    motifLabel: data.motifLabel ? String(data.motifLabel) : undefined,
+    status: (data.status as 'published' | 'draft') || 'draft',
+    tierAccess: (data.tierAccess as 'all' | 'standard' | 'premium') || 'standard',
+    baseLayout: (data.baseLayout as BaseLayoutId) || 'editorial',
+    gradient: {
+      bgFrom: String(rawGrad.bgFrom || '#FDFBF7'),
+      bgVia: String(rawGrad.bgVia || '#F7F1E7'),
+      bgTo: String(rawGrad.bgTo || '#EDE2D0'),
+      angle: typeof rawGrad.angle === 'number' ? rawGrad.angle : 145,
+    },
+    surface: String(data.surface || '#FFFFFF'),
+    text: String(data.text || '#1F1A17'),
+    muted: String(data.muted || '#665B53'),
+    accent: String(data.accent || '#9A6F2B'),
+    accentSecondary: String(data.accentSecondary || '#7E2B38'),
+    accentText: String(data.accentText || '#FFFFFF'),
+    displayFont: (data.displayFont as DisplayFontId) || 'plus-jakarta',
+    bodyFont: (data.bodyFont as BodyFontId) || 'dm-sans',
+    borderRadius: (data.borderRadius as BorderRadiusId) || 'subtle-8',
+    shadowPreset: (data.shadowPreset as ShadowPresetId) || 'elevated-3d',
+    borderStyle: (data.borderStyle as BorderStyleId) || 'hairline',
+    kanoteBorderMode: (data.kanoteBorderMode as KanoteBorderMode) || 'corners',
+    kanotePatternId: String(data.kanotePatternId || 'kanote-lotus-scroll'),
+    customSvg: data.customSvg as SanitizedSvgData | undefined,
+    ritualStyle: (data.ritualStyle as RitualStyleId) || 'silk-veil',
+    createdByUid: String(data.createdByUid || ''),
+    createdAt: toIso(data.createdAt),
+    updatedAt: toIso(data.updatedAt),
+  };
+}
+
+export async function fetchPublishedDesigns(): Promise<DesignTemplate[]> {
+  try {
+    const q = query(collection(db, 'designs'), where('status', '==', 'published'));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => hydrateDesignTemplate(d.id, d.data() as Record<string, unknown>));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchDesignById(designId: string): Promise<DesignTemplate | null> {
+  try {
+    const snap = await getDoc(doc(db, 'designs', designId));
+    if (!snap.exists()) return null;
+    return hydrateDesignTemplate(snap.id, snap.data() as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAllAdminDesigns(): Promise<DesignTemplate[]> {
+  try {
+    const snap = await getDocs(collection(db, 'designs'));
+    return snap.docs
+      .map((d) => hydrateDesignTemplate(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'designs');
+    return [];
+  }
+}
+
+export async function saveDesignTemplate(template: DesignTemplate): Promise<void> {
+  const cleanId = template.id.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+  const ref = doc(db, 'designs', cleanId);
+  try {
+    const existingSnap = await getDoc(ref);
+    const payload: Record<string, unknown> = {
+      id: cleanId,
+      nameEn: template.nameEn.trim().slice(0, 100),
+      nameMy: (template.nameMy || '').trim().slice(0, 140),
+      tagline: (template.tagline || '').trim().slice(0, 160),
+      ritualLabel: (template.ritualLabel || '').trim().slice(0, 140),
+      motifLabel: (template.motifLabel || '').trim().slice(0, 140),
+      status: template.status,
+      tierAccess: template.tierAccess,
+      baseLayout: template.baseLayout,
+      gradient: {
+        bgFrom: template.gradient.bgFrom,
+        bgVia: template.gradient.bgVia,
+        bgTo: template.gradient.bgTo,
+        angle: Number(template.gradient.angle) || 145,
+      },
+      surface: template.surface,
+      text: template.text,
+      muted: template.muted,
+      accent: template.accent,
+      accentSecondary: template.accentSecondary,
+      accentText: template.accentText,
+      displayFont: template.displayFont,
+      bodyFont: template.bodyFont,
+      borderRadius: template.borderRadius,
+      shadowPreset: template.shadowPreset,
+      borderStyle: template.borderStyle,
+      kanoteBorderMode: template.kanoteBorderMode,
+      kanotePatternId: template.kanotePatternId,
+      ritualStyle: template.ritualStyle,
+      createdByUid: template.createdByUid,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (template.customSvg && template.customSvg.elements.length > 0) {
+      payload.customSvg = {
+        viewBox: template.customSvg.viewBox.slice(0, 64),
+        elements: template.customSvg.elements.slice(0, 80),
+      };
+    }
+
+    if (existingSnap.exists()) {
+      const existingData = existingSnap.data();
+      payload.createdAt = existingData.createdAt || serverTimestamp();
+      await updateDoc(ref, payload);
+    } else {
+      payload.createdAt = serverTimestamp();
+      await setDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `designs/${cleanId}`);
+  }
+}
+
+export async function deleteDesignTemplate(designId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'designs', designId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `designs/${designId}`);
+  }
 }

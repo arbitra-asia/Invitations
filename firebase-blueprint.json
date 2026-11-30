@@ -113,7 +113,9 @@
         },
         "designId": {
           "type": "string",
-          "enum": ["shwe-maroon", "emerald-champagne", "midnight-silver", "ivory-rosegold", "noir-deco"]
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "paletteId": {
           "type": "string",
@@ -435,6 +437,48 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DesignTemplate": {
+      "title": "DesignTemplate",
+      "description": "Admin-authored custom wedding invitation design template with silk gradients, typography, 3D shadow presets, and sanitized SVG borders.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "nameMy": { "type": "string", "maxLength": 140 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "ritualLabel": { "type": "string", "maxLength": 140 },
+        "motifLabel": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "tierAccess": { "type": "string", "enum": ["all", "standard", "premium"] },
+        "baseLayout": { "type": "string", "enum": ["editorial", "silk-card", "botanical", "evening", "archival"] },
+        "gradient": { "type": "object" },
+        "surface": { "type": "string", "maxLength": 16 },
+        "text": { "type": "string", "maxLength": 16 },
+        "muted": { "type": "string", "maxLength": 16 },
+        "accent": { "type": "string", "maxLength": 16 },
+        "accentSecondary": { "type": "string", "maxLength": 16 },
+        "accentText": { "type": "string", "maxLength": 16 },
+        "displayFont": { "type": "string", "enum": ["plus-jakarta", "outfit", "manrope", "playfair", "cormorant"] },
+        "bodyFont": { "type": "string", "enum": ["dm-sans", "plus-jakarta", "manrope"] },
+        "borderRadius": { "type": "string", "enum": ["crisp-4", "subtle-8", "soft-12"] },
+        "shadowPreset": { "type": "string", "enum": ["none", "soft-float", "elevated-3d"] },
+        "borderStyle": { "type": "string", "enum": ["none", "hairline", "double-line"] },
+        "kanoteBorderMode": { "type": "string", "enum": ["none", "corners", "header-footer", "full-frame", "custom-svg"] },
+        "kanotePatternId": { "type": "string", "maxLength": 64 },
+        "customSvg": { "type": "object" },
+        "ritualStyle": { "type": "string", "enum": ["silk-veil", "wax-seal", "editorial-fade", "split-curtain", "minimal"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "nameEn", "nameMy", "status", "tierAccess", "baseLayout",
+        "gradient", "surface", "text", "muted", "accent", "accentSecondary",
+        "accentText", "displayFont", "bodyFont", "borderRadius", "shadowPreset",
+        "borderStyle", "kanoteBorderMode", "kanotePatternId", "ritualStyle",
+        "createdByUid", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -473,6 +517,10 @@
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/CommercialOrder" },
       "description": "Admin-only commercial MMK order ledger."
+    },
+    "/designs/{designId}": {
+      "schema": { "$ref": "#/entities/DesignTemplate" },
+      "description": "Admin-authored wedding invitation design templates."
     }
   }
 }

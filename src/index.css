@@ -23,58 +23,89 @@
   font-variant-numeric: tabular-nums;
 }
 
-.font-shwe-display {
-  font-family: 'Cinzel', 'Noto Serif Myanmar', serif;
+/* Crisp global luxury sans defaults for couple names across flagship themes */
+.font-shwe-display,
+.font-emerald-display,
+.font-midnight-display,
+.font-ivory-display,
+.font-deco-display,
+.font-design-plus-jakarta {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Myanmar', sans-serif;
+  letter-spacing: -0.02em;
 }
 
-.font-shwe-body {
-  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', serif;
+.font-design-outfit {
+  font-family: 'Outfit', 'Noto Sans Myanmar', sans-serif;
+  letter-spacing: -0.015em;
 }
 
-.font-emerald-display {
-  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', serif;
-}
-
-.font-emerald-body {
-  font-family: 'DM Sans', 'Noto Serif Myanmar', sans-serif;
-}
-
-.font-midnight-display {
-  font-family: 'Bodoni Moda', 'Noto Sans Myanmar', serif;
-}
-
-.font-midnight-body {
+.font-design-manrope {
   font-family: 'Manrope', 'Noto Sans Myanmar', sans-serif;
+  letter-spacing: -0.015em;
 }
 
-.font-ivory-display {
+.font-design-playfair {
   font-family: 'Playfair Display', 'Noto Serif Myanmar', serif;
 }
 
-.font-ivory-body {
-  font-family: 'Plus Jakarta Sans', 'Noto Serif Myanmar', sans-serif;
+.font-design-cormorant {
+  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', serif;
 }
 
-.font-deco-display {
-  font-family: 'Cinzel', 'Noto Sans Myanmar', serif;
+.font-editorial-italic {
+  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', serif;
+  font-style: italic;
 }
 
-.font-deco-body {
+.font-shwe-body,
+.font-emerald-body,
+.font-midnight-body,
+.font-ivory-body,
+.font-deco-body,
+.font-body-dm-sans {
+  font-family: 'DM Sans', 'Noto Sans Myanmar', sans-serif;
+}
+
+.font-body-plus-jakarta {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Myanmar', sans-serif;
+}
+
+.font-body-manrope {
   font-family: 'Manrope', 'Noto Sans Myanmar', sans-serif;
 }
 
 /* Burmese script vertical diacritic safety */
 .my-prose {
-  font-family: 'Noto Serif Myanmar', 'Noto Sans Myanmar', serif;
+  font-family: 'Noto Sans Myanmar', 'Noto Serif Myanmar', sans-serif;
   line-height: 1.85;
 }
 
 .my-heading {
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle 3D editorial card elevation presets */
+.card-3d-none {
+  box-shadow: none;
+}
+
+.card-3d-soft {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 28px -8px rgba(15, 23, 42, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.card-3d-sculpted {
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.06),
+    0 18px 42px -12px rgba(15, 23, 42, 0.16),
+    0 32px 64px -24px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 @keyframes goldShimmer {
@@ -91,8 +122,29 @@
   animation: goldShimmer 6s linear infinite;
 }
 
+@keyframes silkSkeleton {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.silk-skeleton {
+  background: linear-gradient(
+    110deg,
+    rgba(226, 232, 240, 0.45) 20%,
+    rgba(255, 255, 255, 0.85) 45%,
+    rgba(226, 232, 240, 0.45) 70%
+  );
+  background-size: 200% 100%;
+  animation: silkSkeleton 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .shimmer-foil {
+  .shimmer-foil,
+  .silk-skeleton {
     animation: none;
   }
   html {

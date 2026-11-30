@@ -1,15 +1,73 @@
 export type PlanTier = 'basic' | 'standard' | 'premium';
 export type InvitationStatus = 'active' | 'draft' | 'paused';
-export type DesignId =
+export type BuiltinDesignId =
   | 'shwe-maroon'
   | 'emerald-champagne'
   | 'midnight-silver'
   | 'ivory-rosegold'
   | 'noir-deco';
+export type DesignId = BuiltinDesignId | string;
 
 export type GuestGroup = 'all' | 'family' | 'friends' | 'vip' | 'colleagues';
 export type RsvpStatus = 'pending' | 'attending' | 'declined';
 export type Language = 'en' | 'my';
+
+export type DisplayFontId = 'plus-jakarta' | 'outfit' | 'manrope' | 'playfair' | 'cormorant';
+export type BodyFontId = 'dm-sans' | 'plus-jakarta' | 'manrope';
+export type BorderRadiusId = 'crisp-4' | 'subtle-8' | 'soft-12';
+export type ShadowPresetId = 'none' | 'soft-float' | 'elevated-3d';
+export type BorderStyleId = 'none' | 'hairline' | 'double-line';
+export type KanoteBorderMode = 'none' | 'corners' | 'header-footer' | 'full-frame' | 'custom-svg';
+export type RitualStyleId = 'silk-veil' | 'wax-seal' | 'editorial-fade' | 'split-curtain' | 'minimal';
+export type BaseLayoutId = 'editorial' | 'silk-card' | 'botanical' | 'evening' | 'archival';
+
+export interface GradientSpec {
+  bgFrom: string;
+  bgVia: string;
+  bgTo: string;
+  angle: number;
+}
+
+export interface SanitizedSvgElement {
+  tag: 'path' | 'circle' | 'ellipse' | 'rect' | 'polygon' | 'polyline' | 'line';
+  attrs: Record<string, string>;
+}
+
+export interface SanitizedSvgData {
+  viewBox: string;
+  elements: SanitizedSvgElement[];
+}
+
+export interface DesignTemplate {
+  id: string;
+  nameEn: string;
+  nameMy: string;
+  tagline?: string;
+  ritualLabel?: string;
+  motifLabel?: string;
+  status: 'published' | 'draft';
+  tierAccess: 'all' | 'standard' | 'premium';
+  baseLayout: BaseLayoutId;
+  gradient: GradientSpec;
+  surface: string;
+  text: string;
+  muted: string;
+  accent: string;
+  accentSecondary: string;
+  accentText: string;
+  displayFont: DisplayFontId;
+  bodyFont: BodyFontId;
+  borderRadius: BorderRadiusId;
+  shadowPreset: ShadowPresetId;
+  borderStyle: BorderStyleId;
+  kanoteBorderMode: KanoteBorderMode;
+  kanotePatternId: string;
+  customSvg?: SanitizedSvgData;
+  ritualStyle: RitualStyleId;
+  createdByUid: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export interface VisibleSections {
   countdown: boolean;

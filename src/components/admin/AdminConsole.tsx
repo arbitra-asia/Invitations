@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, ExternalLink, Plus, Sparkles, X } from 'lucide-react';
+import { Copy, ExternalLink, Palette, Plus, Sparkles, Users, X } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { CommercialOrder, DesignId, InvitationDoc, PlanTier } from '../../types/invitation';
+import { CommercialOrder, DesignId, DesignTemplate, InvitationDoc, PlanTier } from '../../types/invitation';
 import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, formatMmk } from '../../utils/plans';
 import {
   extendOrderExpiry,
+  fetchAllAdminDesigns,
   fetchAllAdminOrders,
   findCoupleInvitations,
   provisionCoupleTenant,
@@ -12,6 +13,8 @@ import {
   toggleOrderPaidStatus,
   updateInvitationStatusAndPlan,
 } from '../../services/firestoreService';
+import { ADMIN_EMAIL } from '../../firebase';
+import { DesignBuilderTab } from './DesignBuilderTab';
 
 interface AdminConsoleProps {
   user: User;
@@ -26,8 +29,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   onEditInvitation,
   onSignOut,
 }) => {
+  const [activeSection, setActiveSection] = useState<'tenants' | 'designs'>('tenants');
   const [orders, setOrders] = useState<CommercialOrder[]>([]);
   const [invitations, setInvitations] = useState<InvitationDoc[]>([]);
+  const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
@@ -47,15 +52,22 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   const [creating, setCreating] = useState(false);
   const [seeding, setSeeding] = useState(false);
 
+  const loadDesigns = async () => {
+    const list = await fetchAllAdminDesigns();
+    setCustomDesigns(list);
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const [ordList, invList] = await Promise.all([
+      const [ordList, invList, designList] = await Promise.all([
         fetchAllAdminOrders(),
         findCoupleInvitations(user, true),
+        fetchAllAdminDesigns(),
       ]);
       setOrders(ordList);
       setInvitations(invList);
+      setCustomDesigns(designList);
     } finally {
       setLoading(false);
     }
@@ -80,6 +92,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
     setCreating(true);
     setNotice('');
     try {
+      const customTemplate = customDesigns.find((d) => d.id === designId);
       await provisionCoupleTenant({
         slug,
         loginEmail,
@@ -88,6 +101,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
         priceMmk,
         expiresAtIso: new Date(expiresDate).toISOString(),
         designId,
+        customDesignTemplate: customTemplate,
       });
       setDrawerOpen(false);
       setSlug('');
@@ -106,7 +120,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
     setSeeding(true);
     setNotice('');
     try {
-      const added = await seedFiveDemoCouples(user.uid, user.email || 'yunbira2412@gmail.com');
+      const added = await seedFiveDemoCouples(user.uid, user.email || ADMIN_EMAIL);
       setNotice(
         added > 0
           ? `Seeded ${added} showcase demo couple(s) into Firestore!`
@@ -124,6 +138,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
     const sourceInv = invitations.find((i) => i.id === ord.invitationId);
     if (!sourceInv) return;
     const nextSlug = `${ord.slug}-copy-${Math.random().toString(36).slice(2, 5)}`;
+    const customTemplate = customDesigns.find((d) => d.id === sourceInv.designId);
     await provisionCoupleTenant({
       slug: nextSlug,
       loginEmail: ord.loginEmail,
@@ -132,6 +147,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       priceMmk: ord.priceMmk,
       expiresAtIso: ord.expiresAt,
       designId: sourceInv.designId,
+      customDesignTemplate: customTemplate,
       templateSource: sourceInv,
     });
     setNotice(`Duplicated /${ord.slug} to /${nextSlug}`);
@@ -158,23 +174,46 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900 font-arbitra-body">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
         <div className="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="flex items-center gap-2 font-bold text-[#0F2B5B] cursor-pointer"
+              className="flex items-center gap-2 font-bold text-[#0F2B5B] cursor-pointer whitespace-nowrap shrink-0"
             >
               <img src="/assets/aistudio/arbitra_9869167d.png" alt="Arbitra" className="w-7 h-7 object-contain" />
-              <span>Arbitra Admin Console</span>
+              <span>Arbitra Admin</span>
             </button>
+
+            <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setActiveSection('tenants')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeSection === 'tenants' ? 'bg-white text-[#0F2B5B] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Tenants &amp; Orders</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSection('designs')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  activeSection === 'designs' ? 'bg-white text-[#0F2B5B] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Palette className="w-3.5 h-3.5" />
+                <span>Design Studio ({customDesigns.length})</span>
+              </button>
+            </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={handleSeedFiveDemos}
               disabled={seeding}
-              className="px-3.5 py-2 rounded-lg border border-[#0F2B5B]/30 text-xs font-semibold text-[#0F2B5B] hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="hidden sm:inline-flex px-3.5 py-2 rounded-lg border border-[#0F2B5B]/30 text-xs font-semibold text-[#0F2B5B] hover:bg-slate-50 items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>{seeding ? 'Seeding...' : 'Seed 5 Demo Couples'}</span>
@@ -182,7 +221,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs sm:text-sm font-semibold hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs sm:text-sm font-semibold hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Create Couple</span>
@@ -190,7 +229,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer whitespace-nowrap"
             >
               Sign Out
             </button>
@@ -200,10 +239,20 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
 
       <main className="mx-auto max-w-7xl px-6 py-6 space-y-6">
         {notice && (
-          <div className="rounded-xl border border-[#0F2B5B]/20 bg-white px-4 py-3 text-sm text-[#0F2B5B]">
+          <div className="rounded-lg border border-[#0F2B5B]/20 bg-white px-4 py-3 text-sm text-[#0F2B5B]">
             {notice}
           </div>
         )}
+
+        {activeSection === 'designs' ? (
+          <DesignBuilderTab
+            user={user}
+            designs={customDesigns}
+            onRefreshDesigns={loadDesigns}
+            onPreviewLive={(id) => onNavigate(`/shwe-aung-may?design=${id}`)}
+          />
+        ) : (
+          <>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-5">
@@ -373,6 +422,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             </table>
           </div>
         </div>
+          </>
+        )}
       </main>
 
       {/* 30-Second Create Couple Drawer */}
@@ -464,11 +515,22 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                   disabled={plan === 'basic'}
                   className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm bg-white disabled:bg-slate-50"
                 >
-                  {DESIGN_IDS.map((id) => (
-                    <option key={id} value={id}>
-                      {DESIGN_CATALOG[id].nameEn}
-                    </option>
-                  ))}
+                  <optgroup label="Signature Silk Editions">
+                    {DESIGN_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {DESIGN_CATALOG[id].nameEn}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {customDesigns.length > 0 && (
+                    <optgroup label="Custom Admin Editions">
+                      {customDesigns.map((cd) => (
+                        <option key={cd.id} value={cd.id}>
+                          {cd.nameEn} ({cd.status})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </div>
 

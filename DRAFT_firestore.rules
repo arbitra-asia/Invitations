@@ -38,7 +38,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email == 'yunbira2412@gmail.com' ||
+        request.auth.token.email == 'arbitra.co@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -218,7 +218,7 @@ service cloud.firestore {
     // --- Collection Rules ---
     match /admins/{uid} {
       allow get: if isValidId(uid) && isVerified() && (uid == request.auth.uid || isAdmin());
-      allow list: if isVerified() && (request.auth.token.email == 'yunbira2412@gmail.com' || resource.data.uid == request.auth.uid);
+      allow list: if isVerified() && (request.auth.token.email == 'arbitra.co@gmail.com' || resource.data.uid == request.auth.uid);
       allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
       allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(uid) && isAdmin();
@@ -241,7 +241,7 @@ service cloud.firestore {
       allow list: if isVerified() && (
         resource.data.email == request.auth.token.email ||
         resource.data.uid == request.auth.uid ||
-        request.auth.token.email == 'yunbira2412@gmail.com'
+        request.auth.token.email == 'arbitra.co@gmail.com'
       );
       allow create: if isValidId(invitationId) && isAdmin() && isValidCoupleAccess(incoming()) && incoming().updatedAt == request.time;
       allow update: if isValidId(invitationId) && isVerified() && isValidCoupleAccess(incoming()) && (
@@ -270,7 +270,7 @@ service cloud.firestore {
       );
       allow list: if isVerified() && (
         resource.data.ownerUid == request.auth.uid ||
-        request.auth.token.email == 'yunbira2412@gmail.com'
+        request.auth.token.email == 'arbitra.co@gmail.com'
       );
       allow create: if isValidId(invitationId) && isAdmin() && isValidInvitation(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time;
@@ -312,7 +312,7 @@ service cloud.firestore {
           resource.data.publicTableLookup == true ||
           (isVerified() && (
             resource.data.ownerUid == request.auth.uid ||
-            request.auth.token.email == 'yunbira2412@gmail.com'
+            request.auth.token.email == 'arbitra.co@gmail.com'
           ))
         );
         allow create: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
@@ -340,7 +340,7 @@ service cloud.firestore {
         );
         allow list: if isValidId(invitationId) && isVerified() && (
           resource.data.ownerUid == request.auth.uid ||
-          request.auth.token.email == 'yunbira2412@gmail.com'
+          request.auth.token.email == 'arbitra.co@gmail.com'
         );
         allow create: if isValidId(invitationId) && isValidId(rsvpId) &&
           isValidRsvp(incoming()) &&
@@ -364,7 +364,7 @@ service cloud.firestore {
           resource.data.approved == true ||
           (isVerified() && (
             resource.data.ownerUid == request.auth.uid ||
-            request.auth.token.email == 'yunbira2412@gmail.com'
+            request.auth.token.email == 'arbitra.co@gmail.com'
           ))
         );
         allow create: if isValidId(invitationId) && isValidId(wishId) &&
@@ -410,7 +410,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isAdmin();
-      allow list: if isVerified() && request.auth.token.email == 'yunbira2412@gmail.com';
+      allow list: if isVerified() && request.auth.token.email == 'arbitra.co@gmail.com';
       allow create: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&

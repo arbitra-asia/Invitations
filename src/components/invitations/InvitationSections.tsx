@@ -20,7 +20,15 @@ import {
   MediaAsset,
   WishEntry,
 } from '../../types/invitation';
-import { DesignPalette, PLAN_DEFINITIONS } from '../../utils/plans';
+import {
+  DesignPalette,
+  PLAN_DEFINITIONS,
+  getCardSurfaceStyle,
+  getGlassTileStyle,
+  getRadiusClass,
+  getShadowClass,
+  hexToRgba,
+} from '../../utils/plans';
 import { downloadEventsIcs } from '../../utils/media';
 import { startGentleChime, stopGentleChime } from '../../utils/audio';
 import { submitGuestRsvp, submitGuestWish } from '../../services/firestoreService';
@@ -80,16 +88,19 @@ export const InvitationTopUtilityBar: React.FC<{
     }
   };
 
+  const utilityGlass = getGlassTileStyle(palette);
+
   return (
     <div
-      className="sticky top-0 z-30 border-b backdrop-blur-md"
+      className="sticky top-0 z-30 border-b backdrop-blur-xl"
       style={{
-        backgroundColor: `${palette.bg}E8`,
-        borderColor: `${palette.accent}33`,
+        backgroundColor: hexToRgba(palette.surface, 0.42),
+        borderColor: hexToRgba(palette.accent, 0.35),
+        boxShadow: `0 4px 20px -6px ${hexToRgba(palette.accent, 0.22)}`,
       }}
     >
       <div className="mx-auto max-w-4xl px-4 h-14 flex items-center justify-between gap-3">
-        <span className="text-xs sm:text-sm font-medium tracking-wider truncate" style={{ color: palette.accent }}>
+        <span className="text-xs sm:text-sm font-semibold tracking-wider truncate" style={{ color: palette.accent }}>
           {invitation.content[language].monogramLetters}
         </span>
 
@@ -112,7 +123,7 @@ export const InvitationTopUtilityBar: React.FC<{
 
           <div
             className="inline-flex rounded-lg p-0.5 border"
-            style={{ borderColor: `${palette.accent}44`, backgroundColor: palette.surface }}
+            style={utilityGlass}
           >
             <button
               type="button"
@@ -162,6 +173,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   const plan = PLAN_DEFINITIONS[invitation.plan];
   const vis = invitation.visibleSections;
   const designId: DesignId = invitation.designId;
+  const cardRadius = getRadiusClass(palette.borderRadius);
+  const cardShadow = getShadowClass(palette.shadowPreset);
+  const cardGlassStyle = getCardSurfaceStyle(palette);
+  const tileGlassStyle = getGlassTileStyle(palette);
 
   // Countdown timer
   const targetTimestamp = useMemo(() => {
@@ -343,8 +358,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Thank You Mode Banner */}
       {invitation.thankYouMode && plan.thankYouMode && (
         <section
-          className="rounded-2xl border p-6 text-center"
-          style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}55` }}
+          className={`${cardRadius} ${cardShadow} border p-6 text-center`}
+          style={cardGlassStyle}
         >
           <p className="text-xs uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
             {language === 'my' ? 'ကျေးဇူးတင်လွှာ' : 'With Gratitude'}
@@ -358,13 +373,13 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Personalized Guest Banner */}
       {matchedGuest && plan.personalizedLinks && (
         <section
-          className="rounded-2xl border p-5 sm:p-6 text-center"
-          style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}66` }}
+          className={`${cardRadius} ${cardShadow} border p-5 sm:p-6 text-center`}
+          style={cardGlassStyle}
         >
           <p className="text-xs uppercase tracking-[0.18em]" style={{ color: palette.accent }}>
             {language === 'my' ? 'အထူးဖိတ်ကြားလွှာ' : 'Personal Invitation'}
           </p>
-          <h2 className={`mt-1.5 text-xl font-semibold ${displayClass}`}>{matchedGuest.name}</h2>
+          <h2 className={`mt-1.5 text-xl font-bold ${displayClass}`}>{matchedGuest.name}</h2>
           <p className="mt-1.5 text-sm" style={{ color: palette.muted }}>
             {language === 'my'
               ? `သတ်မှတ်ထိုင်ခုံ - ${matchedGuest.maxSeats} နေရာ${matchedGuest.tableNumber ? ` · စားပွဲ ${matchedGuest.tableNumber}` : ''}`
@@ -388,10 +403,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-xl border py-3 px-2"
-                style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                className={`${cardRadius} ${cardShadow} border py-3.5 px-2`}
+                style={tileGlassStyle}
               >
-                <div className="text-2xl sm:text-3xl font-semibold tabular-nums" style={{ color: palette.accent }}>
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: palette.accent }}>
                   {String(item.val).padStart(2, '0')}
                 </div>
                 <div className="mt-1 text-xs" style={{ color: palette.muted }}>
@@ -406,16 +421,16 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Our Story */}
       {vis.ourStory && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-            className="text-center max-w-2xl mx-auto rounded-3xl border p-7 sm:p-9"
-            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+            className={`text-center max-w-2xl mx-auto ${cardRadius} ${cardShadow} border p-7 sm:p-9`}
+            style={cardGlassStyle}
           >
-            <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass} my-heading`} style={{ color: palette.accent }}>
+            <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
               {c.storyTitle}
             </h2>
             <p className={`mt-4 text-base sm:text-lg leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
@@ -426,7 +441,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Events & Schedule */}
-      <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+      <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
       <motion.section
         initial={{ opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -434,7 +449,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass} my-heading`} style={{ color: palette.accent }}>
+          <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
             {language === 'my' ? 'မင်္ဂလာအခမ်းအနား အစီအစဉ်' : 'Ceremony & Schedule'}
           </h2>
 
@@ -467,8 +482,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
           {visibleEvents.map((ev) => (
             <div
               key={ev.id}
-              className="rounded-2xl border p-6 transition-transform"
-              style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+              className={`${cardRadius} ${cardShadow} border p-6 transition-transform duration-200 hover:-translate-y-0.5`}
+              style={cardGlassStyle}
             >
               <h3 className={`text-lg sm:text-xl font-semibold ${displayClass} my-heading`}>
                 {language === 'my' ? ev.titleMy : ev.titleEn}
@@ -504,14 +519,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Gallery */}
       {vis.gallery && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.65 }}
           >
-            <h2 className={`text-2xl sm:text-3xl font-semibold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
+            <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
               {language === 'my' ? 'အမှတ်တရ ဓာတ်ပုံများ' : 'Captured Moments'}
             </h2>
             {galleryAssets.length > 0 ? (
@@ -519,8 +534,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 {galleryAssets.map((img) => (
                   <figure
                     key={img.id}
-                    className="overflow-hidden rounded-2xl border"
-                    style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                    className={`overflow-hidden ${cardRadius} ${cardShadow} border`}
+                    style={cardGlassStyle}
                   >
                     <img
                       src={img.dataUrl}
@@ -538,10 +553,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               </div>
             ) : (
               <div
-                className="rounded-2xl border p-8 text-center"
-                style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                className={`${cardRadius} ${cardShadow} border p-8 text-center`}
+                style={cardGlassStyle}
               >
-                <p className={`text-base font-medium ${displayClass}`} style={{ color: palette.accent }}>
+                <p className={`text-base font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {c.groomName} &amp; {c.brideName}
                 </p>
                 <p className="mt-2 text-sm" style={{ color: palette.muted }}>
@@ -556,16 +571,16 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Video Invite */}
       {vis.video && plan.musicAndVideo && invitation.videoConfig?.youtubeOrVideoUrl && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.65 }}
-            className="rounded-2xl border p-6 text-center"
-            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+            className={`${cardRadius} ${cardShadow} border p-6 text-center`}
+            style={cardGlassStyle}
           >
-            <h2 className={`text-xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+            <h2 className={`text-xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
               {language === 'my' ? 'မင်္ဂလာ ဗီဒီယိုဖိတ်စာ' : 'Wedding Film'}
             </h2>
             <p className="mt-2 text-sm" style={{ color: palette.muted }}>
@@ -588,7 +603,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Dress Code, Travel & Live Stream */}
       {(vis.dressCode || vis.travelInfo || vis.liveStream) && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -597,8 +612,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             className="grid grid-cols-1 md:grid-cols-2 gap-4"
           >
             {vis.dressCode && (
-              <div className="rounded-2xl border p-6" style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}>
-                <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+              <div className={`${cardRadius} ${cardShadow} border p-6`} style={cardGlassStyle}>
+                <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {c.dressCodeTitle}
                 </h3>
                 <p className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
@@ -608,8 +623,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             )}
 
             {vis.travelInfo && (
-              <div className="rounded-2xl border p-6" style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}>
-                <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+              <div className={`${cardRadius} ${cardShadow} border p-6`} style={cardGlassStyle}>
+                <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {language === 'my' ? 'ကားရပ်နားရန်နှင့် ဟိုတယ်အချက်အလက်' : 'Parking & Travel Guide'}
                 </h3>
                 <p className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
@@ -619,7 +634,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             )}
 
             {vis.liveStream && c.liveStreamUrl && (
-              <div className="md:col-span-2 rounded-2xl border p-6 flex flex-col sm:flex-row items-center justify-between gap-4" style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}>
+              <div className={`md:col-span-2 ${cardRadius} ${cardShadow} border p-6 flex flex-col sm:flex-row items-center justify-between gap-4`} style={cardGlassStyle}>
                 <div>
                   <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
                     {c.liveStreamLabel}
@@ -655,8 +670,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             return (
               <div
                 key={item.id}
-                className="rounded-xl border overflow-hidden"
-                style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                className={`${cardRadius} border overflow-hidden`}
+                style={tileGlassStyle}
               >
                 <button
                   type="button"
@@ -680,16 +695,16 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Table Lookup */}
       {vis.tableLookup && plan.tableLookup && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.65 }}
-            className="rounded-2xl border p-6"
-            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+            className={`${cardRadius} ${cardShadow} border p-6`}
+            style={cardGlassStyle}
           >
-            <h2 className={`text-xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+            <h2 className={`text-xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
               {language === 'my' ? 'ထိုင်ခုံနှင့် စားပွဲနံပါတ် ရှာဖွေရန်' : 'Find Your Table'}
             </h2>
             <div className="mt-3 relative">
@@ -732,16 +747,16 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Gifts & KBZPay / Wave QR */}
       {vis.gifts && (invitation.giftAccounts.length > 0 || kbzQr || waveQr) && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.65 }}
-            className="rounded-2xl border p-6 sm:p-8 text-center"
-            style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+            className={`${cardRadius} ${cardShadow} border p-6 sm:p-8 text-center`}
+            style={cardGlassStyle}
           >
-            <h2 className={`text-2xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+            <h2 className={`text-2xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
               {language === 'my' ? 'မင်္ဂလာလက်ဖွဲ့နှင့် ဆုမွန်' : 'Digital Blessing & Gifts'}
             </h2>
             <p className={`mt-3 text-sm max-w-xl mx-auto ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
@@ -800,7 +815,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       {/* Wishing Well */}
       {vis.wishingWell && plan.wishingWell && (
         <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -809,15 +824,15 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             className="space-y-6"
           >
             <div className="text-center">
-              <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+              <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
                 {language === 'my' ? 'မင်္ဂလာဆုတောင်းစကားများ' : 'Wishing Well'}
               </h2>
             </div>
 
             <form
               onSubmit={handleWishSubmit}
-              className="rounded-2xl border p-6 space-y-4"
-              style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}44` }}
+              className={`${cardRadius} ${cardShadow} border p-6 space-y-4`}
+              style={cardGlassStyle}
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -881,8 +896,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               {wishes.map((w) => (
                 <article
                   key={w.id}
-                  className="rounded-2xl border p-5"
-                  style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}33` }}
+                  className={`${cardRadius} ${cardShadow} border p-5`}
+                  style={tileGlassStyle}
                 >
                   <p className={`text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`}>
                     “{w.message}”
@@ -899,18 +914,18 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* RSVP Form */}
-      <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} />
+      <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
       <motion.section
         id="rsvp-section"
         initial={{ opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.65 }}
-        className="rounded-3xl border p-6 sm:p-8 shadow-sm"
-        style={{ backgroundColor: palette.surface, borderColor: `${palette.accent}55` }}
+        className={`${cardRadius} ${cardShadow} border p-6 sm:p-8`}
+        style={cardGlassStyle}
       >
         <div className="text-center mb-6">
-          <h2 className={`text-2xl sm:text-3xl font-semibold ${displayClass}`} style={{ color: palette.accent }}>
+          <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
             {language === 'my' ? 'တက်ရောက်မှု စာရင်းပေးသွင်းရန် (RSVP)' : 'Confirm Your Attendance'}
           </h2>
           {invitation.rsvpConfig.deadlineIso && (
@@ -1019,7 +1034,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                     value={rsvpSeats}
                     onChange={(e) => setRsvpSeats(Number(e.target.value))}
                     className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
-                    style={{ borderColor: `${palette.accent}55`, color: palette.text, backgroundColor: palette.surface }}
+                    style={{ borderColor: `${palette.accent}55`, color: palette.text, backgroundColor: palette.bg }}
                   >
                     {Array.from({ length: maxParty }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
@@ -1038,7 +1053,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                       value={rsvpMeal}
                       onChange={(e) => setRsvpMeal(e.target.value)}
                       className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
-                      style={{ borderColor: `${palette.accent}55`, color: palette.text, backgroundColor: palette.surface }}
+                      style={{ borderColor: `${palette.accent}55`, color: palette.text, backgroundColor: palette.bg }}
                     >
                       <option value="Standard">{language === 'my' ? 'ပုံမှန် မင်္ဂလာဟင်းလျာ' : 'Standard Banquet'}</option>
                       <option value="Halal">{language === 'my' ? 'ဟာလာလ် (Halal)' : 'Halal'}</option>
