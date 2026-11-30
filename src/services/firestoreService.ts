@@ -812,13 +812,15 @@ export async function seedFiveDemoCouples(adminUid: string, adminEmail: string):
 
   for (const designId of designs) {
     const demo = DEMO_INVITATIONS[designId];
-    const existingSlug = await getDoc(doc(db, 'slugs', demo.slug));
-    if (existingSlug.exists()) {
-      continue;
-    }
-
     const invId = `inv_${demo.slug}`;
     const orderId = `ord_${demo.slug}`;
+    const [existingSlug, existingInv] = await Promise.all([
+      getDoc(doc(db, 'slugs', demo.slug)),
+      getDoc(doc(db, 'invitations', invId)),
+    ]);
+    if (existingSlug.exists() || existingInv.exists()) {
+      continue;
+    }
     const expiresTs = Timestamp.fromDate(new Date(Date.now() + 180 * 24 * 60 * 60 * 1000));
     const batch = writeBatch(db);
 

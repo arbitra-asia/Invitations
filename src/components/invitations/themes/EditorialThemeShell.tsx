@@ -9,8 +9,10 @@ import {
   getRadiusClass,
   getShadowClass,
 } from '../../../utils/plans';
+import { WEDDING_STOCK_PHOTOS, getEditionShowcasePhoto } from '../../../data/weddingStockImages';
 import { ThemeRenderProps } from './ThemeProps';
 import { InvitationSections, InvitationTopUtilityBar } from '../InvitationSections';
+import { EditorialPhoto } from '../EditorialPhoto';
 import { AmbientPetalLayer, ArtDecoSunburst, CelestialStarfield, MonogramCrest } from '../Ornaments';
 
 interface EditorialThemeShellProps extends ThemeRenderProps {
@@ -23,7 +25,14 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
 }) => {
   const { invitation, palette, language, onLanguageChange, media } = props;
   const c = invitation.content[language];
-  const heroPhoto = media.find((m) => m.kind === 'hero');
+  const uploadedHero = media.find((m) => m.kind === 'hero')?.dataUrl;
+  const uploadedGroom = media.find((m) => m.kind === 'groom')?.dataUrl;
+  const uploadedBride = media.find((m) => m.kind === 'bride')?.dataUrl;
+
+  const editionLeadPhoto = getEditionShowcasePhoto(invitation.designId).src;
+  const heroPhotoSrc = uploadedHero || (layout === 'editorial' ? WEDDING_STOCK_PHOTOS.coupleHero : editionLeadPhoto);
+  const groomPhotoSrc = uploadedGroom || WEDDING_STOCK_PHOTOS.groomPortrait;
+  const bridePhotoSrc = uploadedBride || WEDDING_STOCK_PHOTOS.bridePortrait;
 
   const displayClass = getDisplayFontClass(palette.displayFont);
   const bodyClass = getBodyFontClass(palette.bodyFont);
@@ -32,7 +41,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   const backdropStyle = getAmbientBackdropStyle(palette);
   const heroGlassStyle = getCardSurfaceStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
-  const isSplitHero = Boolean(heroPhoto) && (layout === 'botanical' || layout === 'evening');
+  const isSplitHero = layout === 'botanical' || layout === 'evening';
 
   return (
     <div
@@ -91,7 +100,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   letters={c.monogramLetters}
                   designId={invitation.designId}
                   palette={palette}
-                  size={isSplitHero ? 76 : 92}
+                  size={isSplitHero ? 74 : 88}
                 />
                 {isSplitHero && (
                   <p
@@ -133,17 +142,23 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                 </h1>
               </div>
 
-              {heroPhoto && !isSplitHero && (
+              {!isSplitHero && (
                 <div className="pt-2">
                   <div
-                    className={`mx-auto max-w-xs overflow-hidden border p-1 ${radiusClass} card-3d-soft`}
-                    style={{ borderColor: `${palette.accent}44`, backgroundColor: palette.bg }}
+                    className={`mx-auto max-w-md overflow-hidden border p-1.5 ${radiusClass} card-3d-soft`}
+                    style={{
+                      borderColor: `${palette.accent}52`,
+                      background: `${palette.surface}55`,
+                      boxShadow: `0 16px 36px -12px ${palette.accent}35`,
+                    }}
                   >
-                    <img
-                      src={heroPhoto.dataUrl}
+                    <EditorialPhoto
+                      src={heroPhotoSrc}
                       alt={`${c.groomName} & ${c.brideName}`}
-                      referrerPolicy="no-referrer"
-                      className={`w-full h-64 object-cover ${radiusClass}`}
+                      accent={palette.accent}
+                      fallbackTitle={`${c.groomName} & ${c.brideName}`}
+                      className={`w-full h-64 sm:h-72 ${radiusClass}`}
+                      imgClassName="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
                     />
                   </div>
                 </div>
@@ -173,80 +188,124 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
               </div>
             </div>
 
-            {heroPhoto && isSplitHero && (
+            {isSplitHero && (
               <div className="md:col-span-5">
                 <div
                   className={`overflow-hidden border p-1.5 ${radiusClass} card-3d-soft`}
-                  style={{ borderColor: `${palette.accent}44`, backgroundColor: palette.bg }}
+                  style={{
+                    borderColor: `${palette.accent}52`,
+                    background: `${palette.surface}55`,
+                    boxShadow: `0 16px 36px -12px ${palette.accent}35`,
+                  }}
                 >
-                  <img
-                    src={heroPhoto.dataUrl}
+                  <EditorialPhoto
+                    src={heroPhotoSrc}
                     alt={`${c.groomName} & ${c.brideName}`}
-                    referrerPolicy="no-referrer"
-                    className={`w-full h-72 sm:h-80 object-cover ${radiusClass}`}
+                    accent={palette.accent}
+                    fallbackTitle={`${c.groomName} & ${c.brideName}`}
+                    className={`w-full h-72 sm:h-80 ${radiusClass}`}
+                    imgClassName="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
                   />
                 </div>
               </div>
             )}
           </div>
 
-          {/* Clean whitespace-separated Groom & Bride Parents + Roles + Bios (No nested card boxes) */}
+          {/* Groom & Bride Editorial Portraits + Parents + Roles + Bios */}
           <div
-            className="relative z-10 mt-10 pt-8 border-t grid grid-cols-1 sm:grid-cols-2 gap-8 sm:gap-10 text-left"
+            className="relative z-10 mt-10 pt-8 border-t grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-10 text-left"
             style={{ borderColor: `${palette.accent}24` }}
           >
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.14 }}
-              className="space-y-1.5"
+              className="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-4 items-start"
             >
-              <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-                {c.groomParents}
-              </p>
-              <h2 className={`text-xl font-bold my-heading ${displayClass}`} style={{ color: palette.text }}>
-                {c.groomName}
-              </h2>
-              {c.groomTitle && (
-                <p className="text-xs sm:text-sm font-semibold" style={{ color: palette.accent }}>
-                  {c.groomTitle}
+              <div
+                className={`w-28 sm:w-32 shrink-0 overflow-hidden border p-1 ${radiusClass} card-3d-soft`}
+                style={{
+                  borderColor: `${palette.accent}4D`,
+                  background: `${palette.surface}66`,
+                }}
+              >
+                <EditorialPhoto
+                  src={groomPhotoSrc}
+                  alt={c.groomName}
+                  accent={palette.accent}
+                  fallbackTitle={c.groomName}
+                  className={`w-full aspect-[3/4] ${radiusClass}`}
+                  imgClassName="w-full h-full object-cover object-top"
+                />
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                  {c.groomParents}
                 </p>
-              )}
-              {c.groomBio && (
-                <p
-                  className={`text-xs sm:text-sm leading-relaxed pt-1 ${language === 'my' ? 'my-prose' : ''}`}
-                  style={{ color: palette.muted }}
-                >
-                  {c.groomBio}
-                </p>
-              )}
+                <h2 className={`text-xl font-bold my-heading ${displayClass}`} style={{ color: palette.text }}>
+                  {c.groomName}
+                </h2>
+                {c.groomTitle && (
+                  <p className="text-xs sm:text-sm font-semibold" style={{ color: palette.accent }}>
+                    {c.groomTitle}
+                  </p>
+                )}
+                {c.groomBio && (
+                  <p
+                    className={`text-xs sm:text-sm leading-relaxed pt-1 ${language === 'my' ? 'my-prose' : ''}`}
+                    style={{ color: palette.muted }}
+                  >
+                    {c.groomBio}
+                  </p>
+                )}
+              </div>
             </motion.div>
 
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="space-y-1.5"
+              className="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-4 items-start"
             >
-              <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-                {c.brideParents}
-              </p>
-              <h2 className={`text-xl font-bold my-heading ${displayClass}`} style={{ color: palette.text }}>
-                {c.brideName}
-              </h2>
-              {c.brideTitle && (
-                <p className="text-xs sm:text-sm font-semibold" style={{ color: palette.accent }}>
-                  {c.brideTitle}
+              <div
+                className={`w-28 sm:w-32 shrink-0 overflow-hidden border p-1 ${radiusClass} card-3d-soft`}
+                style={{
+                  borderColor: `${palette.accent}4D`,
+                  background: `${palette.surface}66`,
+                }}
+              >
+                <EditorialPhoto
+                  src={bridePhotoSrc}
+                  alt={c.brideName}
+                  accent={palette.accent}
+                  fallbackTitle={c.brideName}
+                  className={`w-full aspect-[3/4] ${radiusClass}`}
+                  imgClassName="w-full h-full object-cover object-top"
+                />
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                  {c.brideParents}
                 </p>
-              )}
-              {c.brideBio && (
-                <p
-                  className={`text-xs sm:text-sm leading-relaxed pt-1 ${language === 'my' ? 'my-prose' : ''}`}
-                  style={{ color: palette.muted }}
-                >
-                  {c.brideBio}
-                </p>
-              )}
+                <h2 className={`text-xl font-bold my-heading ${displayClass}`} style={{ color: palette.text }}>
+                  {c.brideName}
+                </h2>
+                {c.brideTitle && (
+                  <p className="text-xs sm:text-sm font-semibold" style={{ color: palette.accent }}>
+                    {c.brideTitle}
+                  </p>
+                )}
+                {c.brideBio && (
+                  <p
+                    className={`text-xs sm:text-sm leading-relaxed pt-1 ${language === 'my' ? 'my-prose' : ''}`}
+                    style={{ color: palette.muted }}
+                  >
+                    {c.brideBio}
+                  </p>
+                )}
+              </div>
             </motion.div>
           </div>
         </motion.div>

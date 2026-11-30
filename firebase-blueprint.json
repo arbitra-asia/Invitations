@@ -345,7 +345,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["hero", "gallery", "kbzqr", "waveqr"]
+          "enum": ["hero", "groom", "bride", "gallery", "kbzqr", "waveqr"]
         },
         "dataUrl": {
           "type": "string",

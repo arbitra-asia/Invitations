@@ -37,6 +37,8 @@ import {
 import { getContrastRatio } from '../../utils/contrast';
 import { KANOTE_PATTERN_LIBRARY, sanitizeCustomSvg } from '../../utils/kanotePatterns';
 import { deleteDesignTemplate, saveDesignTemplate } from '../../services/firestoreService';
+import { WEDDING_STOCK_PHOTOS } from '../../data/weddingStockImages';
+import { EditorialPhoto } from '../invitations/EditorialPhoto';
 import { KanotePatternBorder, RenderSanitizedSvg } from '../invitations/KanotePatternBorder';
 import { MonogramCrest } from '../invitations/Ornaments';
 
@@ -784,12 +786,28 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
                 />
 
                 <div className="relative z-10 space-y-4">
+                  <div
+                    className={`overflow-hidden border p-1 ${radiusClass}`}
+                    style={{
+                      borderColor: `${draft.accent}4D`,
+                      background: `${draft.surface}55`,
+                    }}
+                  >
+                    <EditorialPhoto
+                      src={WEDDING_STOCK_PHOTOS.coupleHero}
+                      alt="Kyaw Zin Htet & Su Myat Noe"
+                      accent={draft.accent}
+                      fallbackTitle="Kyaw Zin Htet & Su Myat Noe"
+                      className={`w-full h-36 ${radiusClass}`}
+                    />
+                  </div>
+
                   <div className="flex justify-center">
                     <MonogramCrest
                       letters="K & S"
                       designId={draft.id}
                       palette={previewPalette}
-                      size={78}
+                      size={66}
                     />
                   </div>
 

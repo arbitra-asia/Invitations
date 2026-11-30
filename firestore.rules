@@ -185,7 +185,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'kind', 'dataUrl', 'caption', 'sortOrder', 'ownerUid', 'createdAt'
         ]) &&
-        data.kind in ['hero', 'gallery', 'kbzqr', 'waveqr'] &&
+        data.kind in ['hero', 'groom', 'bride', 'gallery', 'kbzqr', 'waveqr'] &&
         data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 240000 &&
         data.caption is string && data.caption.size() <= 160 &&
         data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
@@ -415,15 +415,18 @@ service cloud.firestore {
         );
         allow create: if isValidId(invitationId) && isValidId(wishId) &&
           isValidWish(incoming()) &&
-          incoming().createdAt == request.time &&
-          exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
-          get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'active' &&
-          get(/databases/$(database)/documents/invitations/$(invitationId)).data.plan != 'basic' &&
-          request.time <= get(/databases/$(database)/documents/invitations/$(invitationId)).data.expiresAt &&
-          incoming().ownerUid == get(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid &&
-          (
-            incoming().approved == false ||
-            (get(/databases/$(database)/documents/invitations/$(invitationId)).data.autoApproveWishes == true && incoming().approved == true)
+          incoming().createdAt == request.time && (
+            isAdmin() || (
+              existsAfter(/databases/$(database)/documents/invitations/$(invitationId)) &&
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'active' &&
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.plan != 'basic' &&
+              request.time <= getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.expiresAt &&
+              incoming().ownerUid == getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid &&
+              (
+                incoming().approved == false ||
+                (getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.autoApproveWishes == true && incoming().approved == true)
+              )
+            )
           );
         allow update: if isValidId(invitationId) && isValidId(wishId) && isVerified() &&
           isValidWish(incoming()) &&

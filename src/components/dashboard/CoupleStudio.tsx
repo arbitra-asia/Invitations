@@ -226,8 +226,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
   const handleUploadMedia = async (kind: MediaAsset['kind'], file: File | undefined) => {
     if (!draft || !file) return;
-    const photoCount = media.filter((m) => m.kind === 'hero' || m.kind === 'gallery').length;
-    if ((kind === 'hero' || kind === 'gallery') && photoCount >= plan.photoCap) {
+    const isCardPhoto = kind === 'hero' || kind === 'groom' || kind === 'bride' || kind === 'gallery';
+    const photoCount = media.filter(
+      (m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery'
+    ).length;
+    if (isCardPhoto && photoCount >= plan.photoCap) {
       setSaveNotice(`Your ${plan.name} plan allows up to ${plan.photoCap} photos. Remove an existing photo or upgrade.`);
       return;
     }
@@ -969,7 +972,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   onClick={() => setOpenAccordion(openAccordion === 'story' ? '' : 'story')}
                   className="w-full px-5 py-4 flex items-center justify-between text-left font-semibold text-sm text-[#0F2B5B] cursor-pointer"
                 >
-                  <span>03. Our Story &amp; Gallery Photos ({media.filter((m) => m.kind === 'hero' || m.kind === 'gallery').length}/{plan.photoCap})</span>
+                  <span>
+                    03. Our Story, Portraits &amp; Gallery Photos (
+                    {media.filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery').length}
+                    /{plan.photoCap})
+                  </span>
                   <ChevronDown className={`w-4 h-4 transition-transform ${openAccordion === 'story' ? 'rotate-180' : ''}`} />
                 </button>
                 {openAccordion === 'story' && (
@@ -999,10 +1006,14 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-3">
-                      <label className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
+                    <p className="text-xs text-slate-500">
+                      Built-in editorial couple, bride, groom, ceremony, and reception portraits appear automatically with zero external hosting. Upload custom photos below (compressed in-browser to lightweight WebP) to personalize any slot.
+                    </p>
+
+                    <div className="flex flex-wrap gap-2.5">
+                      <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
                         <Upload className="w-4 h-4" />
-                        <span>Upload Hero Portrait</span>
+                        <span>Couple Hero Photo</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1010,7 +1021,27 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           onChange={(e) => handleUploadMedia('hero', e.target.files?.[0])}
                         />
                       </label>
-                      <label className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
+                      <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
+                        <Upload className="w-4 h-4" />
+                        <span>Groom Portrait</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleUploadMedia('groom', e.target.files?.[0])}
+                        />
+                      </label>
+                      <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
+                        <Upload className="w-4 h-4" />
+                        <span>Bride Portrait</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleUploadMedia('bride', e.target.files?.[0])}
+                        />
+                      </label>
+                      <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
                         <Upload className="w-4 h-4" />
                         <span>Add Gallery Photo (WebP)</span>
                         <input
@@ -1022,10 +1053,10 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       </label>
                     </div>
 
-                    {media.filter((m) => m.kind === 'hero' || m.kind === 'gallery').length > 0 && (
+                    {media.filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery').length > 0 && (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                         {media
-                          .filter((m) => m.kind === 'hero' || m.kind === 'gallery')
+                          .filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery')
                           .map((m) => (
                             <div key={m.id} className="relative rounded-xl overflow-hidden border border-slate-200 group">
                               <img src={m.dataUrl} alt={m.kind} className="w-full h-28 object-cover" />

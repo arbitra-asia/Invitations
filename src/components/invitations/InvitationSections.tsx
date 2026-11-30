@@ -32,6 +32,8 @@ import {
 import { downloadEventsIcs } from '../../utils/media';
 import { startGentleChime, stopGentleChime } from '../../utils/audio';
 import { submitGuestRsvp, submitGuestWish } from '../../services/firestoreService';
+import { STOCK_GALLERY_ITEMS, WEDDING_STOCK_PHOTOS } from '../../data/weddingStockImages';
+import { EditorialPhoto } from './EditorialPhoto';
 import { SectionOrnamentDivider } from './Ornaments';
 
 interface InvitationSectionsProps {
@@ -427,15 +429,33 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-            className={`text-center max-w-2xl mx-auto ${cardRadius} ${cardShadow} border p-7 sm:p-9`}
+            className={`${cardRadius} ${cardShadow} border p-6 sm:p-8`}
             style={cardGlassStyle}
           >
-            <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
-              {c.storyTitle}
-            </h2>
-            <p className={`mt-4 text-base sm:text-lg leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
-              {c.storyText}
-            </p>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="md:col-span-5">
+                <div
+                  className={`overflow-hidden border p-1 ${cardRadius}`}
+                  style={{ borderColor: `${palette.accent}44`, background: `${palette.surface}55` }}
+                >
+                  <EditorialPhoto
+                    src={WEDDING_STOCK_PHOTOS.ringsStationery}
+                    alt={c.storyTitle}
+                    accent={palette.accent}
+                    fallbackTitle={c.storyTitle}
+                    className={`w-full aspect-[4/3] ${cardRadius}`}
+                  />
+                </div>
+              </div>
+              <div className="md:col-span-7 text-center md:text-left">
+                <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
+                  {c.storyTitle}
+                </h2>
+                <p className={`mt-3 text-base leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
+                  {c.storyText}
+                </p>
+              </div>
+            </div>
           </motion.section>
         </>
       )}
@@ -479,40 +499,59 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         </div>
 
         <div className="space-y-4">
-          {visibleEvents.map((ev) => (
-            <div
-              key={ev.id}
-              className={`${cardRadius} ${cardShadow} border p-6 transition-transform duration-200 hover:-translate-y-0.5`}
-              style={cardGlassStyle}
-            >
-              <h3 className={`text-lg sm:text-xl font-semibold ${displayClass} my-heading`}>
-                {language === 'my' ? ev.titleMy : ev.titleEn}
-              </h3>
-              <p className="mt-2 text-sm font-medium tabular-nums" style={{ color: palette.accent }}>
-                {language === 'my' ? ev.timeLabelMy : ev.timeLabelEn}
-              </p>
-              <p className="mt-2 text-base font-medium">
-                {language === 'my' ? ev.venueMy : ev.venueEn}
-              </p>
-              <p className={`mt-1 text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-                {language === 'my' ? ev.addressMy : ev.addressEn}
-              </p>
-              {ev.googleMapsUrl && (
-                <div className="mt-4">
-                  <a
-                    href={ev.googleMapsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg border text-xs font-semibold transition-opacity hover:opacity-85"
-                    style={{ borderColor: `${palette.accent}66`, color: palette.accent }}
-                  >
-                    <MapPin className="w-4 h-4" />
-                    <span>{language === 'my' ? 'Google Maps ဖြင့်လမ်းညွှန်ကြည့်ရန်' : 'Open in Google Maps'}</span>
-                  </a>
+          {visibleEvents.map((ev, evIdx) => {
+            const sceneSrc =
+              evIdx % 2 === 0
+                ? WEDDING_STOCK_PHOTOS.ceremonyFloral
+                : WEDDING_STOCK_PHOTOS.receptionCandles;
+            return (
+              <div
+                key={ev.id}
+                className={`${cardRadius} ${cardShadow} border overflow-hidden transition-transform duration-200 hover:-translate-y-0.5`}
+                style={cardGlassStyle}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-12 items-stretch">
+                  <div className="sm:col-span-4 relative min-h-[160px]">
+                    <EditorialPhoto
+                      src={sceneSrc}
+                      alt={language === 'my' ? ev.venueMy : ev.venueEn}
+                      accent={palette.accent}
+                      fallbackTitle={language === 'my' ? ev.titleMy : ev.titleEn}
+                      className="w-full h-full min-h-[160px]"
+                    />
+                  </div>
+                  <div className="sm:col-span-8 p-6">
+                    <h3 className={`text-lg sm:text-xl font-semibold ${displayClass} my-heading`}>
+                      {language === 'my' ? ev.titleMy : ev.titleEn}
+                    </h3>
+                    <p className="mt-2 text-sm font-medium tabular-nums" style={{ color: palette.accent }}>
+                      {language === 'my' ? ev.timeLabelMy : ev.timeLabelEn}
+                    </p>
+                    <p className="mt-2 text-base font-medium">
+                      {language === 'my' ? ev.venueMy : ev.venueEn}
+                    </p>
+                    <p className={`mt-1 text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                      {language === 'my' ? ev.addressMy : ev.addressEn}
+                    </p>
+                    {ev.googleMapsUrl && (
+                      <div className="mt-4">
+                        <a
+                          href={ev.googleMapsUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg border text-xs font-semibold transition-opacity hover:opacity-85"
+                          style={{ borderColor: `${palette.accent}66`, color: palette.accent }}
+                        >
+                          <MapPin className="w-4 h-4" />
+                          <span>{language === 'my' ? 'Google Maps ဖြင့်လမ်းညွှန်ကြည့်ရန်' : 'Open in Google Maps'}</span>
+                        </a>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </motion.section>
 
@@ -537,11 +576,12 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                     className={`overflow-hidden ${cardRadius} ${cardShadow} border`}
                     style={cardGlassStyle}
                   >
-                    <img
+                    <EditorialPhoto
                       src={img.dataUrl}
-                      alt={img.caption || c.brideName}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-72 object-cover"
+                      alt={img.caption || `${c.groomName} & ${c.brideName}`}
+                      accent={palette.accent}
+                      fallbackTitle={`${c.groomName} & ${c.brideName}`}
+                      className="w-full h-72"
                     />
                     {img.caption && (
                       <figcaption className="p-3 text-xs text-center" style={{ color: palette.muted }}>
@@ -552,16 +592,29 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 ))}
               </div>
             ) : (
-              <div
-                className={`${cardRadius} ${cardShadow} border p-8 text-center`}
-                style={cardGlassStyle}
-              >
-                <p className={`text-base font-bold ${displayClass}`} style={{ color: palette.accent }}>
-                  {c.groomName} &amp; {c.brideName}
-                </p>
-                <p className="mt-2 text-sm" style={{ color: palette.muted }}>
-                  {c.weddingDateLabel}
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {STOCK_GALLERY_ITEMS.map((item) => (
+                  <figure
+                    key={item.id}
+                    className={`overflow-hidden ${cardRadius} ${cardShadow} border`}
+                    style={cardGlassStyle}
+                  >
+                    <EditorialPhoto
+                      src={item.src}
+                      alt={language === 'my' ? item.captionMy : item.captionEn}
+                      accent={palette.accent}
+                      fallbackTitle={c.groomName + ' & ' + c.brideName}
+                      className="w-full h-64"
+                      imgClassName="w-full h-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                    />
+                    <figcaption
+                      className={`p-3 text-xs text-center ${language === 'my' ? 'my-prose' : 'font-editorial-italic'}`}
+                      style={{ color: palette.muted }}
+                    >
+                      {language === 'my' ? item.captionMy : item.captionEn}
+                    </figcaption>
+                  </figure>
+                ))}
               </div>
             )}
           </motion.section>

@@ -15,7 +15,9 @@ import {
   mergeDesignCatalog,
 } from '../utils/plans';
 import { DEMO_INVITATIONS } from '../data/demoInvitations';
+import { getEditionShowcasePhoto } from '../data/weddingStockImages';
 import { fetchPublishedDesigns } from '../services/firestoreService';
+import { EditorialPhoto } from './invitations/EditorialPhoto';
 import { MonogramCrest, ShowcaseCardDecorations } from './invitations/Ornaments';
 
 interface LandingPageProps {
@@ -207,18 +209,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   style={{ borderColor: `${featuredPalette.accentSecondary}3D` }}
                 />
 
-                <div className="relative z-10 flex flex-col items-center">
+                <div className="relative z-10 flex flex-col items-center w-full">
+                  <div
+                    className={`w-full overflow-hidden border p-1 mb-5 ${stageRadius}`}
+                    style={{
+                      borderColor: `${featuredPalette.accent}4D`,
+                      background: `${featuredPalette.surface}55`,
+                    }}
+                  >
+                    <EditorialPhoto
+                      src={getEditionShowcasePhoto(featuredDesign).src}
+                      alt={getEditionShowcasePhoto(featuredDesign).alt}
+                      accent={featuredPalette.accent}
+                      fallbackTitle={`${featuredDemo.content.en.groomName} & ${featuredDemo.content.en.brideName}`}
+                      className={`w-full h-44 sm:h-48 ${stageRadius}`}
+                    />
+                  </div>
                   <MonogramCrest
                     letters={featuredDemo.content.en.monogramLetters}
                     designId={featuredDesign}
                     palette={featuredPalette}
-                    size={90}
+                    size={76}
                   />
-                  <p className="mt-4 text-xs uppercase tracking-[0.2em]" style={{ color: featuredPalette.muted }}>
+                  <p className="mt-3 text-xs uppercase tracking-[0.2em]" style={{ color: featuredPalette.muted }}>
                     {featuredMeta.ritualLabel}
                   </p>
                   <h2
-                    className={`mt-2 text-2xl sm:text-3xl font-bold tracking-tight ${stageDisplayFont}`}
+                    className={`mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight ${stageDisplayFont}`}
                     style={{ color: featuredPalette.text }}
                   >
                     {featuredDemo.content.en.groomName}{' '}
@@ -228,13 +245,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <p className="mt-1 text-sm my-prose" style={{ color: featuredPalette.muted }}>
                     {featuredDemo.content.my.groomName} နှင့် {featuredDemo.content.my.brideName}
                   </p>
-                  <p className="mt-3 text-xs font-semibold" style={{ color: featuredPalette.accent }}>
+                  <p className="mt-2.5 text-xs font-semibold" style={{ color: featuredPalette.accent }}>
                     {featuredDemo.content.en.weddingDateLabel}
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigate(getDemoPath(featuredDesign))}
-                    className={`mt-6 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider cursor-pointer card-3d-soft ${stageRadius}`}
+                    className={`mt-5 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider cursor-pointer card-3d-soft ${stageRadius}`}
                     style={{
                       backgroundColor: featuredPalette.accent,
                       color: featuredPalette.accentText,
@@ -286,23 +303,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 >
                   <ShowcaseCardDecorations designId={id} palette={p} />
 
-                  {/* Upper Showcase Crest */}
-                  <div className="relative z-10 pt-5 pb-4 px-3 text-center flex flex-col items-center justify-center">
-                    <MonogramCrest
-                      letters={demo.content.en.monogramLetters}
-                      designId={id}
-                      palette={p}
-                      size={84}
-                    />
-                    <h3
-                      className={`mt-4 text-xl font-bold tracking-tight ${cardDisplayFont}`}
-                      style={{ color: p.text }}
+                  {/* Upper Showcase Photo + Crest */}
+                  <div className="relative z-10 space-y-4">
+                    <div
+                      className={`overflow-hidden border p-1 ${cardRadius}`}
+                      style={{
+                        borderColor: `${p.accent}52`,
+                        background: `${p.surface}55`,
+                      }}
                     >
-                      {meta.nameEn}
-                    </h3>
-                    <p className="mt-1 text-xs my-prose" style={{ color: p.muted }}>
-                      {meta.nameMy}
-                    </p>
+                      <EditorialPhoto
+                        src={getEditionShowcasePhoto(id).src}
+                        alt={meta.nameEn}
+                        accent={p.accent}
+                        fallbackTitle={meta.nameEn}
+                        className={`w-full h-40 ${cardRadius}`}
+                        imgClassName="w-full h-full object-cover transition-transform duration-700 hover:scale-[1.04]"
+                      />
+                    </div>
+                    <div className="px-2 pb-3 text-center flex flex-col items-center justify-center">
+                      <MonogramCrest
+                        letters={demo.content.en.monogramLetters}
+                        designId={id}
+                        palette={p}
+                        size={68}
+                      />
+                      <h3
+                        className={`mt-3 text-xl font-bold tracking-tight ${cardDisplayFont}`}
+                        style={{ color: p.text }}
+                      >
+                        {meta.nameEn}
+                      </h3>
+                      <p className="mt-1 text-xs my-prose" style={{ color: p.muted }}>
+                        {meta.nameMy}
+                      </p>
+                    </div>
                   </div>
 
                   {/* Lower Frosted Glass Info Tray with Glowing Metallic Rim */}

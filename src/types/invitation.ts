@@ -236,7 +236,7 @@ export interface WishEntry {
 
 export interface MediaAsset {
   id: string;
-  kind: 'hero' | 'gallery' | 'kbzqr' | 'waveqr';
+  kind: 'hero' | 'groom' | 'bride' | 'gallery' | 'kbzqr' | 'waveqr';
   dataUrl: string;
   caption: string;
   sortOrder: number;
