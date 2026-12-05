@@ -20,6 +20,7 @@ import {
   DesignTemplate,
   GuestGroup,
   GuestRecord,
+  EventType,
   InvitationDoc,
   MediaAsset,
   RsvpSubmission,
@@ -41,6 +42,14 @@ import {
   generateQrSvgString,
 } from '../../utils/media';
 import { DEMO_INVITATIONS } from '../../data/demoInvitations';
+import { sampleInvitationFor } from '../../data/sampleEvents';
+import {
+  defaultSectionsFor,
+  eventTypeOf,
+  resolveEventCopy,
+  studioFieldLabels,
+  withMirroredNames,
+} from '../../utils/eventCopy';
 import {
   addGuestsBatch,
   deleteGuestRecord,
@@ -215,13 +224,18 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
   const fillSampleMyanmarCopy = () => {
     if (!draft) return;
+    const kind = eventTypeOf(draft);
     const sample =
-      DEMO_INVITATIONS[draft.designId as BuiltinDesignId] || DEMO_INVITATIONS['shwe-maroon'];
+      kind === 'wedding'
+        ? DEMO_INVITATIONS[draft.designId as BuiltinDesignId] || DEMO_INVITATIONS['shwe-maroon']
+        : sampleInvitationFor(kind);
     setDraft({
       ...draft,
       content: sample.content,
+      events: kind === 'wedding' ? draft.events : sample.events,
+      visibleSections: defaultSectionsFor(kind),
     });
-    setSaveNotice('Sample bilingual Myanmar & English copy filled. Click Save to publish.');
+    setSaveNotice('Sample bilingual copy filled for this event type. Click Save to publish.');
   };
 
   const handleUploadMedia = async (kind: MediaAsset['kind'], file: File | undefined) => {
@@ -366,18 +380,21 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
   const liveInviteUrl = `${window.location.origin}/${draft.slug}`;
   const officialInviteUrl = `https://invitations.arbitra.asia/${draft.slug}`;
+  const fieldLabels = studioFieldLabels(eventTypeOf(draft));
+  const headlineEn = resolveEventCopy(draft, 'en');
+  const headlineMy = resolveEventCopy(draft, 'my');
 
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900 font-arbitra-body">
       {/* Print-Only Keepsake Book View */}
       <div className="hidden print-only p-10 space-y-8">
         <div className="text-center border-b border-slate-300 pb-6">
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Wedding Wishes Keepsake Book</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Wishes Keepsake</p>
           <h1 className="mt-2 text-3xl font-bold text-[#0F2B5B]">
-            {draft.content.en.groomName} &amp; {draft.content.en.brideName}
+            {headlineEn.headline}
           </h1>
           <p className="mt-1 text-lg my-prose text-slate-700">
-            {draft.content.my.groomName} နှင့် {draft.content.my.brideName}
+            {headlineMy.headline}
           </p>
           <p className="mt-2 text-sm text-slate-500">{draft.content.en.weddingDateLabel}</p>
         </div>
@@ -652,37 +669,109 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   onClick={() => setOpenAccordion(openAccordion === 'couple' ? '' : 'couple')}
                   className="w-full px-5 py-4 flex items-center justify-between text-left font-semibold text-sm text-[#0F2B5B] cursor-pointer"
                 >
-                  <span>01. Couple, Job Titles, Bios &amp; Parents Honorifics</span>
+                  <span>{fieldLabels.section}</span>
                   <ChevronDown className={`w-4 h-4 transition-transform ${openAccordion === 'couple' ? 'rotate-180' : ''}`} />
                 </button>
                 {openAccordion === 'couple' && (
                   <div className="p-5 border-t border-slate-100 space-y-5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Event type</label>
+                        <select
+                          value={eventTypeOf(draft)}
+                          onChange={(e) => {
+                            const eventType = e.target.value as EventType;
+                            setDraft({
+                              ...draft,
+                              eventType,
+                              visibleSections: defaultSectionsFor(eventType),
+                            });
+                          }}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                        >
+                          <option value="wedding">Wedding</option>
+                          <option value="birthday">Birthday</option>
+                          <option value="party">Party</option>
+                          <option value="corporate">Corporate</option>
+                          <option value="general">General</option>
+                        </select>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Switching type updates section defaults. Use “Fill Sample” to load matching copy. The live preview on the right uses this invitation.
+                        </p>
+                      </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Groom Name (English)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.titleEn}</label>
                         <input
                           type="text"
-                          value={draft.content.en.groomName}
+                          value={draft.content.en.eventTitle || ''}
                           onChange={(e) =>
-                            setDraft({ ...draft, content: { ...draft.content, en: { ...draft.content.en, groomName: e.target.value } } })
+                            setDraft({
+                              ...draft,
+                              content: {
+                                ...draft.content,
+                                en: { ...draft.content.en, eventTitle: e.target.value },
+                              },
+                            })
                           }
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သားအမည် (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.hostEn}</label>
                         <input
                           type="text"
-                          value={draft.content.my.groomName}
+                          value={draft.content.en.hostNames || ''}
                           onChange={(e) =>
-                            setDraft({ ...draft, content: { ...draft.content, my: { ...draft.content.my, groomName: e.target.value } } })
+                            setDraft({
+                              ...draft,
+                              content: {
+                                ...draft.content,
+                                en: withMirroredNames(draft.content.en, { hostNames: e.target.value }),
+                              },
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.primaryEn}</label>
+                        <input
+                          type="text"
+                          value={draft.content.en.primaryNames || draft.content.en.groomName}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              content: {
+                                ...draft.content,
+                                en: withMirroredNames(draft.content.en, { primaryNames: e.target.value }),
+                              },
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.primaryMy}</label>
+                        <input
+                          type="text"
+                          value={draft.content.my.primaryNames || draft.content.my.groomName}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              content: {
+                                ...draft.content,
+                                my: withMirroredNames(draft.content.my, { primaryNames: e.target.value }),
+                              },
+                            })
                           }
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Groom Title / Degree (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Groom Title / Degree (EN)' : 'Role line (EN)'}</label>
                         <input
                           type="text"
                           value={draft.content.en.groomTitle}
@@ -705,7 +794,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Groom Description Paragraph (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Groom Description Paragraph (EN)' : 'About (EN)'}</label>
                         <textarea
                           rows={2}
                           value={draft.content.en.groomBio}
@@ -728,7 +817,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Groom Parents (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Groom Parents (EN)' : 'Host detail (EN)'}</label>
                         <input
                           type="text"
                           value={draft.content.en.groomParents}
@@ -755,30 +844,42 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Bride Name (English)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.secondaryEn}</label>
                         <input
                           type="text"
-                          value={draft.content.en.brideName}
+                          value={draft.content.en.secondaryNames || draft.content.en.brideName}
                           onChange={(e) =>
-                            setDraft({ ...draft, content: { ...draft.content, en: { ...draft.content.en, brideName: e.target.value } } })
+                            setDraft({
+                              ...draft,
+                              content: {
+                                ...draft.content,
+                                en: withMirroredNames(draft.content.en, { secondaryNames: e.target.value }),
+                              },
+                            })
                           }
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သမီးအမည် (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.secondaryMy}</label>
                         <input
                           type="text"
-                          value={draft.content.my.brideName}
+                          value={draft.content.my.secondaryNames || draft.content.my.brideName}
                           onChange={(e) =>
-                            setDraft({ ...draft, content: { ...draft.content, my: { ...draft.content.my, brideName: e.target.value } } })
+                            setDraft({
+                              ...draft,
+                              content: {
+                                ...draft.content,
+                                my: withMirroredNames(draft.content.my, { secondaryNames: e.target.value }),
+                              },
+                            })
                           }
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Bride Title / Degree (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Bride Title / Degree (EN)' : 'Second role (EN)'}</label>
                         <input
                           type="text"
                           value={draft.content.en.brideTitle}
@@ -801,7 +902,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Bride Description Paragraph (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Bride Description Paragraph (EN)' : 'Second about (EN)'}</label>
                         <textarea
                           rows={2}
                           value={draft.content.en.brideBio}
@@ -824,7 +925,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Bride Parents (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Bride Parents (EN)' : 'Second host detail (EN)'}</label>
                         <input
                           type="text"
                           value={draft.content.en.brideParents}
@@ -849,7 +950,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Monogram Crest</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.monogram}</label>
                         <input
                           type="text"
                           maxLength={8}
@@ -867,7 +968,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Wedding Date (EN)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{eventTypeOf(draft) === 'wedding' ? 'Wedding Date (EN)' : 'Date line (EN)'}</label>
                         <input
                           type="text"
                           value={draft.content.en.weddingDateLabel}
@@ -938,7 +1039,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           }`}
                         >
                           <div>
-                            <span className="text-sm font-medium text-slate-800">{item.label}</span>
+                            <span className="text-sm font-medium text-slate-800">
+                              {item.key === 'ourStory' ? fieldLabels.story : item.key === 'video' ? fieldLabels.video : item.label}
+                            </span>
                             {lockedByPlan && (
                               <span className="block text-xs text-slate-500">Requires Standard+</span>
                             )}
@@ -983,7 +1086,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   <div className="p-5 border-t border-slate-100 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Our Story (English)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.story} (English)</label>
                         <textarea
                           rows={3}
                           value={draft.content.en.storyText}
@@ -1499,6 +1602,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             <div className="lg:col-span-7 space-y-6">
               <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
                 <h2 className="text-base font-semibold text-[#0F2B5B]">Select Signature Design</h2>
+                <p className="text-xs text-slate-500">Switching a design keeps this invitation&apos;s copy and updates the live preview immediately.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {availableDesignIds.map((id) => {
                     const meta = mergedCatalog[id];
@@ -1706,14 +1810,18 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   <div className="rounded-xl border border-slate-200 p-4 space-y-2">
                     <p className="text-xs font-semibold text-[#0F2B5B]">Formal Elder Invite (မြန်မာ)</p>
                     <p className="text-xs text-slate-600 my-prose">
-                      မင်္ဂလာပါရှင့်/ခင်ဗျာ။ {draft.content.my.groomName} နှင့် {draft.content.my.brideName} တို့၏ မင်္ဂလာဧည့်ခံပွဲသို့ ကြွရောက်ချီးမြှင့်ပေးပါရန် လေးစားစွာ ဖိတ်ကြားအပ်ပါသည်။ ဖိတ်စာကြည့်ရန် - {liveInviteUrl}
+                      {eventTypeOf(draft) === 'wedding'
+                        ? `မင်္ဂလာပါရှင့်/ခင်ဗျာ။ ${draft.content.my.groomName} နှင့် ${draft.content.my.brideName} တို့၏ မင်္ဂလာဧည့်ခံပွဲသို့ ကြွရောက်ချီးမြှင့်ပေးပါရန် လေးစားစွာ ဖိတ်ကြားအပ်ပါသည်။ ဖိတ်စာကြည့်ရန် - ${liveInviteUrl}`
+                        : `${headlineMy.shareText} ဖိတ်စာကြည့်ရန် - ${liveInviteUrl}`}
                     </p>
                     <button
                       type="button"
                       onClick={() =>
                         copyText(
                           'elder',
-                          `မင်္ဂလာပါရှင့်/ခင်ဗျာ။ ${draft.content.my.groomName} နှင့် ${draft.content.my.brideName} တို့၏ မင်္ဂလာဧည့်ခံပွဲသို့ ကြွရောက်ချီးမြှင့်ပေးပါရန် လေးစားစွာ ဖိတ်ကြားအပ်ပါသည်။ ဖိတ်စာကြည့်ရန် - ${liveInviteUrl}`
+                          eventTypeOf(draft) === 'wedding'
+                            ? `မင်္ဂလာပါရှင့်/ခင်ဗျာ။ ${draft.content.my.groomName} နှင့် ${draft.content.my.brideName} တို့၏ မင်္ဂလာဧည့်ခံပွဲသို့ ကြွရောက်ချီးမြှင့်ပေးပါရန် လေးစားစွာ ဖိတ်ကြားအပ်ပါသည်။ ဖိတ်စာကြည့်ရန် - ${liveInviteUrl}`
+                            : `${headlineMy.shareText} ဖိတ်စာကြည့်ရန် - ${liveInviteUrl}`
                         )
                       }
                       className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"

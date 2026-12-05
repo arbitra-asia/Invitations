@@ -9,6 +9,7 @@ import {
   WishEntry,
 } from '../../types/invitation';
 import { DESIGN_IDS, getEffectivePalette } from '../../utils/plans';
+import { resolveEventCopy } from '../../utils/eventCopy';
 import { DEMO_GUESTS, DEMO_WISHES, getDemoBySlug } from '../../data/demoInvitations';
 import {
   fetchDesignById,
@@ -218,10 +219,10 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
           </h1>
           <p className="mt-3 text-sm text-slate-600">
             {statusReason === 'paused'
-              ? 'This wedding invitation is temporarily paused by the couple or studio administrator.'
+              ? 'This invitation is temporarily paused by the host or studio administrator.'
               : statusReason === 'expired'
               ? 'The hosting window for this celebration has concluded.'
-              : 'Please double-check the invitation link shared by the couple.'}
+              : 'Please double-check the invitation link shared with you.'}
           </p>
           {onNavigateHome && (
             <button
@@ -250,7 +251,10 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   );
 
   const builtinTheme = THEME_MAP[effectiveDesignId as BuiltinDesignId];
-  const c = invitation.content[language];
+  const ritualCopy = resolveEventCopy(invitation, language, {
+    titles: palette.presentation?.titles,
+    monogramMode: palette.presentation?.monogramMode,
+  });
 
   return (
     <div className="relative min-h-screen">
@@ -258,9 +262,11 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
         <OpeningRitual
           designId={effectiveDesignId}
           palette={palette}
-          monogram={c.monogramLetters}
-          coupleNames={`${c.groomName} & ${c.brideName}`}
-          weddingDate={c.weddingDateLabel}
+          monogram={ritualCopy.monogram}
+          coupleNames={ritualCopy.headline}
+          weddingDate={ritualCopy.dateLabel}
+          eyebrow={ritualCopy.ritualEyebrow}
+          intensity={palette.presentation?.ritualIntensity}
           language={language}
           guestGreetingName={matchedGuest?.name}
           onComplete={() => setRitualDone(true)}

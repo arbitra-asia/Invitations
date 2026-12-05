@@ -188,7 +188,8 @@ export const SectionOrnamentDivider: React.FC<{
   secondary?: string;
   patternId?: string;
   customSvg?: SanitizedSvgData;
-}> = ({ designId = 'shwe-maroon', accent, secondary, patternId, customSvg }) => {
+  style?: React.CSSProperties;
+}> = ({ designId = 'shwe-maroon', accent, secondary, patternId, customSvg, style }) => {
   const defaultPatternMap: Record<string, string> = {
     'shwe-maroon': 'kanote-lotus-scroll',
     'emerald-champagne': 'botanical-orchid-vine',
@@ -198,7 +199,7 @@ export const SectionOrnamentDivider: React.FC<{
   };
   const resolvedPattern = patternId || defaultPatternMap[designId] || 'kanote-lotus-scroll';
 
-  return (
+  const graphic = (
     <KanoteDividerGraphic
       patternId={resolvedPattern}
       accent={accent}
@@ -206,6 +207,8 @@ export const SectionOrnamentDivider: React.FC<{
       customSvg={customSvg}
     />
   );
+  if (!style) return graphic;
+  return <div style={style}>{graphic}</div>;
 };
 
 export const AmbientPetalLayer: React.FC<{

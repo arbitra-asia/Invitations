@@ -1,5 +1,6 @@
 import { DesignId, GuestRecord, InvitationDoc, WishEntry } from '../types/invitation';
 import { DEFAULT_VISIBLE_SECTIONS } from '../utils/plans';
+import { BIRTHDAY_SAMPLE, PARTY_SAMPLE } from './sampleEvents';
 
 const futureIso = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 
@@ -597,5 +598,9 @@ export const DEMO_WISHES: WishEntry[] = [
 
 export function getDemoBySlug(slug: string): InvitationDoc | null {
   const clean = slug.trim().toLowerCase();
-  return Object.values(DEMO_INVITATIONS).find((inv) => inv.slug === clean) || null;
+  return (
+    Object.values(DEMO_INVITATIONS).find((inv) => inv.slug === clean) ||
+    [BIRTHDAY_SAMPLE, PARTY_SAMPLE].find((inv) => inv.slug === clean) ||
+    null
+  );
 }

@@ -15,6 +15,7 @@ import {
   mergeDesignCatalog,
 } from '../utils/plans';
 import { DEMO_INVITATIONS } from '../data/demoInvitations';
+import { resolveEventCopy } from '../utils/eventCopy';
 import { getEditionShowcasePhoto } from '../data/weddingStockImages';
 import { fetchPublishedDesigns } from '../services/firestoreService';
 import { EditorialPhoto } from './invitations/EditorialPhoto';
@@ -55,6 +56,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const featuredPalette = featuredMeta.palettes[0];
   const featuredDemo =
     DEMO_INVITATIONS[featuredDesign as BuiltinDesignId] || DEMO_INVITATIONS['shwe-maroon'];
+  const featuredCopy = resolveEventCopy(featuredDemo, 'en');
+  const featuredCopyMy = resolveEventCopy(featuredDemo, 'my');
 
   const getDemoPath = (id: string) => {
     const meta = catalogMap[id] || DESIGN_CATALOG['shwe-maroon'];
@@ -221,12 +224,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       src={getEditionShowcasePhoto(featuredDesign).src}
                       alt={getEditionShowcasePhoto(featuredDesign).alt}
                       accent={featuredPalette.accent}
-                      fallbackTitle={`${featuredDemo.content.en.groomName} & ${featuredDemo.content.en.brideName}`}
+                      fallbackTitle={featuredCopy.headline}
                       className={`w-full h-44 sm:h-48 ${stageRadius}`}
                     />
                   </div>
                   <MonogramCrest
-                    letters={featuredDemo.content.en.monogramLetters}
+                    letters={featuredCopy.monogram}
                     designId={featuredDesign}
                     palette={featuredPalette}
                     size={76}
@@ -238,12 +241,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className={`mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight ${stageDisplayFont}`}
                     style={{ color: featuredPalette.text }}
                   >
-                    {featuredDemo.content.en.groomName}{' '}
-                    <span style={{ color: featuredPalette.accent }}>&amp;</span>{' '}
-                    {featuredDemo.content.en.brideName}
+                    {featuredCopy.mode === 'pair' ? (
+                      <>
+                        {featuredCopy.primaryName}{' '}
+                        <span style={{ color: featuredPalette.accent }}>&amp;</span>{' '}
+                        {featuredCopy.secondaryName}
+                      </>
+                    ) : (
+                      featuredCopy.headline
+                    )}
                   </h2>
                   <p className="mt-1 text-sm my-prose" style={{ color: featuredPalette.muted }}>
-                    {featuredDemo.content.my.groomName} နှင့် {featuredDemo.content.my.brideName}
+                    {featuredCopyMy.mode === 'pair'
+                      ? `${featuredCopyMy.primaryName} နှင့် ${featuredCopyMy.secondaryName}`
+                      : featuredCopyMy.headline}
                   </p>
                   <p className="mt-2.5 text-xs font-semibold" style={{ color: featuredPalette.accent }}>
                     {featuredDemo.content.en.weddingDateLabel}

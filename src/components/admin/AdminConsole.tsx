@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, ExternalLink, Palette, Plus, Sparkles, Users, X } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { CommercialOrder, DesignId, DesignTemplate, InvitationDoc, PlanTier } from '../../types/invitation';
+import { CommercialOrder, DesignId, DesignTemplate, EventType, InvitationDoc, PlanTier } from '../../types/invitation';
 import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, formatMmk } from '../../utils/plans';
 import {
   extendOrderExpiry,
@@ -45,6 +45,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   const [plan, setPlan] = useState<PlanTier>('standard');
   const [priceMmk, setPriceMmk] = useState<number>(PLAN_DEFINITIONS.standard.priceMmk);
   const [designId, setDesignId] = useState<DesignId>('shwe-maroon');
+  const [eventType, setEventType] = useState<EventType>('wedding');
   const [expiresDate, setExpiresDate] = useState(() => {
     const d = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000);
     return d.toISOString().slice(0, 10);
@@ -102,6 +103,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
         expiresAtIso: new Date(expiresDate).toISOString(),
         designId,
         customDesignTemplate: customTemplate,
+        eventType,
       });
       setDrawerOpen(false);
       setSlug('');
@@ -432,8 +434,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
           <div className="w-full max-w-md bg-white h-full overflow-y-auto p-6 sm:p-8 shadow-2xl border-l border-slate-200">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-lg font-bold text-[#0F2B5B]">Provision New Couple</h2>
-                <p className="text-xs text-slate-500">Creates invitation, slug route, access mapping, and order.</p>
+                <h2 className="text-lg font-bold text-[#0F2B5B]">Provision Invitation</h2>
+                <p className="text-xs text-slate-500">Creates the invitation, slug route, access mapping, and order.</p>
               </div>
               <button
                 type="button"
@@ -459,7 +461,22 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Couple Display Name</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Event type</label>
+                <select
+                  value={eventType}
+                  onChange={(e) => setEventType(e.target.value as EventType)}
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm bg-white"
+                >
+                  <option value="wedding">Wedding</option>
+                  <option value="birthday">Birthday</option>
+                  <option value="party">Party</option>
+                  <option value="corporate">Corporate</option>
+                  <option value="general">General</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Host display name</label>
                 <input
                   type="text"
                   required

@@ -19,6 +19,8 @@ interface OpeningRitualProps {
   monogram: string;
   coupleNames: string;
   weddingDate: string;
+  eyebrow?: string;
+  intensity?: 'gentle' | 'standard' | 'dramatic';
   language: Language;
   guestGreetingName?: string;
   onComplete: () => void;
@@ -30,6 +32,8 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   monogram,
   coupleNames,
   weddingDate,
+  eyebrow,
+  intensity = 'standard',
   language,
   guestGreetingName,
   onComplete,
@@ -46,9 +50,10 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   const handleOpen = () => {
     if (opening) return;
     setOpening(true);
+    const hold = intensity === 'gentle' ? 520 : intensity === 'dramatic' ? 1100 : 800;
     window.setTimeout(() => {
       onComplete();
-    }, 800);
+    }, hold);
   };
 
   const openLabel = language === 'my' ? 'ဖိတ်စာဖွင့်လှစ်ရန်' : 'Open Invitation';
@@ -149,7 +154,7 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
             )}
 
             <p className="text-xs font-medium tracking-[0.2em] uppercase" style={{ color: palette.muted }}>
-              {language === 'my' ? 'မင်္ဂလာဖိတ်စာ' : 'Wedding Invitation'}
+              {eyebrow || (language === 'my' ? 'မင်္ဂလာဖိတ်စာ' : 'Wedding Invitation')}
             </p>
 
             <h1

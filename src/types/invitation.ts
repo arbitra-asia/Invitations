@@ -21,6 +21,38 @@ export type KanoteBorderMode = 'none' | 'corners' | 'header-footer' | 'full-fram
 export type RitualStyleId = 'silk-veil' | 'wax-seal' | 'editorial-fade' | 'split-curtain' | 'minimal';
 export type BaseLayoutId = 'editorial' | 'silk-card' | 'botanical' | 'evening' | 'archival';
 
+export type EventType = 'wedding' | 'birthday' | 'party' | 'corporate' | 'general';
+
+export type HeroStyle = 'centered' | 'split' | 'overlay' | 'stacked';
+export type SectionDensity = 'airy' | 'balanced' | 'compact';
+export type CardStyle = 'glass' | 'solid' | 'outline';
+export type OrnamentDensity = 'none' | 'subtle' | 'rich';
+export type RitualIntensity = 'gentle' | 'standard' | 'dramatic';
+export type AmbientEffect = 'none' | 'starfield' | 'sunburst' | 'confetti';
+export type MotionLevel = 'still' | 'soft' | 'lively';
+export type MonogramMode = 'initials' | 'single' | 'age' | 'mark';
+
+export interface DesignSectionTitles {
+  countdownEn?: string;
+  countdownMy?: string;
+  scheduleEn?: string;
+  scheduleMy?: string;
+}
+
+/** Data-only presentation tokens. Omitted on the five builtin editions so they keep their current layout. */
+export interface DesignPresentation {
+  heroStyle: HeroStyle;
+  sectionDensity: SectionDensity;
+  cardStyle: CardStyle;
+  ornamentDensity: OrnamentDensity;
+  ritualIntensity: RitualIntensity;
+  ambientEffect: AmbientEffect;
+  motionLevel: MotionLevel;
+  monogramMode: MonogramMode;
+  sectionOrder?: string[];
+  titles?: DesignSectionTitles;
+}
+
 export interface GradientSpec {
   bgFrom: string;
   bgVia: string;
@@ -64,6 +96,7 @@ export interface DesignTemplate {
   kanotePatternId: string;
   customSvg?: SanitizedSvgData;
   ritualStyle: RitualStyleId;
+  presentation?: DesignPresentation;
   createdByUid: string;
   createdAt?: string;
   updatedAt?: string;
@@ -114,6 +147,15 @@ export interface LocalizedContent {
   liveStreamUrl: string;
   giftNote: string;
   thankYouMessage: string;
+  /** Flexible names. When empty, wedding cards keep using groom/bride fields. */
+  primaryNames?: string;
+  secondaryNames?: string;
+  hostNames?: string;
+  eventTitle?: string;
+  rolePrimary?: string;
+  roleSecondary?: string;
+  countdownTitle?: string;
+  scheduleTitle?: string;
 }
 
 export interface WeddingEvent {
@@ -194,6 +236,8 @@ export interface InvitationDoc {
   };
   createdAt?: string;
   updatedAt?: string;
+  /** Missing values are treated as wedding so existing invitations keep rendering. */
+  eventType?: EventType;
 }
 
 export interface GuestRecord {

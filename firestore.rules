@@ -98,8 +98,9 @@ service cloud.firestore {
           'paletteId', 'customAccentColor', 'customSurfaceColors',
           'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
           'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
-          'counters', 'createdAt', 'updatedAt'
+          'counters', 'eventType', 'createdAt', 'updatedAt'
         ]) &&
+        (!('eventType' in data) || data.eventType in ['wedding', 'birthday', 'party', 'corporate', 'general']) &&
         isValidSlug(data.slug) &&
         data.ownerUid is string && data.ownerUid.size() <= 128 &&
         data.status in ['active', 'draft', 'paused'] &&
@@ -215,6 +216,25 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPresentation(data) {
+      return data is map &&
+        data.keys().hasOnly([
+          'heroStyle', 'sectionDensity', 'cardStyle', 'ornamentDensity',
+          'ritualIntensity', 'ambientEffect', 'motionLevel', 'monogramMode',
+          'sectionOrder', 'titles'
+        ]) &&
+        (!('heroStyle' in data) || data.heroStyle in ['centered', 'split', 'overlay', 'stacked']) &&
+        (!('sectionDensity' in data) || data.sectionDensity in ['airy', 'balanced', 'compact']) &&
+        (!('cardStyle' in data) || data.cardStyle in ['glass', 'solid', 'outline']) &&
+        (!('ornamentDensity' in data) || data.ornamentDensity in ['none', 'subtle', 'rich']) &&
+        (!('ritualIntensity' in data) || data.ritualIntensity in ['gentle', 'standard', 'dramatic']) &&
+        (!('ambientEffect' in data) || data.ambientEffect in ['none', 'starfield', 'sunburst', 'confetti']) &&
+        (!('motionLevel' in data) || data.motionLevel in ['still', 'soft', 'lively']) &&
+        (!('monogramMode' in data) || data.monogramMode in ['initials', 'single', 'age', 'mark']) &&
+        (!('sectionOrder' in data) || (data.sectionOrder is list && data.sectionOrder.size() <= 16)) &&
+        (!('titles' in data) || data.titles is map);
+    }
+
     function isValidDesignTemplate(data) {
       return data.keys().hasAll([
           'id', 'nameEn', 'nameMy', 'status', 'tierAccess', 'baseLayout',
@@ -229,8 +249,9 @@ service cloud.firestore {
           'muted', 'accent', 'accentSecondary', 'accentText', 'displayFont',
           'bodyFont', 'borderRadius', 'shadowPreset', 'borderStyle',
           'kanoteBorderMode', 'kanotePatternId', 'customSvg', 'ritualStyle',
-          'createdByUid', 'createdAt', 'updatedAt'
+          'presentation', 'createdByUid', 'createdAt', 'updatedAt'
         ]) &&
+        (!('presentation' in data) || isValidPresentation(data.presentation)) &&
         isValidId(data.id) &&
         data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 100 &&
         data.nameMy is string && data.nameMy.size() <= 140 &&
@@ -346,7 +367,7 @@ service cloud.firestore {
               'designId', 'paletteId', 'customAccentColor', 'customSurfaceColors',
               'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
               'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
-              'counters', 'updatedAt'
+              'counters', 'eventType', 'updatedAt'
             ])
           )
         );

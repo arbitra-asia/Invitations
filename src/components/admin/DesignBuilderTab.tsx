@@ -19,6 +19,7 @@ import {
   BuiltinDesignId,
   DesignTemplate,
   DisplayFontId,
+  EventType,
   KanoteBorderMode,
   RitualStyleId,
   ShadowPresetId,
@@ -27,20 +28,26 @@ import {
   DESIGN_CATALOG,
   DESIGN_IDS,
   designTemplateToPalette,
-  getAmbientBackdropStyle,
-  getBodyFontClass,
-  getCardSurfaceStyle,
-  getDisplayFontClass,
-  getRadiusClass,
-  getShadowClass,
 } from '../../utils/plans';
 import { getContrastRatio } from '../../utils/contrast';
 import { KANOTE_PATTERN_LIBRARY, sanitizeCustomSvg } from '../../utils/kanotePatterns';
 import { deleteDesignTemplate, saveDesignTemplate } from '../../services/firestoreService';
-import { WEDDING_STOCK_PHOTOS } from '../../data/weddingStockImages';
-import { EditorialPhoto } from '../invitations/EditorialPhoto';
+import { previewInvitationForDesign } from '../../data/sampleEvents';
 import { KanotePatternBorder, RenderSanitizedSvg } from '../invitations/KanotePatternBorder';
-import { MonogramCrest } from '../invitations/Ornaments';
+import { GuestInvitationView } from '../invitations/GuestInvitationView';
+import {
+  AMBIENT_EFFECTS,
+  CARD_STYLES,
+  HERO_STYLES,
+  MONOGRAM_MODES,
+  MOTION_LEVELS,
+  ORNAMENT_DENSITIES,
+  RITUAL_INTENSITIES,
+  SECTION_DENSITIES,
+  normalizePresentation,
+  presentationForLayout,
+} from '../../utils/designPresentation';
+import { EVENT_TYPES } from '../../utils/eventCopy';
 
 interface DesignBuilderTabProps {
   user: User;
@@ -89,6 +96,7 @@ function createBlankTemplate(uid: string): DesignTemplate {
     kanoteBorderMode: 'corners',
     kanotePatternId: 'kanote-lotus-scroll',
     ritualStyle: 'silk-veil',
+    presentation: presentationForLayout('editorial'),
     createdByUid: uid,
   };
 }
@@ -122,6 +130,7 @@ function cloneFromBuiltin(builtinId: BuiltinDesignId, uid: string): DesignTempla
     kanoteBorderMode: p.kanoteBorderMode,
     kanotePatternId: p.kanotePatternId,
     ritualStyle: p.ritualStyle,
+    presentation: presentationForLayout(LAYOUT_BY_BUILTIN[builtinId]),
     createdByUid: uid,
   };
 }
@@ -139,8 +148,13 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
   const [svgFeedback, setSvgFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
+  const [previewEvent, setPreviewEvent] = useState<EventType>('wedding');
+  const [replayKey, setReplayKey] = useState(0);
 
-  const previewPalette = useMemo(() => designTemplateToPalette(draft), [draft]);
+  const presentation = normalizePresentation(draft.presentation, draft.baseLayout);
+  const previewTemplate = { ...draft, id: `preview-${draft.id || 'design'}`, presentation };
+  const samplePreview = previewInvitationForDesign(previewEvent, previewTemplate);
+
   const textSurfaceContrast = useMemo(
     () => getContrastRatio(draft.text, draft.surface),
     [draft.text, draft.surface]
@@ -216,13 +230,6 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
     setStatusNotice(`Deleted custom design "${id}".`);
   };
 
-  const radiusClass = getRadiusClass(draft.borderRadius);
-  const shadowClass = getShadowClass(draft.shadowPreset);
-  const displayFontClass = getDisplayFontClass(draft.displayFont);
-  const bodyFontClass = getBodyFontClass(draft.bodyFont);
-  const previewBackdropStyle = getAmbientBackdropStyle(previewPalette);
-  const previewGlassStyle = getCardSurfaceStyle(previewPalette);
-
   return (
     <div className="space-y-6">
       {statusNotice && (
@@ -260,6 +267,23 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Blank</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const rand = Math.random().toString(36).slice(2, 5);
+                setDraft({
+                  ...draft,
+                  id: `${draft.id}-copy-${rand}`.replace(/[^a-z0-9-_]/g, '-').slice(0, 48),
+                  nameEn: `${draft.nameEn} Copy`,
+                  status: 'draft',
+                });
+                setStatusNotice('Duplicated into a new draft. Publish when it is ready.');
+              }}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Duplicate</span>
             </button>
           </div>
 
@@ -408,7 +432,14 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
                 <label className="block text-xs font-medium text-slate-700 mb-1">Base Layout</label>
                 <select
                   value={draft.baseLayout}
-                  onChange={(e) => setDraft({ ...draft, baseLayout: e.target.value as BaseLayoutId })}
+                  onChange={(e) => {
+                    const baseLayout = e.target.value as BaseLayoutId;
+                    setDraft({
+                      ...draft,
+                      baseLayout,
+                      presentation: presentationForLayout(baseLayout),
+                    });
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
                 >
                   <option value="editorial">Centered Luxury Editorial</option>
@@ -471,6 +502,90 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
                     <option value="published">Published</option>
                   </select>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#0F2B5B]">1b. Layout tokens (no new component)</h3>
+              <p className="text-xs text-slate-500">
+                These values are stored on the design document. Publishing makes them available in Couple Studio. Changing them changes the preview without a code deploy.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(
+                [
+                  ['Hero', 'heroStyle', HERO_STYLES],
+                  ['Density', 'sectionDensity', SECTION_DENSITIES],
+                  ['Card', 'cardStyle', CARD_STYLES],
+                  ['Ornament', 'ornamentDensity', ORNAMENT_DENSITIES],
+                  ['Ritual', 'ritualIntensity', RITUAL_INTENSITIES],
+                  ['Ambient', 'ambientEffect', AMBIENT_EFFECTS],
+                  ['Motion', 'motionLevel', MOTION_LEVELS],
+                  ['Monogram', 'monogramMode', MONOGRAM_MODES],
+                ] as const
+              ).map(([label, key, options]) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">{label}</label>
+                  <select
+                    value={presentation[key]}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        presentation: normalizePresentation(
+                          { ...presentation, [key]: e.target.value },
+                          draft.baseLayout
+                        ),
+                      })
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm bg-white capitalize"
+                  >
+                    {options.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Countdown title (English)</label>
+                <input
+                  type="text"
+                  value={presentation.titles?.countdownEn || ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      presentation: normalizePresentation(
+                        { ...presentation, titles: { ...presentation.titles, countdownEn: e.target.value } },
+                        draft.baseLayout
+                      ),
+                    })
+                  }
+                  placeholder="Leave blank to use the event default"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Schedule title (English)</label>
+                <input
+                  type="text"
+                  value={presentation.titles?.scheduleEn || ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      presentation: normalizePresentation(
+                        { ...presentation, titles: { ...presentation.titles, scheduleEn: e.target.value } },
+                        draft.baseLayout
+                      ),
+                    })
+                  }
+                  placeholder="Leave blank to use the event default"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
               </div>
             </div>
           </section>
@@ -754,95 +869,38 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
           </section>
         </div>
 
-        {/* Live 3D Silk Invitation Preview */}
         <div className="lg:col-span-5 lg:sticky lg:top-24">
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden card-3d-soft">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <span className="text-xs font-semibold text-[#0F2B5B]">Live 3D Silk Invitation Preview</span>
-              <span className="text-[11px] text-slate-500 capitalize">
-                {draft.borderRadius} · {draft.shadowPreset}
-              </span>
-            </div>
-
-            <div
-              className={`relative p-6 sm:p-8 min-h-[460px] flex items-center justify-center overflow-hidden ${bodyFontClass}`}
-              style={previewBackdropStyle}
-            >
-              <KanotePatternBorder
-                mode={draft.kanoteBorderMode}
-                patternId={draft.kanotePatternId}
-                accent={draft.accent}
-                secondary={draft.accentSecondary}
-                customSvg={draft.customSvg}
-              />
-
-              <div
-                className={`relative z-10 w-full border px-6 py-8 text-center space-y-5 overflow-hidden ${radiusClass} ${shadowClass}`}
-                style={previewGlassStyle}
-              >
-                <div
-                  className={`pointer-events-none absolute inset-2 border ${radiusClass}`}
-                  style={{ borderColor: `${draft.accentSecondary}3D` }}
-                />
-
-                <div className="relative z-10 space-y-4">
-                  <div
-                    className={`overflow-hidden border p-1 ${radiusClass}`}
-                    style={{
-                      borderColor: `${draft.accent}4D`,
-                      background: `${draft.surface}55`,
-                    }}
-                  >
-                    <EditorialPhoto
-                      src={WEDDING_STOCK_PHOTOS.coupleHero}
-                      alt="Kyaw Zin Htet & Su Myat Noe"
-                      accent={draft.accent}
-                      fallbackTitle="Kyaw Zin Htet & Su Myat Noe"
-                      className={`w-full h-36 ${radiusClass}`}
-                    />
-                  </div>
-
-                  <div className="flex justify-center">
-                    <MonogramCrest
-                      letters="K & S"
-                      designId={draft.id}
-                      palette={previewPalette}
-                      size={66}
-                    />
-                  </div>
-
-                  <p className="text-xs uppercase tracking-[0.18em]" style={{ color: draft.muted }}>
-                    Together with their families
-                  </p>
-
-                  <h4
-                    className={`text-2xl sm:text-3xl font-bold tracking-tight my-heading ${displayFontClass}`}
-                    style={{ color: draft.text }}
-                  >
-                    Kyaw Zin Htet <span style={{ color: draft.accent }}>&amp;</span> Su Myat Noe
-                  </h4>
-
-                  <p className="text-sm my-prose" style={{ color: draft.muted }}>
-                    ကျော်ဇင်ထက် နှင့် စုမြတ်နိုး
-                  </p>
-
-                  <p className="text-xs font-semibold pt-2 border-t" style={{ borderColor: `${draft.accent}24`, color: draft.accent }}>
-                    Saturday, November 14, 2026 · Yangon
-                  </p>
-
-                  <div className="pt-2">
-                    <span
-                      className={`inline-block px-5 py-2.5 text-xs font-semibold uppercase tracking-wider ${radiusClass}`}
-                      style={{
-                        backgroundColor: draft.accent,
-                        color: draft.accentText,
-                      }}
-                    >
-                      Confirm Attendance
-                    </span>
-                  </div>
-                </div>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+              <span className="text-xs font-semibold text-[#0F2B5B]">Live preview</span>
+              <div className="flex items-center gap-2">
+                <select
+                  value={previewEvent}
+                  onChange={(e) => setPreviewEvent(e.target.value as EventType)}
+                  className="px-2 py-1 rounded border border-slate-300 text-xs bg-white capitalize"
+                >
+                  {EVENT_TYPES.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {kind}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setReplayKey((n) => n + 1)}
+                  className="px-2 py-1 rounded border border-slate-300 text-xs font-semibold cursor-pointer"
+                >
+                  Replay ritual
+                </button>
               </div>
+            </div>
+            <div className="max-h-[78vh] overflow-y-auto bg-slate-100">
+              <GuestInvitationView
+                key={`${draft.id}-${previewEvent}-${replayKey}`}
+                previewInvitation={samplePreview}
+                previewDesignTemplates={[previewTemplate]}
+                skipRitual={replayKey === 0}
+              />
             </div>
           </div>
         </div>

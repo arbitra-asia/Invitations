@@ -46,6 +46,7 @@ import {
   designTemplateToPalette,
 } from '../utils/plans';
 import { DEMO_GUESTS, DEMO_INVITATIONS, DEMO_WISHES } from '../data/demoInvitations';
+import { sampleInvitationFor } from '../data/sampleEvents';
 
 function toIso(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -84,6 +85,7 @@ function hydrateInvitation(id: string, data: Record<string, unknown>): Invitatio
     counters: data.counters as InvitationDoc['counters'],
     createdAt: toIso(data.createdAt),
     updatedAt: toIso(data.updatedAt),
+    eventType: (data.eventType as InvitationDoc['eventType']) || 'wedding',
   };
 }
 
@@ -502,6 +504,7 @@ export async function saveCoupleInvitation(
       musicConfig: invitation.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
       videoConfig: invitation.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
       rsvpConfig: invitation.rsvpConfig,
+      eventType: invitation.eventType || 'wedding',
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -661,6 +664,7 @@ export async function provisionCoupleTenant(input: {
   paymentMethod?: string;
   templateSource?: InvitationDoc;
   ownerUidOverride?: string;
+  eventType?: InvitationDoc['eventType'];
 }): Promise<{ invitationId: string; orderId: string }> {
   const cleanSlug = input.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
   const invitationId = `inv_${cleanSlug}_${Math.random().toString(36).slice(2, 6)}`;
@@ -668,6 +672,19 @@ export async function provisionCoupleTenant(input: {
   const expiresTs = Timestamp.fromDate(new Date(input.expiresAtIso));
   const builtinDemo = DEMO_INVITATIONS[input.designId as BuiltinDesignId];
   const baseTemplate = input.templateSource || builtinDemo || DEMO_INVITATIONS['shwe-maroon'];
+  const eventSample =
+    !input.templateSource && input.eventType && input.eventType !== 'wedding'
+      ? sampleInvitationFor(input.eventType)
+      : null;
+  const contentTemplate = eventSample
+    ? {
+        ...baseTemplate,
+        content: eventSample.content,
+        events: eventSample.events,
+        visibleSections: eventSample.visibleSections,
+        autoApproveWishes: eventSample.autoApproveWishes,
+      }
+    : baseTemplate;
   const palette = input.customDesignTemplate
     ? designTemplateToPalette(input.customDesignTemplate)
     : DESIGN_CATALOG[input.designId as BuiltinDesignId]?.palettes[0] ||
@@ -684,15 +701,16 @@ export async function provisionCoupleTenant(input: {
     designId: input.designId,
     paletteId: input.customDesignTemplate ? palette.id : baseTemplate.paletteId || palette.id,
     customAccentColor: input.customDesignTemplate ? palette.accent : baseTemplate.customAccentColor || palette.accent,
-    autoApproveWishes: baseTemplate.autoApproveWishes ?? true,
+    autoApproveWishes: contentTemplate.autoApproveWishes ?? true,
     thankYouMode: false,
-    visibleSections: baseTemplate.visibleSections || { ...DEFAULT_VISIBLE_SECTIONS },
-    content: baseTemplate.content,
-    events: baseTemplate.events,
+    visibleSections: contentTemplate.visibleSections || { ...DEFAULT_VISIBLE_SECTIONS },
+    content: contentTemplate.content,
+    events: contentTemplate.events,
     giftAccounts: baseTemplate.giftAccounts,
     musicConfig: baseTemplate.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
     videoConfig: baseTemplate.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
     rsvpConfig: baseTemplate.rsvpConfig,
+    eventType: input.eventType || baseTemplate.eventType || 'wedding',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -841,6 +859,7 @@ export async function seedFiveDemoCouples(adminUid: string, adminEmail: string):
       giftAccounts: demo.giftAccounts,
       musicConfig: demo.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
       rsvpConfig: demo.rsvpConfig,
+      eventType: 'wedding',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -945,6 +964,7 @@ function hydrateDesignTemplate(id: string, data: Record<string, unknown>): Desig
     kanotePatternId: String(data.kanotePatternId || 'kanote-lotus-scroll'),
     customSvg: data.customSvg as SanitizedSvgData | undefined,
     ritualStyle: (data.ritualStyle as RitualStyleId) || 'silk-veil',
+    presentation: data.presentation as DesignTemplate['presentation'],
     createdByUid: String(data.createdByUid || ''),
     createdAt: toIso(data.createdAt),
     updatedAt: toIso(data.updatedAt),
@@ -1018,6 +1038,7 @@ export async function saveDesignTemplate(template: DesignTemplate): Promise<void
       kanoteBorderMode: template.kanoteBorderMode,
       kanotePatternId: template.kanotePatternId,
       ritualStyle: template.ritualStyle,
+      ...(template.presentation ? { presentation: template.presentation } : {}),
       createdByUid: template.createdByUid,
       updatedAt: serverTimestamp(),
     };
