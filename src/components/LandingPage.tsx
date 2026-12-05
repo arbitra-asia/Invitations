@@ -214,7 +214,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
 
         {mobileOpen && (
-          <div className="md:hidden mx-5 mb-4 rounded-2xl landing-glass p-5 space-y-4">
+          <div
+            className="md:hidden mx-5 mb-4 rounded-2xl landing-glass p-5 space-y-4"
+            style={{ background: 'rgb(var(--card))', backdropFilter: 'none' }}
+          >
             {[
               ['#events', 'Events'],
               ['#designs', 'Designs'],
