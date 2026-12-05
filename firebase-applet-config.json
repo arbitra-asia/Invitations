@@ -1,12 +1,12 @@
 {
-  "projectId": "arbitra-invitations",
-  "appId": "1:883443556064:web:b389f5961e032e14b0fa85",
-  "apiKey": "AIzaSyAGQK6sqesiEDTcwGHPDVW4YL6Yu4U0Ikc",
-  "authDomain": "arbitra-invitations.firebaseapp.com",
-  "firestoreDatabaseId": "(default)",
-  "storageBucket": "arbitra-invitations.firebasestorage.app",
-  "messagingSenderId": "883443556064",
-  "measurementId": "G-Y24ECNNFKC",
-  "oAuthClientId": "",
+  "projectId": "steel-forklift-b7jcg",
+  "appId": "1:558593783321:web:35adced61281385414dc88",
+  "apiKey": "AIzaSyBZxB_p3XY4HJs56D7ccvBD-lLTdSr9paM",
+  "authDomain": "steel-forklift-b7jcg.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-invitations-1cfb02b3-8488-4c34-894f-17a67eec8696",
+  "storageBucket": "steel-forklift-b7jcg.firebasestorage.app",
+  "messagingSenderId": "558593783321",
+  "measurementId": "",
+  "oAuthClientId": "558593783321-fnkhdvn6q2hpl770n1clmgp0bbe7ums3.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
