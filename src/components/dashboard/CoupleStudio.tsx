@@ -86,7 +86,7 @@ const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; 
   { key: 'gifts', label: 'Gifts & KBZPay / Wave QR' },
   { key: 'wishingWell', label: 'Wishing Well', planFeature: 'wishingWell' },
   { key: 'music', label: 'Background Music', planFeature: 'musicAndVideo' },
-  { key: 'video', label: 'Wedding Video', planFeature: 'musicAndVideo' },
+  { key: 'video', label: 'Event video', planFeature: 'musicAndVideo' },
 ];
 
 export const CoupleStudio: React.FC<CoupleStudioProps> = ({
@@ -365,7 +365,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center">
-        <p className="text-sm text-slate-600">Loading Couple Studio...</p>
+        <p className="text-sm text-slate-600">Loading Invitation Studio...</p>
       </div>
     );
   }
@@ -377,7 +377,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
           <img src="/assets/aistudio/arbitra_9869167d.png" alt="Arbitra" className="w-10 h-10 mx-auto object-contain" />
           <h1 className="text-xl font-bold text-[#0F2B5B]">No Invitation Assigned Yet</h1>
           <p className="text-sm text-slate-600">
-            Signed in as <span className="font-medium text-slate-900">{user.email}</span>. Ask your Arbitra administrator to provision your wedding slug for this email address, or return to the showcase catalogue.
+            Signed in as <span className="font-medium text-slate-900">{user.email}</span>. Ask your Arbitra administrator to provision an invitation slug for this email address, or return to the showcase catalogue.
           </p>
           {!user.emailVerified && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
@@ -447,7 +447,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               className="flex items-center gap-2 font-bold text-[#0F2B5B] shrink-0 cursor-pointer"
             >
               <img src="/assets/aistudio/arbitra_9869167d.png" alt="Arbitra" className="w-7 h-7 object-contain" />
-              <span className="hidden sm:inline">Couple Studio</span>
+              <span className="hidden sm:inline">Invitation Studio</span>
             </button>
             <span className="text-slate-300">/</span>
             {invitations.length > 1 ? (
@@ -1147,13 +1147,15 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                     </div>
 
                     <p className="text-xs text-slate-500">
-                      Built-in editorial couple, bride, groom, ceremony, and reception portraits appear automatically with zero external hosting. Upload custom photos below (compressed in-browser to lightweight WebP) to personalize any slot.
+                      {eventTypeOf(draft) === 'wedding'
+                        ? 'Built-in editorial couple, bride, groom, ceremony, and reception portraits appear automatically. Upload custom photos below (compressed to WebP) to personalize any slot.'
+                        : 'Upload photos below (compressed in-browser to lightweight WebP) to personalize the invitation. Built-in wedding stock is not used for this event type.'}
                     </p>
 
                     <div className="flex flex-wrap gap-2.5">
                       <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
                         <Upload className="w-4 h-4" />
-                        <span>Couple Hero Photo</span>
+                        <span>{eventTypeOf(draft) === 'wedding' ? 'Couple hero photo' : 'Hero photo'}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1161,6 +1163,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           onChange={(e) => handleUploadMedia('hero', e.target.files?.[0])}
                         />
                       </label>
+                      {eventTypeOf(draft) === 'wedding' && (
                       <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
                         <Upload className="w-4 h-4" />
                         <span>Groom Portrait</span>
@@ -1171,6 +1174,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           onChange={(e) => handleUploadMedia('groom', e.target.files?.[0])}
                         />
                       </label>
+                      )}
+                      {eventTypeOf(draft) === 'wedding' && (
                       <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
                         <Upload className="w-4 h-4" />
                         <span>Bride Portrait</span>
@@ -1181,6 +1186,19 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           onChange={(e) => handleUploadMedia('bride', e.target.files?.[0])}
                         />
                       </label>
+                      )}
+                      {(eventTypeOf(draft) === 'birthday' || eventTypeOf(draft) === 'general') && (
+                      <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
+                        <Upload className="w-4 h-4" />
+                        <span>Celebrant portrait</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleUploadMedia('groom', e.target.files?.[0])}
+                        />
+                      </label>
+                      )}
                       <label className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 cursor-pointer">
                         <Upload className="w-4 h-4" />
                         <span>Add Gallery Photo (WebP)</span>
@@ -1356,7 +1374,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
-                        <span>Add Ceremony Event</span>
+                        <span>Add schedule event</span>
                       </button>
                     )}
                   </div>
@@ -1574,7 +1592,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                     {plan.thankYouMode && (
                       <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 cursor-pointer">
                         <div>
-                          <span className="text-sm font-medium text-slate-800">Post-Wedding Thank-You Mode</span>
+                          <span className="text-sm font-medium text-slate-800">Post-event thank-you mode</span>
                           <span className="block text-xs text-slate-500">Displays a gratitude banner at the top of the card after the ceremony.</span>
                         </div>
                         <input

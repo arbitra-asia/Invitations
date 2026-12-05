@@ -110,10 +110,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       setSlug('');
       setCoupleName('');
       setLoginEmail('');
-      setNotice('Couple provisioned! They can now sign in with Google or Email to edit their card.');
+      setNotice('Invitation provisioned! The host can now sign in with Google or Email to edit their card.');
       await loadData();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to create couple.');
+      setNotice(err instanceof Error ? err.message : 'Failed to create invitation.');
     } finally {
       setCreating(false);
     }
@@ -126,8 +126,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       const added = await seedFiveDemoCouples(user.uid, user.email || ADMIN_EMAIL);
       setNotice(
         added > 0
-          ? `Seeded ${added} showcase demo couple(s) into Firestore!`
-          : 'All 5 showcase demo couples are already provisioned in Firestore.'
+          ? `Seeded ${added} showcase demo invitation(s) into Firestore!`
+          : 'All 5 showcase wedding demos are already provisioned in Firestore.'
       );
       await loadData();
     } catch (err) {
@@ -219,7 +219,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
               className="hidden sm:inline-flex px-3.5 py-2 rounded-lg border border-[#0F2B5B]/30 text-xs font-semibold text-[#0F2B5B] hover:bg-slate-50 items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{seeding ? 'Seeding...' : 'Seed 5 Demo Couples'}</span>
+              <span>{seeding ? 'Seeding...' : 'Seed 5 wedding demos'}</span>
             </button>
             <button
               type="button"
@@ -227,7 +227,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
               className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs sm:text-sm font-semibold hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
-              <span>Create Couple</span>
+              <span>Create invitation</span>
             </button>
             <button
               type="button"
@@ -259,7 +259,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-5">
-            <p className="text-xs font-medium text-slate-500">Provisioned Couples</p>
+            <p className="text-xs font-medium text-slate-500">Provisioned invitations</p>
             <p className="mt-2 text-3xl font-bold text-[#0F2B5B] tabular-nums">{orders.length}</p>
           </div>
           <div className="bg-white rounded-2xl border border-slate-200 p-5">
@@ -276,12 +276,12 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
 
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#0F2B5B]">Couple Tenants &amp; MMK Orders</h2>
+            <h2 className="text-base font-semibold text-[#0F2B5B]">Invitation tenants &amp; MMK orders</h2>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search slug, couple, or email..."
+              placeholder="Search slug, host, or email..."
               className="min-h-[40px] w-full sm:w-72 px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F2B5B]"
             />
           </div>
@@ -290,7 +290,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
                 <tr>
-                  <th className="py-3 px-4 font-medium">Slug &amp; Couple</th>
+                  <th className="py-3 px-4 font-medium">Slug &amp; host</th>
                   <th className="py-3 px-4 font-medium">Login Email</th>
                   <th className="py-3 px-4 font-medium">Plan</th>
                   <th className="py-3 px-4 font-medium text-right">Price</th>
@@ -310,7 +310,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                 ) : filteredOrders.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-sm text-slate-500">
-                      No couples provisioned yet. Click Create Couple or Seed 5 Demo Couples.
+                      No invitations provisioned yet. Click Create invitation or Seed 5 wedding demos.
                     </td>
                   </tr>
                 ) : (
@@ -458,7 +458,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
         )}
       </main>
 
-      {/* 30-Second Create Couple Drawer */}
+      {/* Create invitation drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex justify-end">
           <div className="w-full max-w-md bg-white h-full overflow-y-auto p-6 sm:p-8 shadow-2xl border-l border-slate-200">
@@ -518,13 +518,13 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Couple Login Email (Google or Email)</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Host login email (Google or Email)</label>
                 <input
                   type="email"
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="couple@gmail.com"
+                  placeholder="host@gmail.com"
                   className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm"
                 />
               </div>
@@ -597,7 +597,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                 disabled={creating}
                 className="w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#0F2B5B] text-white text-sm font-semibold hover:bg-[#173A78] cursor-pointer disabled:opacity-50"
               >
-                {creating ? 'Provisioning...' : 'Provision Couple Invitation'}
+                {creating ? 'Provisioning...' : 'Provision invitation'}
               </button>
             </form>
           </div>

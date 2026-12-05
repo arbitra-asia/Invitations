@@ -713,7 +713,7 @@ export function designTemplateToMeta(t: DesignTemplate): DesignMeta {
     id: t.id,
     nameEn: t.nameEn,
     nameMy: t.nameMy || t.nameEn,
-    tagline: t.tagline || 'Custom Editorial Wedding Edition',
+    tagline: t.tagline || 'Custom editorial invitation edition',
     ritualLabel: t.ritualLabel || 'Silk Veil Editorial Reveal',
     motifLabel: t.motifLabel || 'Bespoke Gradient & Vector Ornamentation',
     demoSlug: 'shwe-aung-may',

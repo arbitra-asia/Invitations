@@ -281,7 +281,9 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               : 'Your blessing has been posted to the Wishing Well.'
             : language === 'my'
               ? 'ဆုမွန်ကောင်း လက်ခံရရှိပါပြီ။ စိစစ်ပြီးနောက် ဖော်ပြပေးပါမည်။'
-              : 'Thank you! Your blessing has been received for the couple.'
+              : copy.eventType === 'wedding'
+                ? 'Thank you! Your blessing has been received for the couple.'
+                : 'Thank you! Your message has been received.'
         );
       }
       setWishMessage('');
@@ -923,7 +925,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
-                  {language === 'my' ? 'ဆုမွန်ကောင်းစကား' : 'Your Blessing for the Couple'}
+                  {language === 'my'
+                    ? 'ဆုမွန်ကောင်းစကား'
+                    : copy.eventType === 'wedding'
+                      ? 'Your Blessing for the Couple'
+                      : 'Leave a message'}
                 </label>
                 <textarea
                   required
