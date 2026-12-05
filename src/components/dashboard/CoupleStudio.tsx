@@ -38,9 +38,8 @@ import { getContrastRatio } from '../../utils/contrast';
 import {
   compressImageToWebP,
   downloadCsv,
-  generateQrPngDataUrl,
-  generateQrSvgString,
 } from '../../utils/media';
+import { ShareInviteCard } from './ShareInviteCard';
 import { DEMO_INVITATIONS } from '../../data/demoInvitations';
 import { sampleInvitationFor } from '../../data/sampleEvents';
 import {
@@ -85,7 +84,6 @@ const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; 
   { key: 'liveStream', label: 'Live Stream Link' },
   { key: 'gifts', label: 'Gifts & KBZPay / Wave QR' },
   { key: 'wishingWell', label: 'Wishing Well', planFeature: 'wishingWell' },
-  { key: 'tableLookup', label: 'Guest Table Lookup', planFeature: 'tableLookup' },
   { key: 'music', label: 'Background Music', planFeature: 'musicAndVideo' },
   { key: 'video', label: 'Wedding Video', planFeature: 'musicAndVideo' },
 ];
@@ -124,9 +122,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [addingGuests, setAddingGuests] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
 
-  // QR previews
-  const [qrPngUrl, setQrPngUrl] = useState('');
-
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -163,16 +158,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       setRsvps(data.rsvps);
       setWishes(data.wishes);
       setMedia(data.media);
-
-      const url = `https://invitations.arbitra.asia/${draft.slug}`;
-      generateQrPngDataUrl(url, '#0F2B5B')
-        .then((png) => !cancelled && setQrPngUrl(png))
-        .catch(() => undefined);
     })();
     return () => {
       cancelled = true;
     };
-  }, [draft?.id, draft?.slug, draft?.ownerUid, user.uid, isAdmin]);
+  }, [draft?.id, draft?.ownerUid, user.uid, isAdmin]);
 
   const handleSelectInvitation = (id: string) => {
     const found = invitations.find((i) => i.id === id);
@@ -1584,7 +1574,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                     }`}
                   >
                     <GuestInvitationView
+                      key={`edit-${draft.designId}-${draft.paletteId}-${draft.customAccentColor || 'accent'}`}
                       previewInvitation={draft}
+                      previewDesignId={draft.designId}
                       previewMedia={media}
                       previewDesignTemplates={customDesigns}
                       skipRitual={true}
@@ -1720,7 +1712,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             <div className="lg:col-span-5">
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-[72vh] overflow-y-auto">
                 <GuestInvitationView
+                  key={`${draft.designId}-${draft.paletteId}-${draft.customAccentColor || 'accent'}`}
                   previewInvitation={draft}
+                  previewDesignId={draft.designId}
                   previewMedia={media}
                   previewDesignTemplates={customDesigns}
                   skipRitual={true}
@@ -1851,40 +1845,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-3">
-                <h2 className="text-base font-semibold text-[#0F2B5B]">Printable Event QR Code</h2>
-                <p className="text-xs text-slate-500 break-all">{officialInviteUrl}</p>
-                {qrPngUrl && (
-                  <img src={qrPngUrl} alt="Event QR Code" className="w-44 h-44 mx-auto border border-slate-200 rounded-xl p-2" />
-                )}
-                <div className="flex justify-center gap-3 pt-2">
-                  {qrPngUrl && (
-                    <a
-                      href={qrPngUrl}
-                      download={`${draft.slug}-qr.png`}
-                      className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs font-semibold"
-                    >
-                      Download PNG
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const svg = await generateQrSvgString(officialInviteUrl, '#0F2B5B');
-                      const blob = new Blob([svg], { type: 'image/svg+xml' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `${draft.slug}-qr.svg`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
-                  >
-                    Download SVG
-                  </button>
-                </div>
-              </div>
+              <ShareInviteCard
+                invitation={draft}
+                inviteUrl={officialInviteUrl}
+                accentColor="#8C54A3"
+              />
             </div>
           </div>
         )}

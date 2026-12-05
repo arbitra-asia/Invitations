@@ -9,7 +9,6 @@ import {
   MapPin,
   Music,
   Pause,
-  Search,
   Video,
 } from 'lucide-react';
 import {
@@ -35,6 +34,7 @@ import { submitGuestRsvp, submitGuestWish } from '../../services/firestoreServic
 import { STOCK_GALLERY_ITEMS, WEDDING_STOCK_PHOTOS } from '../../data/weddingStockImages';
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { sectionOrderIndex } from '../../utils/designPresentation';
+import { sanitizeHttpUrl } from '../../utils/safeUrl';
 import { EditorialPhoto } from './EditorialPhoto';
 import { SectionOrnamentDivider } from './Ornaments';
 
@@ -229,14 +229,6 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
   // FAQ accordion
   const [openFaqId, setOpenFaqId] = useState<string | null>(c.faqItems[0]?.id || null);
-
-  // Table lookup
-  const [tableQuery, setTableQuery] = useState('');
-  const tableMatches = useMemo(() => {
-    const q = tableQuery.trim().toLowerCase();
-    if (!q) return [];
-    return publicGuests.filter((g) => g.name.toLowerCase().includes(q)).slice(0, 6);
-  }, [publicGuests, tableQuery]);
 
   // Gift copy toast
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -551,10 +543,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                     <p className={`mt-1 text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
                       {language === 'my' ? ev.addressMy : ev.addressEn}
                     </p>
-                    {ev.googleMapsUrl && (
+                    {sanitizeHttpUrl(ev.googleMapsUrl) && (
                       <div className="mt-4">
                         <a
-                          href={ev.googleMapsUrl}
+                          href={sanitizeHttpUrl(ev.googleMapsUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-lg border text-xs font-semibold transition-opacity hover:opacity-85"
@@ -641,7 +633,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Video Invite */}
-      {vis.video && plan.musicAndVideo && invitation.videoConfig?.youtubeOrVideoUrl && (
+      {vis.video && plan.musicAndVideo && sanitizeHttpUrl(invitation.videoConfig?.youtubeOrVideoUrl) && (
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
@@ -656,10 +648,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               {language === 'my' ? 'ဗီဒီယို' : copy.eventType === 'wedding' ? 'Wedding Film' : 'Film'}
             </h2>
             <p className="mt-2 text-sm" style={{ color: palette.muted }}>
-              {language === 'my' ? invitation.videoConfig.captionMy : invitation.videoConfig.captionEn}
+              {language === 'my' ? invitation.videoConfig?.captionMy : invitation.videoConfig?.captionEn}
             </p>
             <a
-              href={invitation.videoConfig.youtubeOrVideoUrl}
+              href={sanitizeHttpUrl(invitation.videoConfig?.youtubeOrVideoUrl)}
               target="_blank"
               rel="noreferrer"
               className="mt-4 inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold"
@@ -705,7 +697,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               </div>
             )}
 
-            {vis.liveStream && c.liveStreamUrl && (
+            {vis.liveStream && sanitizeHttpUrl(c.liveStreamUrl) && (
               <div className={`md:col-span-2 ${cardRadius} ${cardShadow} border p-6 flex flex-col sm:flex-row items-center justify-between gap-4`} style={cardGlassStyle}>
                 <div>
                   <h3 className={`text-lg font-semibold ${displayClass}`} style={{ color: palette.accent }}>
@@ -716,7 +708,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   </p>
                 </div>
                 <a
-                  href={c.liveStreamUrl}
+                  href={sanitizeHttpUrl(c.liveStreamUrl)}
                   target="_blank"
                   rel="noreferrer"
                   className="min-h-[44px] px-5 py-2.5 rounded-lg text-sm font-semibold inline-flex items-center gap-2 shrink-0"
@@ -762,58 +754,6 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             );
           })}
         </section>
-      )}
-
-      {/* Table Lookup */}
-      {vis.tableLookup && plan.tableLookup && (
-        <>
-          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
-          <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.65 }}
-            className={`${cardRadius} ${cardShadow} border p-6`}
-            style={{ ...cardGlassStyle, ...ord('table') }}
-          >
-            <h2 className={`text-xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
-              {language === 'my' ? 'ထိုင်ခုံနှင့် စားပွဲနံပါတ် ရှာဖွေရန်' : 'Find Your Table'}
-            </h2>
-            <div className="mt-3 relative">
-              <Search className="w-4 h-4 absolute left-3.5 top-3.5 opacity-60" />
-              <input
-                type="text"
-                value={tableQuery}
-                onChange={(e) => setTableQuery(e.target.value)}
-                placeholder={language === 'my' ? 'လူကြီးမင်း၏ အမည်ရိုက်ထည့်ပါ...' : 'Type your name to find your table...'}
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
-                style={{ borderColor: `${palette.accent}55`, color: palette.text }}
-              />
-            </div>
-            {tableQuery.trim() && (
-              <div className="mt-3 space-y-2">
-                {tableMatches.length === 0 ? (
-                  <p className="text-sm" style={{ color: palette.muted }}>
-                    {language === 'my' ? 'အမည်စာရင်း မတွေ့ရှိပါ။ ဧည့်ကြိုကောင်တာတွင် မေးမြန်းနိုင်ပါသည်။' : 'No matching guest name found. Our reception desk will gladly assist you.'}
-                  </p>
-                ) : (
-                  tableMatches.map((g) => (
-                    <div
-                      key={g.id}
-                      className="flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm"
-                      style={{ borderColor: `${palette.accent}33` }}
-                    >
-                      <span className="font-medium">{g.name}</span>
-                      <span className="font-semibold" style={{ color: palette.accent }}>
-                        {g.tableNumber || 'Assigned at Reception'} {g.seatLabel ? `· ${g.seatLabel}` : ''}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </motion.section>
-        </>
       )}
 
       {/* Gifts & KBZPay / Wave QR */}

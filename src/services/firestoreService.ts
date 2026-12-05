@@ -205,30 +205,7 @@ export async function fetchPublicInvitationBundles(invitationId: string, guestCo
     }
   }
 
-  try {
-    const guestsQ = query(
-      collection(db, 'invitations', invitationId, 'guests'),
-      where('publicTableLookup', '==', true)
-    );
-    const guestsSnap = await getDocs(guestsQ);
-    guestsSnap.forEach((d) => {
-      const g = d.data();
-      publicGuests.push({
-        id: d.id,
-        guestCode: g.guestCode,
-        name: g.name,
-        maxSeats: Number(g.maxSeats || 2),
-        group: (g.group as GuestGroup) || 'all',
-        tableNumber: g.tableNumber || '',
-        seatLabel: g.seatLabel || '',
-        rsvpStatus: g.rsvpStatus || 'pending',
-        publicTableLookup: Boolean(g.publicTableLookup),
-        ownerUid: g.ownerUid || '',
-      });
-    });
-  } catch (error) {
-    console.warn('Table lookup skipped:', error);
-  }
+  // Public guest roster listing is intentionally disabled (privacy + Find Your Table removed).
 
   return { media, wishes, matchedGuest, publicGuests };
 }
@@ -536,7 +513,7 @@ export async function addGuestsBatch(
       tableNumber: entry.tableNumber.trim().slice(0, 40),
       seatLabel: '',
       rsvpStatus: 'pending',
-      publicTableLookup: true,
+      publicTableLookup: false,
       ownerUid: ownerUid || '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -551,7 +528,7 @@ export async function addGuestsBatch(
       tableNumber: entry.tableNumber.trim(),
       seatLabel: '',
       rsvpStatus: 'pending',
-      publicTableLookup: true,
+      publicTableLookup: false,
       ownerUid: ownerUid || '',
     });
   });
@@ -902,7 +879,7 @@ export async function seedFiveDemoCouples(adminUid: string, adminEmail: string):
         tableNumber: g.tableNumber,
         seatLabel: g.seatLabel,
         rsvpStatus: g.rsvpStatus,
-        publicTableLookup: true,
+        publicTableLookup: false,
         ownerUid: adminUid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

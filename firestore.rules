@@ -374,13 +374,13 @@ service cloud.firestore {
       allow delete: if isValidId(invitationId) && isAdmin();
 
       match /guests/{guestId} {
+        // Public get is limited to a single guest doc (personalized ?g= links).
+        // Public list of the full roster is disabled (Find Your Table removed).
         allow get: if isValidId(invitationId) && isValidId(guestId);
-        allow list: if isValidId(invitationId) && (
-          resource.data.publicTableLookup == true ||
-          (isVerified() && (
-            resource.data.ownerUid == request.auth.uid ||
-            request.auth.token.email == 'arbitra.co@gmail.com'
-          ))
+        allow list: if isValidId(invitationId) && isVerified() && (
+          resource.data.ownerUid == request.auth.uid ||
+          request.auth.token.email == 'arbitra.co@gmail.com' ||
+          isAdmin()
         );
         allow create: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
           isValidGuest(incoming()) &&

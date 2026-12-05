@@ -686,7 +686,7 @@ export const DEFAULT_VISIBLE_SECTIONS: VisibleSections = {
   liveStream: false,
   gifts: true,
   wishingWell: true,
-  tableLookup: true,
+  tableLookup: false,
   music: true,
   video: false,
   lunarDate: true,
@@ -740,10 +740,11 @@ export function designTemplateToMeta(t: DesignTemplate): DesignMeta {
 
 export function mergeDesignCatalog(customTemplates: DesignTemplate[]): Record<string, DesignMeta> {
   const merged: Record<string, DesignMeta> = { ...DESIGN_CATALOG };
+  // Include every template the caller passes — live Design Builder previews are often drafts.
+  // Published-only filtering belongs at the fetch boundary (e.g. fetchPublishedDesigns).
   for (const t of customTemplates) {
-    if (t.status === 'published') {
-      merged[t.id] = designTemplateToMeta(t);
-    }
+    if (!t?.id) continue;
+    merged[t.id] = designTemplateToMeta(t);
   }
   return merged;
 }

@@ -546,7 +546,7 @@ export const DEMO_GUESTS: GuestRecord[] = [
     tableNumber: 'Table 2',
     seatLabel: 'Royal Lotus VIP',
     rsvpStatus: 'attending',
-    publicTableLookup: true,
+    publicTableLookup: false,
     ownerUid: '',
   },
   {
@@ -558,7 +558,7 @@ export const DEMO_GUESTS: GuestRecord[] = [
     tableNumber: 'Table 1',
     seatLabel: 'Head Table Front',
     rsvpStatus: 'pending',
-    publicTableLookup: true,
+    publicTableLookup: false,
     ownerUid: '',
   },
   {
@@ -570,7 +570,7 @@ export const DEMO_GUESTS: GuestRecord[] = [
     tableNumber: 'Table 8',
     seatLabel: 'Garden Wing',
     rsvpStatus: 'attending',
-    publicTableLookup: true,
+    publicTableLookup: false,
     ownerUid: '',
   },
 ];
