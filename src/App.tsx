@@ -93,8 +93,8 @@ export default function App() {
         <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4">
             <img src="/assets/aistudio/arbitra_9869167d.png" alt="Arbitra" className="w-10 h-10 mx-auto object-contain" />
-            <h1 className="text-xl font-bold text-[#0F2B5B]">Sign In to Couple Studio</h1>
-            <p className="text-sm text-slate-600">Use your provisioned Google or Email account to customize your wedding invitation and view RSVPs.</p>
+            <h1 className="text-xl font-bold text-[#0F2B5B]">Sign In to Invitation Studio</h1>
+            <p className="text-sm text-slate-600">Use your provisioned Google or Email account to customize your invitation and view RSVPs.</p>
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
@@ -132,7 +132,7 @@ export default function App() {
             <p className="text-sm text-slate-600">
               {user
                 ? `Signed in as ${user.email}, which does not have Arbitra admin privileges.`
-                : 'Sign in with your Arbitra administrator account to provision couples and manage orders.'}
+                : 'Sign in with your Arbitra administrator account to provision invitations and manage orders.'}
             </p>
             <div className="flex justify-center gap-3">
               {!user && (

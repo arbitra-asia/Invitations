@@ -49,12 +49,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       if (mode === 'register') {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await sendEmailVerification(cred.user);
-        setInfo('Account created! Please check your inbox and verify your email before editing in Couple Studio.');
+        setInfo('Account created! Please check your inbox and verify your email before opening Invitation Studio.');
       } else {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         if (!cred.user.emailVerified) {
           await sendEmailVerification(cred.user);
-          setInfo('Verification email sent. Please verify your email address to unlock Couple Studio.');
+          setInfo('Verification email sent. Please verify your email address to unlock Invitation Studio.');
         } else {
           onSuccess();
           onClose();
@@ -92,7 +92,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           />
           <div>
             <h2 className="text-lg font-semibold text-[#0F2B5B]">Sign in to Arbitra</h2>
-            <p className="text-xs text-slate-500">Couple Studio &amp; Admin Console</p>
+            <p className="text-xs text-slate-500">Invitation Studio &amp; Admin Console</p>
           </div>
         </div>
 
@@ -119,7 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="couple@example.com"
+              placeholder="host@example.com"
               className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F2B5B]"
             />
           </div>
@@ -144,7 +144,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             disabled={loading}
             className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-300 text-slate-800 text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            {mode === 'signin' ? 'Sign In with Email' : 'Register Couple Email'}
+            {mode === 'signin' ? 'Sign In with Email' : 'Create account'}
           </button>
         </form>
 

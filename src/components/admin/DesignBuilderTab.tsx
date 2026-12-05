@@ -211,7 +211,7 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
       await onRefreshDesigns();
       setStatusNotice(
         next.status === 'published'
-          ? `Published "${next.nameEn}" — now live on the Landing Catalogue & Couple Studio!`
+          ? `Published "${next.nameEn}" — now live on the Landing Catalogue & Invitation Studio!`
           : `Saved draft "${next.nameEn}" to Firestore.`
       );
     } catch (err) {
@@ -510,7 +510,7 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
             <div>
               <h3 className="text-sm font-bold text-[#0F2B5B]">1b. Layout tokens (no new component)</h3>
               <p className="text-xs text-slate-500">
-                These values are stored on the design document. Publishing makes them available in Couple Studio. Changing them changes the preview without a code deploy.
+                These values are stored on the design document. Publishing makes them available in Invitation Studio. Changing them changes the preview without a code deploy.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -683,7 +683,7 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
             <h3 className="text-sm font-bold text-[#0F2B5B]">3. Typography, Subtle Corners &amp; 3D Depth</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Couple Name Font</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Display name font</label>
                 <select
                   value={draft.displayFont}
                   onChange={(e) => setDraft({ ...draft, displayFont: e.target.value as DisplayFontId })}

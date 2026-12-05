@@ -164,7 +164,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
-  const primaryLabel = !user ? 'Create invitation' : isAdmin ? 'Admin Console' : 'Open Studio';
+  const primaryLabel = !user ? 'Create invitation' : isAdmin ? 'Admin Console' : 'Open Invitation Studio';
   const stageRadius = getRadiusClass(featuredPalette.borderRadius);
   const stageShadow = getShadowClass(featuredPalette.shadowPreset);
   const stageDisplayFont = getDisplayFontClass(featuredPalette.displayFont);
