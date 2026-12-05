@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
+import { normalizePresentation } from './designPresentation';
 import {
   BodyFontId,
   BorderRadiusId,
   BorderStyleId,
   BuiltinDesignId,
   DesignId,
+  DesignPresentation,
   DesignTemplate,
   DisplayFontId,
   GradientSpec,
@@ -117,6 +119,8 @@ export interface DesignPalette {
   kanotePatternId: string;
   ritualStyle: RitualStyleId;
   customSvg?: SanitizedSvgData;
+  /** Set only for data-driven custom designs. Builtin palettes omit this. */
+  presentation?: DesignPresentation;
 }
 
 export interface DesignMeta {
@@ -715,6 +719,7 @@ export function designTemplateToPalette(t: DesignTemplate): DesignPalette {
     kanotePatternId: t.kanotePatternId,
     ritualStyle: t.ritualStyle,
     customSvg: t.customSvg,
+    presentation: normalizePresentation(t.presentation, t.baseLayout),
   };
 }
 
