@@ -296,7 +296,13 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
       allow update: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
-      allow delete: if isValidSlug(slug) && isAdmin();
+      allow delete: if isValidSlug(slug) && isVerified() && (
+        isAdmin() ||
+        (
+          resource.data.invitationId is string &&
+          isInvitationOwner(resource.data.invitationId)
+        )
+      );
     }
 
     match /coupleAccess/{invitationId} {
@@ -321,7 +327,11 @@ service cloud.firestore {
           incoming().updatedAt == request.time
         )
       );
-      allow delete: if isValidId(invitationId) && isAdmin();
+      allow delete: if isValidId(invitationId) && isVerified() && (
+        isAdmin() ||
+        existing().email == request.auth.token.email ||
+        isInvitationOwner(invitationId)
+      );
     }
 
     match /invitations/{invitationId} {
@@ -371,16 +381,18 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isValidId(invitationId) && isAdmin();
+      allow delete: if isValidId(invitationId) && isVerified() && (
+        isAdmin() || isInvitationOwner(invitationId)
+      );
 
       match /guests/{guestId} {
+        // Public get is limited to a single guest doc (personalized ?g= links).
+        // Public list of the full roster is disabled (Find Your Table removed).
         allow get: if isValidId(invitationId) && isValidId(guestId);
-        allow list: if isValidId(invitationId) && (
-          resource.data.publicTableLookup == true ||
-          (isVerified() && (
-            resource.data.ownerUid == request.auth.uid ||
-            request.auth.token.email == 'arbitra.co@gmail.com'
-          ))
+        allow list: if isValidId(invitationId) && isVerified() && (
+          resource.data.ownerUid == request.auth.uid ||
+          request.auth.token.email == 'arbitra.co@gmail.com' ||
+          isAdmin()
         );
         allow create: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
           isValidGuest(incoming()) &&

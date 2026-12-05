@@ -205,30 +205,7 @@ export async function fetchPublicInvitationBundles(invitationId: string, guestCo
     }
   }
 
-  try {
-    const guestsQ = query(
-      collection(db, 'invitations', invitationId, 'guests'),
-      where('publicTableLookup', '==', true)
-    );
-    const guestsSnap = await getDocs(guestsQ);
-    guestsSnap.forEach((d) => {
-      const g = d.data();
-      publicGuests.push({
-        id: d.id,
-        guestCode: g.guestCode,
-        name: g.name,
-        maxSeats: Number(g.maxSeats || 2),
-        group: (g.group as GuestGroup) || 'all',
-        tableNumber: g.tableNumber || '',
-        seatLabel: g.seatLabel || '',
-        rsvpStatus: g.rsvpStatus || 'pending',
-        publicTableLookup: Boolean(g.publicTableLookup),
-        ownerUid: g.ownerUid || '',
-      });
-    });
-  } catch (error) {
-    console.warn('Table lookup skipped:', error);
-  }
+  // Public guest roster listing is intentionally disabled (privacy + Find Your Table removed).
 
   return { media, wishes, matchedGuest, publicGuests };
 }
@@ -536,7 +513,7 @@ export async function addGuestsBatch(
       tableNumber: entry.tableNumber.trim().slice(0, 40),
       seatLabel: '',
       rsvpStatus: 'pending',
-      publicTableLookup: true,
+      publicTableLookup: false,
       ownerUid: ownerUid || '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -551,7 +528,7 @@ export async function addGuestsBatch(
       tableNumber: entry.tableNumber.trim(),
       seatLabel: '',
       rsvpStatus: 'pending',
-      publicTableLookup: true,
+      publicTableLookup: false,
       ownerUid: ownerUid || '',
     });
   });
@@ -902,7 +879,7 @@ export async function seedFiveDemoCouples(adminUid: string, adminEmail: string):
         tableNumber: g.tableNumber,
         seatLabel: g.seatLabel,
         rsvpStatus: g.rsvpStatus,
-        publicTableLookup: true,
+        publicTableLookup: false,
         ownerUid: adminUid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1068,5 +1045,52 @@ export async function deleteDesignTemplate(designId: string): Promise<void> {
     await deleteDoc(doc(db, 'designs', designId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `designs/${designId}`);
+  }
+}
+
+async function deleteInvitationSubcollection(
+  invitationId: string,
+  subcollection: 'guests' | 'rsvps' | 'wishes' | 'media'
+): Promise<void> {
+  const snap = await getDocs(collection(db, 'invitations', invitationId, subcollection));
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 400) {
+    const batch = writeBatch(db);
+    docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
+/** Permanently remove an invitation, its slug, access mapping, and subcollections. */
+export async function deleteInvitation(params: {
+  invitationId: string;
+  slug: string;
+  orderId?: string;
+}): Promise<void> {
+  const { invitationId, slug, orderId } = params;
+  const cleanId = invitationId.trim();
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanId || !cleanSlug) {
+    throw new Error('Missing invitation id or slug.');
+  }
+
+  try {
+    await Promise.all([
+      deleteInvitationSubcollection(cleanId, 'guests'),
+      deleteInvitationSubcollection(cleanId, 'rsvps'),
+      deleteInvitationSubcollection(cleanId, 'wishes'),
+      deleteInvitationSubcollection(cleanId, 'media'),
+    ]);
+
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'invitations', cleanId));
+    batch.delete(doc(db, 'slugs', cleanSlug));
+    batch.delete(doc(db, 'coupleAccess', cleanId));
+    if (orderId) {
+      batch.delete(doc(db, 'orders', orderId));
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `invitations/${cleanId}`);
   }
 }

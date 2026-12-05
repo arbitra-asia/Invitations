@@ -58,7 +58,7 @@ export function defaultSectionsFor(eventType: EventType): VisibleSections {
       ...DEFAULT_VISIBLE_SECTIONS,
       lunarDate: false,
       ourStory: true,
-      tableLookup: true,
+      tableLookup: false,
       gifts: true,
     };
   }

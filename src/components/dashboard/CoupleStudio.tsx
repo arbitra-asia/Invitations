@@ -38,9 +38,8 @@ import { getContrastRatio } from '../../utils/contrast';
 import {
   compressImageToWebP,
   downloadCsv,
-  generateQrPngDataUrl,
-  generateQrSvgString,
 } from '../../utils/media';
+import { ShareInviteCard } from './ShareInviteCard';
 import { DEMO_INVITATIONS } from '../../data/demoInvitations';
 import { sampleInvitationFor } from '../../data/sampleEvents';
 import {
@@ -53,6 +52,7 @@ import {
 import {
   addGuestsBatch,
   deleteGuestRecord,
+  deleteInvitation,
   fetchPublishedDesigns,
   fetchStudioSubcollections,
   findCoupleInvitations,
@@ -85,7 +85,6 @@ const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; 
   { key: 'liveStream', label: 'Live Stream Link' },
   { key: 'gifts', label: 'Gifts & KBZPay / Wave QR' },
   { key: 'wishingWell', label: 'Wishing Well', planFeature: 'wishingWell' },
-  { key: 'tableLookup', label: 'Guest Table Lookup', planFeature: 'tableLookup' },
   { key: 'music', label: 'Background Music', planFeature: 'musicAndVideo' },
   { key: 'video', label: 'Wedding Video', planFeature: 'musicAndVideo' },
 ];
@@ -114,6 +113,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [openAccordion, setOpenAccordion] = useState<string>('couple');
   const [previewMode, setPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [deletingInvite, setDeletingInvite] = useState(false);
 
   // Overview filters
   const [rsvpSearch, setRsvpSearch] = useState('');
@@ -123,9 +123,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [bulkGuestText, setBulkGuestText] = useState('');
   const [addingGuests, setAddingGuests] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
-
-  // QR previews
-  const [qrPngUrl, setQrPngUrl] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -163,16 +160,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       setRsvps(data.rsvps);
       setWishes(data.wishes);
       setMedia(data.media);
-
-      const url = `https://invitations.arbitra.asia/${draft.slug}`;
-      generateQrPngDataUrl(url, '#0F2B5B')
-        .then((png) => !cancelled && setQrPngUrl(png))
-        .catch(() => undefined);
     })();
     return () => {
       cancelled = true;
     };
-  }, [draft?.id, draft?.slug, draft?.ownerUid, user.uid, isAdmin]);
+  }, [draft?.id, draft?.ownerUid, user.uid, isAdmin]);
 
   const handleSelectInvitation = (id: string) => {
     const found = invitations.find((i) => i.id === id);
@@ -266,6 +258,41 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     if (!draft) return;
     await removeMediaAsset(draft.id, mediaId);
     setMedia((prev) => prev.filter((m) => m.id !== mediaId));
+  };
+
+  const handleDeleteInvitation = async () => {
+    if (!draft || deletingInvite) return;
+    const confirmed = window.confirm(
+      `Permanently remove /${draft.slug}?\n\nThis deletes the invitation, guest list, RSVPs, wishes, media, and share link. This cannot be undone.`
+    );
+    if (!confirmed) return;
+    const typed = window.prompt(`Type the slug "${draft.slug}" to confirm deletion:`);
+    if (typed?.trim().toLowerCase() !== draft.slug.toLowerCase()) {
+      setSaveNotice('Deletion cancelled — slug did not match.');
+      return;
+    }
+
+    setDeletingInvite(true);
+    setSaveNotice('');
+    try {
+      await deleteInvitation({ invitationId: draft.id, slug: draft.slug });
+      const remaining = invitations.filter((inv) => inv.id !== draft.id);
+      setInvitations(remaining);
+      if (remaining[0]) {
+        setSelectedId(remaining[0].id);
+        setDraft(remaining[0]);
+        setSaveNotice(`Removed /${draft.slug}. Switched to /${remaining[0].slug}.`);
+      } else {
+        setSelectedId('');
+        setDraft(null);
+        setSaveNotice('Invitation removed. No invitations left on this account.');
+        onNavigate('/');
+      }
+    } catch (err) {
+      setSaveNotice(err instanceof Error ? err.message : 'Could not delete invitation.');
+    } finally {
+      setDeletingInvite(false);
+    }
   };
 
   const handleBulkImportGuests = async () => {
@@ -466,8 +493,18 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             </a>
             <button
               type="button"
+              onClick={handleDeleteInvitation}
+              disabled={deletingInvite || saving}
+              className="px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              title="Permanently remove this invitation"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{deletingInvite ? 'Removing…' : 'Remove'}</span>
+            </button>
+            <button
+              type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || deletingInvite}
               className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0F2B5B] rounded-lg hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Save className="w-4 h-4" />
@@ -1584,7 +1621,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                     }`}
                   >
                     <GuestInvitationView
+                      key={`edit-${draft.designId}-${draft.paletteId}-${draft.customAccentColor || 'accent'}`}
                       previewInvitation={draft}
+                      previewDesignId={draft.designId}
                       previewMedia={media}
                       previewDesignTemplates={customDesigns}
                       skipRitual={true}
@@ -1603,7 +1642,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
                 <h2 className="text-base font-semibold text-[#0F2B5B]">Select Signature Design</h2>
                 <p className="text-xs text-slate-500">Switching a design keeps this invitation&apos;s copy and updates the live preview immediately.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {availableDesignIds.map((id) => {
                     const meta = mergedCatalog[id];
                     const allowed = DESIGN_IDS.includes(id as BuiltinDesignId)
@@ -1627,31 +1666,40 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             customSurfaceColors: undefined,
                           })
                         }
-                        className={`text-left rounded-lg border p-4 transition-colors ${
-                          active ? 'border-[#0F2B5B] ring-1 ring-[#0F2B5B]' : 'border-slate-200'
-                        } ${allowed ? 'cursor-pointer hover:border-slate-400' : 'opacity-50 cursor-not-allowed'}`}
+                        className={`group text-left overflow-hidden rounded-2xl border transition-all ${
+                          active ? 'border-[#8C54A3] shadow-[0_12px_32px_-18px_rgba(140,84,163,0.55)]' : 'border-slate-200'
+                        } ${allowed ? 'cursor-pointer hover:-translate-y-0.5' : 'opacity-50 cursor-not-allowed'}`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-slate-900">{meta.nameEn}</span>
-                          <span className="flex items-center gap-1 shrink-0">
-                            <span
-                              className="w-5 h-5 rounded border border-black/15"
-                              style={{ background: p.gradientCss || p.bg }}
-                            />
-                            <span
-                              className="w-4 h-4 rounded-full border border-black/15"
-                              style={{ backgroundColor: p.accent }}
-                            />
-                            <span
-                              className="w-4 h-4 rounded-full border border-black/15"
-                              style={{ backgroundColor: p.accentSecondary }}
-                            />
-                          </span>
+                        <div
+                          className="h-20 w-full"
+                          style={{ background: p.gradientCss || p.bg }}
+                        />
+                        <div className="p-4 bg-white">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 truncate">{meta.nameEn}</p>
+                              <p className="mt-0.5 text-xs text-slate-500 truncate">{meta.nameMy}</p>
+                            </div>
+                            <span className="flex items-center gap-1 shrink-0 pt-0.5">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/10"
+                                style={{ backgroundColor: p.accent }}
+                              />
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/10"
+                                style={{ backgroundColor: p.accentSecondary }}
+                              />
+                            </span>
+                          </div>
+                          {!allowed && (
+                            <p className="mt-2 text-xs text-amber-700">Unlocks on Standard or Premium</p>
+                          )}
+                          {active && (
+                            <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-[#8C54A3]">
+                              Selected
+                            </p>
+                          )}
                         </div>
-                        <p className="mt-1 text-xs text-slate-500">{meta.nameMy}</p>
-                        {!allowed && (
-                          <p className="mt-2 text-xs text-amber-700">Unlocks on Standard or Premium</p>
-                        )}
                       </button>
                     );
                   })}
@@ -1720,7 +1768,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             <div className="lg:col-span-5">
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-[72vh] overflow-y-auto">
                 <GuestInvitationView
+                  key={`${draft.designId}-${draft.paletteId}-${draft.customAccentColor || 'accent'}`}
                   previewInvitation={draft}
+                  previewDesignId={draft.designId}
                   previewMedia={media}
                   previewDesignTemplates={customDesigns}
                   skipRitual={true}
@@ -1851,40 +1901,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-3">
-                <h2 className="text-base font-semibold text-[#0F2B5B]">Printable Event QR Code</h2>
-                <p className="text-xs text-slate-500 break-all">{officialInviteUrl}</p>
-                {qrPngUrl && (
-                  <img src={qrPngUrl} alt="Event QR Code" className="w-44 h-44 mx-auto border border-slate-200 rounded-xl p-2" />
-                )}
-                <div className="flex justify-center gap-3 pt-2">
-                  {qrPngUrl && (
-                    <a
-                      href={qrPngUrl}
-                      download={`${draft.slug}-qr.png`}
-                      className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs font-semibold"
-                    >
-                      Download PNG
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const svg = await generateQrSvgString(officialInviteUrl, '#0F2B5B');
-                      const blob = new Blob([svg], { type: 'image/svg+xml' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `${draft.slug}-qr.svg`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
-                  >
-                    Download SVG
-                  </button>
-                </div>
-              </div>
+              <ShareInviteCard
+                invitation={draft}
+                inviteUrl={officialInviteUrl}
+                accentColor="#8C54A3"
+              />
             </div>
           </div>
         )}

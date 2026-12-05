@@ -5,9 +5,9 @@ import {
   DesignPalette,
   getCardSurfaceStyle,
   getDisplayFontClass,
-  getGlassTileStyle,
   getRadiusClass,
   getShadowClass,
+  hexToRgba,
 } from '../../utils/plans';
 import { KanoteDividerGraphic, KanotePatternBorder } from './KanotePatternBorder';
 
@@ -20,56 +20,43 @@ export const MonogramCrest: React.FC<{
   const displayLetters = letters?.trim() || 'A & M';
   const secondary = palette.accentSecondary || palette.accent;
   const displayFont = getDisplayFontClass(palette.displayFont);
-  const discGlass = getGlassTileStyle(palette);
 
   return (
     <div
       className="relative inline-flex items-center justify-center select-none"
       style={{ width: size, height: size }}
     >
-      <motion.svg
-        viewBox="0 0 120 120"
-        className="w-full h-full overflow-visible"
-        aria-hidden="true"
-        animate={{ rotate: [0, 360] }}
-        transition={{ duration: 90, repeat: Infinity, ease: 'linear' }}
-      >
+      <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible" aria-hidden="true">
         <circle
           cx="60"
           cy="60"
-          r="54"
-          fill="none"
-          stroke={palette.accent}
-          strokeWidth="1.0"
-          strokeOpacity="0.55"
-          strokeDasharray="3 5"
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="48"
+          r="52"
           fill="none"
           stroke={secondary}
           strokeWidth="0.9"
-          strokeOpacity="0.48"
+          strokeOpacity="0.42"
         />
-        {[0, 90, 180, 270].map((deg) => (
-          <path
-            key={deg}
-            d="M60 4 C62 8, 62 11, 60 14 C58 11, 58 8, 60 4 Z"
-            fill={palette.accent}
-            fillOpacity="0.8"
-            transform={`rotate(${deg} 60 60)`}
-          />
-        ))}
-      </motion.svg>
+        <circle
+          cx="60"
+          cy="60"
+          r="46"
+          fill="none"
+          stroke={palette.accent}
+          strokeWidth="0.8"
+          strokeOpacity="0.35"
+        />
+      </svg>
 
       <div
-        className="absolute inset-[16%] rounded-full flex items-center justify-center border card-3d-soft"
-        style={discGlass}
+        className="absolute inset-[18%] rounded-full flex items-center justify-center border"
+        style={{
+          background: palette.surface,
+          borderColor: hexToRgba(secondary, 0.35),
+          boxShadow: `0 6px 16px -12px ${hexToRgba(secondary, 0.4)}`,
+        }}
       >
         <span
-          className={`text-sm sm:text-base font-bold tracking-[0.14em] ${displayFont}`}
+          className={`text-sm sm:text-base font-bold tracking-[0.12em] ${displayFont}`}
           style={{ color: palette.accent }}
         >
           {displayLetters}
@@ -79,26 +66,21 @@ export const MonogramCrest: React.FC<{
   );
 };
 
-/* Editorial 3D Frosted Glass Frame with optional Kanote corners and metallic border */
+/** Solid stationery frame with optional Kanote corners — no frosted glass nesting. */
 export const KanoteRoyalFrame: React.FC<{
   palette: DesignPalette;
   children: React.ReactNode;
 }> = ({ palette, children }) => {
   const radiusClass = getRadiusClass(palette.borderRadius);
   const shadowClass = getShadowClass(palette.shadowPreset);
-  const glassCardStyle = getCardSurfaceStyle(palette);
+  const cardStyle = getCardSurfaceStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
 
   return (
     <div
       className={`relative mx-auto max-w-4xl border px-6 sm:px-12 pt-12 pb-10 overflow-hidden ${radiusClass} ${shadowClass}`}
-      style={glassCardStyle}
+      style={cardStyle}
     >
-      <div
-        className={`pointer-events-none absolute inset-2.5 border ${radiusClass}`}
-        style={{ borderColor: `${secondary}38` }}
-      />
-
       {palette.kanoteBorderMode !== 'none' && (
         <KanotePatternBorder
           mode={palette.kanoteBorderMode}
@@ -215,14 +197,14 @@ export const AmbientPetalLayer: React.FC<{
   accent: string;
   secondary?: string;
   count?: number;
-}> = ({ accent, secondary, count = 6 }) => {
+}> = ({ accent, secondary, count = 3 }) => {
   const sec = secondary || accent;
-  const particles = Array.from({ length: count }, (_, i) => ({
-    left: `${8 + ((i * 15) % 84)}%`,
-    top: `${10 + ((i * 19) % 78)}%`,
-    size: 8 + (i % 3) * 3,
-    delay: (i % 4) * 1.1,
-    duration: 9 + (i % 4) * 2.5,
+  const particles = Array.from({ length: Math.min(count, 5) }, (_, i) => ({
+    left: `${12 + ((i * 18) % 76)}%`,
+    top: `${14 + ((i * 21) % 70)}%`,
+    size: 6 + (i % 2) * 2,
+    delay: (i % 3) * 1.4,
+    duration: 11 + (i % 3) * 2,
   }));
 
   return (
@@ -230,7 +212,7 @@ export const AmbientPetalLayer: React.FC<{
       {particles.map((p, idx) => (
         <motion.div
           key={idx}
-          className="absolute rounded-full blur-[1px]"
+          className="absolute rounded-full blur-[1.5px]"
           style={{
             left: p.left,
             top: p.top,
@@ -238,8 +220,8 @@ export const AmbientPetalLayer: React.FC<{
             height: p.size,
             backgroundColor: idx % 2 === 0 ? accent : sec,
           }}
-          initial={{ opacity: 0.06, y: 0 }}
-          animate={{ opacity: [0.05, 0.16, 0.05], y: [-10, 14, -10] }}
+          initial={{ opacity: 0.04, y: 0 }}
+          animate={{ opacity: [0.03, 0.1, 0.03], y: [-8, 10, -8] }}
           transition={{ duration: p.duration, repeat: Infinity, delay: p.delay, ease: 'easeInOut' }}
         />
       ))}

@@ -85,7 +85,7 @@ function createBlankTemplate(uid: string): DesignTemplate {
     surface: '#FFF9F0',
     text: '#22170D',
     muted: '#5E462D',
-    accent: '#946218',
+    accent: '#7A2E3A',
     accentSecondary: '#D6A954',
     accentText: '#FFFFFF',
     displayFont: 'plus-jakarta',
@@ -896,8 +896,9 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
             </div>
             <div className="max-h-[78vh] overflow-y-auto bg-slate-100">
               <GuestInvitationView
-                key={`${draft.id}-${previewEvent}-${replayKey}`}
+                key={`${draft.id}-${previewEvent}-${replayKey}-${draft.accent}-${draft.surface}-${draft.baseLayout}-${draft.ritualStyle}-${presentation.heroStyle}-${presentation.cardStyle}`}
                 previewInvitation={samplePreview}
+                previewDesignId={previewTemplate.id}
                 previewDesignTemplates={[previewTemplate]}
                 skipRitual={replayKey === 0}
               />
