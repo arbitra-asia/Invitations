@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, ExternalLink, Palette, Plus, Sparkles, Users, X } from 'lucide-react';
+import { Copy, ExternalLink, Palette, Plus, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { CommercialOrder, DesignId, DesignTemplate, EventType, InvitationDoc, PlanTier } from '../../types/invitation';
 import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, formatMmk } from '../../utils/plans';
 import {
+  deleteInvitation,
   extendOrderExpiry,
   fetchAllAdminDesigns,
   fetchAllAdminOrders,
@@ -413,6 +414,35 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                               title="Open Invitation"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = window.confirm(
+                                  `Permanently delete /${ord.slug}?\n\nThis removes the invitation, slug, access, guests, RSVPs, wishes, media, and order.`
+                                );
+                                if (!ok) return;
+                                const typed = window.prompt(`Type the slug "${ord.slug}" to confirm:`);
+                                if (typed?.trim().toLowerCase() !== ord.slug.toLowerCase()) {
+                                  setNotice('Deletion cancelled — slug did not match.');
+                                  return;
+                                }
+                                try {
+                                  await deleteInvitation({
+                                    invitationId: ord.invitationId,
+                                    slug: ord.slug,
+                                    orderId: ord.id,
+                                  });
+                                  setNotice(`Deleted /${ord.slug}.`);
+                                  await loadData();
+                                } catch (err) {
+                                  setNotice(err instanceof Error ? err.message : 'Delete failed.');
+                                }
+                              }}
+                              className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              title="Delete invitation"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </td>

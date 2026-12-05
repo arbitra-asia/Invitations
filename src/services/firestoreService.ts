@@ -1047,3 +1047,50 @@ export async function deleteDesignTemplate(designId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, `designs/${designId}`);
   }
 }
+
+async function deleteInvitationSubcollection(
+  invitationId: string,
+  subcollection: 'guests' | 'rsvps' | 'wishes' | 'media'
+): Promise<void> {
+  const snap = await getDocs(collection(db, 'invitations', invitationId, subcollection));
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 400) {
+    const batch = writeBatch(db);
+    docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
+/** Permanently remove an invitation, its slug, access mapping, and subcollections. */
+export async function deleteInvitation(params: {
+  invitationId: string;
+  slug: string;
+  orderId?: string;
+}): Promise<void> {
+  const { invitationId, slug, orderId } = params;
+  const cleanId = invitationId.trim();
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanId || !cleanSlug) {
+    throw new Error('Missing invitation id or slug.');
+  }
+
+  try {
+    await Promise.all([
+      deleteInvitationSubcollection(cleanId, 'guests'),
+      deleteInvitationSubcollection(cleanId, 'rsvps'),
+      deleteInvitationSubcollection(cleanId, 'wishes'),
+      deleteInvitationSubcollection(cleanId, 'media'),
+    ]);
+
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'invitations', cleanId));
+    batch.delete(doc(db, 'slugs', cleanSlug));
+    batch.delete(doc(db, 'coupleAccess', cleanId));
+    if (orderId) {
+      batch.delete(doc(db, 'orders', orderId));
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `invitations/${cleanId}`);
+  }
+}

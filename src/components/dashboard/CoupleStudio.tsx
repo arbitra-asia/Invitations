@@ -52,6 +52,7 @@ import {
 import {
   addGuestsBatch,
   deleteGuestRecord,
+  deleteInvitation,
   fetchPublishedDesigns,
   fetchStudioSubcollections,
   findCoupleInvitations,
@@ -112,6 +113,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [openAccordion, setOpenAccordion] = useState<string>('couple');
   const [previewMode, setPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [deletingInvite, setDeletingInvite] = useState(false);
 
   // Overview filters
   const [rsvpSearch, setRsvpSearch] = useState('');
@@ -256,6 +258,41 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     if (!draft) return;
     await removeMediaAsset(draft.id, mediaId);
     setMedia((prev) => prev.filter((m) => m.id !== mediaId));
+  };
+
+  const handleDeleteInvitation = async () => {
+    if (!draft || deletingInvite) return;
+    const confirmed = window.confirm(
+      `Permanently remove /${draft.slug}?\n\nThis deletes the invitation, guest list, RSVPs, wishes, media, and share link. This cannot be undone.`
+    );
+    if (!confirmed) return;
+    const typed = window.prompt(`Type the slug "${draft.slug}" to confirm deletion:`);
+    if (typed?.trim().toLowerCase() !== draft.slug.toLowerCase()) {
+      setSaveNotice('Deletion cancelled — slug did not match.');
+      return;
+    }
+
+    setDeletingInvite(true);
+    setSaveNotice('');
+    try {
+      await deleteInvitation({ invitationId: draft.id, slug: draft.slug });
+      const remaining = invitations.filter((inv) => inv.id !== draft.id);
+      setInvitations(remaining);
+      if (remaining[0]) {
+        setSelectedId(remaining[0].id);
+        setDraft(remaining[0]);
+        setSaveNotice(`Removed /${draft.slug}. Switched to /${remaining[0].slug}.`);
+      } else {
+        setSelectedId('');
+        setDraft(null);
+        setSaveNotice('Invitation removed. No invitations left on this account.');
+        onNavigate('/');
+      }
+    } catch (err) {
+      setSaveNotice(err instanceof Error ? err.message : 'Could not delete invitation.');
+    } finally {
+      setDeletingInvite(false);
+    }
   };
 
   const handleBulkImportGuests = async () => {
@@ -456,8 +493,18 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             </a>
             <button
               type="button"
+              onClick={handleDeleteInvitation}
+              disabled={deletingInvite || saving}
+              className="px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              title="Permanently remove this invitation"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{deletingInvite ? 'Removing…' : 'Remove'}</span>
+            </button>
+            <button
+              type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || deletingInvite}
               className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0F2B5B] rounded-lg hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Save className="w-4 h-4" />
