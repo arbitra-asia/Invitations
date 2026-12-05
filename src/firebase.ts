@@ -19,18 +19,20 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+const firestoreSettings = {
+  experimentalForceLongPolling: true,
+  ignoreUndefinedProperties: true,
+} as const;
+
 function createFirestoreClient(): Firestore {
+  const databaseId = firebaseConfig.firestoreDatabaseId;
+  const useNamedDb = Boolean(databaseId && databaseId !== '(default)');
   try {
-    return initializeFirestore(
-      app,
-      {
-        experimentalForceLongPolling: true,
-        ignoreUndefinedProperties: true,
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
+    return useNamedDb
+      ? initializeFirestore(app, firestoreSettings, databaseId)
+      : initializeFirestore(app, firestoreSettings);
   } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    return useNamedDb ? getFirestore(app, databaseId) : getFirestore(app);
   }
 }
 
