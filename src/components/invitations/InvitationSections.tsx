@@ -24,8 +24,6 @@ import {
   PLAN_DEFINITIONS,
   getCardSurfaceStyle,
   getGlassTileStyle,
-  getRadiusClass,
-  getShadowClass,
   hexToRgba,
 } from '../../utils/plans';
 import { downloadEventsIcs } from '../../utils/media';
@@ -92,66 +90,58 @@ export const InvitationTopUtilityBar: React.FC<{
     }
   };
 
-  const utilityTile = getGlassTileStyle(palette);
-
   return (
-    <div
-      className="sticky top-0 z-40 border-b"
-      style={{
-        backgroundColor: palette.surface,
-        borderColor: hexToRgba(palette.accent, 0.16),
-        boxShadow: `0 8px 24px -18px ${hexToRgba(palette.accent, 0.35)}`,
-      }}
-    >
-      <div className="mx-auto max-w-4xl px-4 h-14 flex items-center justify-between gap-3">
-        <span className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase truncate" style={{ color: palette.accent }}>
-          {resolveEventCopy(invitation, language, { monogramMode: palette.presentation?.monogramMode }).utilityLabel}
-        </span>
+    <div className="fixed top-12 right-3 sm:top-14 sm:right-4 z-50 no-print">
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {showMusic && (
+          <button
+            type="button"
+            onClick={toggleAudio}
+            className="min-h-[34px] px-2 text-[10px] font-medium tracking-[0.16em] uppercase inline-flex items-center gap-1 border transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer"
+            style={{
+              borderColor: hexToRgba(palette.accent, 0.4),
+              color: palette.muted,
+              background: 'transparent',
+            }}
+            aria-label={playing ? 'Pause music' : 'Play music'}
+          >
+            {playing ? <Pause className="w-3 h-3" /> : <Music className="w-3 h-3" />}
+            <span className="hidden sm:inline">
+              {playing ? (language === 'my' ? 'ပိတ်ရန်' : 'Pause') : (language === 'my' ? 'တေးသံ' : 'Music')}
+            </span>
+          </button>
+        )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          {showMusic && (
-            <button
-              type="button"
-              onClick={toggleAudio}
-              className="min-h-[40px] px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-transform hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
-              style={{
-                borderColor: hexToRgba(palette.accent, 0.28),
-                color: palette.text,
-                background: hexToRgba(palette.accent, 0.05),
-              }}
-              aria-label={playing ? 'Pause music' : 'Play music'}
-            >
-              {playing ? <Pause className="w-3.5 h-3.5" /> : <Music className="w-3.5 h-3.5" />}
-              <span>{playing ? (language === 'my' ? 'ပိတ်ရန်' : 'Pause') : (language === 'my' ? 'တေးသံ' : 'Music')}</span>
-            </button>
-          )}
-
-          <div className="inline-flex rounded-md p-0.5 border" style={utilityTile}>
-            <button
-              type="button"
-              onClick={() => onLanguageChange('en')}
-              className="min-h-[36px] px-3 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer"
-              style={
-                language === 'en'
-                  ? { backgroundColor: palette.accent, color: palette.accentText }
-                  : { color: palette.muted }
-              }
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              onClick={() => onLanguageChange('my')}
-              className="min-h-[36px] px-3 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer"
-              style={
-                language === 'my'
-                  ? { backgroundColor: palette.accent, color: palette.accentText }
-                  : { color: palette.muted }
-              }
-            >
-              မြန်မာ
-            </button>
-          </div>
+        <div
+          className="inline-flex border"
+          style={{ borderColor: hexToRgba(palette.accent, 0.4) }}
+          role="group"
+          aria-label="Language"
+        >
+          <button
+            type="button"
+            onClick={() => onLanguageChange('en')}
+            className="min-h-[34px] px-2 text-[10px] font-semibold tracking-[0.14em] uppercase transition-colors whitespace-nowrap cursor-pointer"
+            style={
+              language === 'en'
+                ? { backgroundColor: 'transparent', color: palette.accent, boxShadow: `inset 0 -1px 0 ${palette.accent}` }
+                : { color: palette.muted, background: 'transparent' }
+            }
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => onLanguageChange('my')}
+            className="min-h-[34px] px-2 text-[10px] font-semibold tracking-[0.08em] transition-colors whitespace-nowrap cursor-pointer"
+            style={
+              language === 'my'
+                ? { backgroundColor: 'transparent', color: palette.accent, boxShadow: `inset 0 -1px 0 ${palette.accent}` }
+                : { color: palette.muted, background: 'transparent' }
+            }
+          >
+            မြန်မာ
+          </button>
         </div>
       </div>
     </div>
@@ -184,13 +174,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   const plan = PLAN_DEFINITIONS[invitation.plan];
   const vis = invitation.visibleSections;
   const designId: DesignId = invitation.designId;
-  const cardRadius = getRadiusClass(palette.borderRadius);
-  const cardShadow = getShadowClass(palette.shadowPreset);
   const cardSurface = getCardSurfaceStyle(palette);
   const tileSurface = getGlassTileStyle(palette);
-  const scrollToRsvp = () => {
-    document.getElementById('invite-rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
 
   // Countdown timer
   const targetTimestamp = useMemo(() => {
@@ -363,8 +348,8 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
     <div
       className={
         ordering?.length
-          ? `mx-auto max-w-3xl px-5 pb-32 flex flex-col gap-12 ${bodyClass}`
-          : `mx-auto max-w-3xl px-5 pb-32 space-y-12 ${bodyClass}`
+          ? `mx-auto max-w-3xl px-6 sm:px-10 pb-20 flex flex-col gap-14 ${bodyClass}`
+          : `mx-auto max-w-3xl px-6 sm:px-10 pb-20 space-y-14 ${bodyClass}`
       }
     >
       {/* Thank You Mode Banner */}
@@ -478,7 +463,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] mb-1.5" style={{ color: palette.muted }}>
-              {language === 'my' ? 'ပွဲအစီအစဉ်' : 'Ceremony timeline'}
+              {copy.scheduleEyebrow}
             </p>
             <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
               {copy.scheduleHeading}
@@ -501,26 +486,36 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             <button
               type="button"
               onClick={() => downloadEventsIcs(resolveEventCopy(invitation, 'en').headline, visibleEvents)}
-              className="min-h-[40px] px-3.5 py-2 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-transform hover:-translate-y-0.5"
-              style={{ backgroundColor: palette.accent, color: palette.accentText }}
+              className="min-h-[40px] px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer border transition-opacity hover:opacity-80"
+              style={{
+                borderColor: hexToRgba(palette.accent, 0.4),
+                color: palette.accent,
+                background: 'transparent',
+              }}
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span>{language === 'my' ? 'ပြက္ခဒိန်တွင်မှတ်ရန် (.ics)' : 'Save to Calendar'}</span>
+              <span>{language === 'my' ? 'ပြက္ခဒိန် (.ics)' : 'Save calendar'}</span>
             </button>
           </div>
         </div>
 
         <div className="space-y-4">
           {visibleEvents.map((ev, evIdx) => {
-            const sceneSrc =
-              evIdx % 2 === 0
+            const sceneSrc = copy.useWeddingStock
+              ? evIdx % 2 === 0
                 ? WEDDING_STOCK_PHOTOS.ceremonyFloral
-                : WEDDING_STOCK_PHOTOS.receptionCandles;
+                : WEDDING_STOCK_PHOTOS.receptionCandles
+              : '';
             return (
               <article
                 key={ev.id}
-                className={`group invite-tile overflow-hidden border ${cardRadius} ${cardShadow}`}
-                style={cardSurface}
+                className="group overflow-hidden border"
+                style={{
+                  ...cardSurface,
+                  background: 'transparent',
+                  boxShadow: 'none',
+                  borderColor: hexToRgba(palette.accent, 0.22),
+                }}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-12 items-stretch">
                   <div className="sm:col-span-4 relative min-h-[170px] overflow-hidden">
@@ -587,8 +582,13 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 {galleryAssets.map((img) => (
                   <figure
                     key={img.id}
-                    className={`group invite-tile overflow-hidden rounded-md border ${cardShadow}`}
-                    style={cardSurface}
+                    className="group overflow-hidden border"
+                    style={{
+                      ...cardSurface,
+                      background: 'transparent',
+                      boxShadow: 'none',
+                      borderColor: hexToRgba(palette.accent, 0.22),
+                    }}
                   >
                     <EditorialPhoto
                       src={img.dataUrl}
@@ -606,13 +606,18 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   </figure>
                 ))}
               </div>
-            ) : (
+            ) : copy.useWeddingStock ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {STOCK_GALLERY_ITEMS.map((item) => (
                   <figure
                     key={item.id}
-                    className={`group invite-tile overflow-hidden rounded-md border ${cardShadow}`}
-                    style={cardSurface}
+                    className="group overflow-hidden border"
+                    style={{
+                      ...cardSurface,
+                      background: 'transparent',
+                      boxShadow: 'none',
+                      borderColor: hexToRgba(palette.accent, 0.22),
+                    }}
                   >
                     <EditorialPhoto
                       src={item.src}
@@ -631,6 +636,12 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   </figure>
                 ))}
               </div>
+            ) : (
+              <p className="text-center text-sm" style={{ color: palette.muted }}>
+                {language === 'my'
+                  ? 'ဓာတ်ပုံများ ထည့်သွင်းပြီးသည်နှင့် ဤနေရာတွင် ပေါ်ပါမည်။'
+                  : 'Photos appear here once the host uploads a gallery.'}
+              </p>
             )}
           </motion.section>
         </>
@@ -645,8 +656,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.65 }}
-            className={`invite-tile rounded-md border p-6 sm:p-8 text-center ${cardShadow}`}
-            style={{ ...cardSurface, ...ord('video') }}
+            className="border p-6 sm:p-8 text-center"
+            style={{
+              ...cardSurface,
+              ...ord('video'),
+              background: 'transparent',
+              boxShadow: 'none',
+              borderColor: hexToRgba(palette.accent, 0.22),
+            }}
           >
             <h2 className={`text-xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
               {language === 'my' ? 'ဗီဒီယို' : copy.eventType === 'wedding' ? 'Wedding Film' : 'Film'}
@@ -681,7 +698,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             style={ord('details')}
           >
             {vis.dressCode && (
-              <div className="invite-tile rounded-md border p-6" style={cardSurface}>
+              <div className="border p-6" style={{ ...cardSurface, background: 'transparent', boxShadow: 'none', borderColor: hexToRgba(palette.accent, 0.22) }}>
                 <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {c.dressCodeTitle}
                 </h3>
@@ -692,7 +709,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             )}
 
             {vis.travelInfo && (
-              <div className="invite-tile rounded-md border p-6" style={cardSurface}>
+              <div className="border p-6" style={{ ...cardSurface, background: 'transparent', boxShadow: 'none', borderColor: hexToRgba(palette.accent, 0.22) }}>
                 <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {language === 'my' ? 'ကားရပ်နားရန်နှင့် ဟိုတယ်အချက်အလက်' : 'Parking & Travel Guide'}
                 </h3>
@@ -783,8 +800,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.65 }}
-            className={`invite-tile rounded-md border p-6 sm:p-8 text-center ${cardShadow}`}
-            style={{ ...cardSurface, ...ord('gifts') }}
+            className="border p-6 sm:p-8 text-center"
+            style={{
+              ...cardSurface,
+              ...ord('gifts'),
+              background: 'transparent',
+              boxShadow: 'none',
+              borderColor: hexToRgba(palette.accent, 0.22),
+            }}
           >
             <h2 className={`text-2xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
               {language === 'my' ? 'မင်္ဂလာလက်ဖွဲ့နှင့် ဆုမွန်' : 'Digital Blessing & Gifts'}
@@ -861,8 +884,13 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
             <form
               onSubmit={handleWishSubmit}
-              className={`rounded-md border p-6 space-y-4 ${cardShadow}`}
-              style={cardSurface}
+              className="border p-6 space-y-4"
+              style={{
+                ...cardSurface,
+                background: 'transparent',
+                boxShadow: 'none',
+                borderColor: hexToRgba(palette.accent, 0.22),
+              }}
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -951,8 +979,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.65 }}
-        className={`rounded-md border p-6 sm:p-8 ${cardShadow}`}
-        style={{ ...cardSurface, ...ord('rsvp') }}
+        className="border p-6 sm:p-8"
+        style={{
+          ...cardSurface,
+          ...ord('rsvp'),
+          background: 'transparent',
+          boxShadow: 'none',
+          borderColor: hexToRgba(palette.accent, 0.22),
+        }}
       >
         <div className="text-center mb-6">
           <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
@@ -971,7 +1005,9 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
           <p className="text-center text-sm py-4" style={{ color: palette.muted }}>
             {language === 'my'
               ? 'RSVP စာရင်းပေးသွင်းရန် သတ်မှတ်ရက် ကျော်လွန်သွားပါပြီ။'
-              : 'The RSVP deadline for this ceremony has passed. Please contact the couple directly.'}
+              : copy.eventType === 'wedding'
+                ? 'The RSVP deadline for this ceremony has passed. Please contact the couple directly.'
+                : 'The RSVP deadline has passed. Please contact the host directly.'}
           </p>
         ) : rsvpSuccess ? (
           <div className="text-center py-6 space-y-2">
@@ -1116,8 +1152,12 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             <button
               type="submit"
               disabled={rsvpSubmitting}
-              className="w-full min-h-[48px] px-6 py-3 rounded-md text-sm font-semibold tracking-wide cursor-pointer disabled:opacity-50 transition-transform hover:-translate-y-0.5"
-              style={{ backgroundColor: palette.accent, color: palette.accentText }}
+              className="w-full min-h-[48px] px-6 py-3 text-xs font-medium uppercase tracking-[0.2em] cursor-pointer disabled:opacity-50 border transition-opacity hover:opacity-80"
+              style={{
+                borderColor: hexToRgba(palette.accent, 0.55),
+                color: palette.accent,
+                background: 'transparent',
+              }}
             >
               {rsvpSubmitting
                 ? language === 'my' ? 'စာရင်းပေးသွင်းနေပါသည်...' : 'Submitting...'
@@ -1127,30 +1167,6 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         )}
       </motion.section>
 
-      {!rsvpSuccess && !deadlinePassed && (
-        <div
-          className="invite-sticky-cta no-print border-t"
-          style={{
-            backgroundColor: palette.surface,
-            borderColor: hexToRgba(palette.accent, 0.16),
-            boxShadow: `0 -10px 28px -18px ${hexToRgba(palette.accent, 0.35)}`,
-          }}
-        >
-          <div className="mx-auto max-w-3xl px-5 py-3 flex items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm font-medium truncate" style={{ color: palette.muted }}>
-              {language === 'my' ? 'တက်ရောက်မှုကို အတည်ပြုပေးပါ' : 'Save your seat with a quick RSVP'}
-            </p>
-            <button
-              type="button"
-              onClick={scrollToRsvp}
-              className="min-h-[42px] px-4 sm:px-5 rounded-md text-xs sm:text-sm font-semibold shrink-0 cursor-pointer transition-transform hover:-translate-y-0.5"
-              style={{ backgroundColor: palette.accent, color: palette.accentText }}
-            >
-              {language === 'my' ? 'RSVP' : 'RSVP'}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -30,6 +30,7 @@ export interface ResolvedEventCopy {
   dateLabel: string;
   countdownHeading: string;
   scheduleHeading: string;
+  scheduleEyebrow: string;
   ritualEyebrow: string;
   utilityLabel: string;
   storyHeading: string;
@@ -85,6 +86,7 @@ interface EventProfile {
   portraitMode: ResolvedEventCopy['portraitMode'];
   countdown: { en: string; my: string };
   schedule: { en: string; my: string };
+  scheduleEyebrow: { en: string; my: string };
   ritual: { en: string; my: string };
   notes: { en: string; my: string };
 }
@@ -95,6 +97,7 @@ const PROFILES: Record<EventType, EventProfile> = {
     portraitMode: 'pair',
     countdown: { en: 'Counting Down To Our Day', my: 'မင်္ဂလာရက်မြတ်သို့' },
     schedule: { en: 'Ceremony & Schedule', my: 'မင်္ဂလာအခမ်းအနား အစီအစဉ်' },
+    scheduleEyebrow: { en: 'Ceremony timeline', my: 'ပွဲအစီအစဉ်' },
     ritual: { en: 'Wedding Invitation', my: 'မင်္ဂလာဖိတ်စာ' },
     notes: { en: 'Notes for the Couple (optional)', my: 'မှတ်ချက် (ရှိပါက)' },
   },
@@ -103,6 +106,7 @@ const PROFILES: Record<EventType, EventProfile> = {
     portraitMode: 'single',
     countdown: { en: 'Counting Down To The Celebration', my: 'နေ့ထူးနေ့မြတ်သို့' },
     schedule: { en: 'Celebration Schedule', my: 'ပွဲအစီအစဉ်' },
+    scheduleEyebrow: { en: 'Party timeline', my: 'ပွဲအစီအစဉ်' },
     ritual: { en: 'Birthday Invitation', my: 'မွေးနေ့ဖိတ်စာ' },
     notes: { en: 'Note for the host (optional)', my: 'မှတ်ချက် (ရှိပါက)' },
   },
@@ -111,6 +115,7 @@ const PROFILES: Record<EventType, EventProfile> = {
     portraitMode: 'none',
     countdown: { en: 'Counting Down To The Party', my: 'ပါတီနေ့သို့' },
     schedule: { en: 'Evening Schedule', my: 'ညပိုင်းအစီအစဉ်' },
+    scheduleEyebrow: { en: 'Evening timeline', my: 'ညပိုင်းအစီအစဉ်' },
     ritual: { en: 'You Are Invited', my: 'ဖိတ်ကြားလွှာ' },
     notes: { en: 'Note for the hosts (optional)', my: 'မှတ်ချက် (ရှိပါက)' },
   },
@@ -119,6 +124,7 @@ const PROFILES: Record<EventType, EventProfile> = {
     portraitMode: 'none',
     countdown: { en: 'Counting Down To The Event', my: 'ပွဲနေ့သို့' },
     schedule: { en: 'Programme', my: 'အစီအစဉ်' },
+    scheduleEyebrow: { en: 'Programme', my: 'အစီအစဉ်' },
     ritual: { en: 'Corporate Invitation', my: 'ကော်ပိုရိတ်ဖိတ်စာ' },
     notes: { en: 'Note for the organiser (optional)', my: 'မှတ်ချက် (ရှိပါက)' },
   },
@@ -127,6 +133,7 @@ const PROFILES: Record<EventType, EventProfile> = {
     portraitMode: 'single',
     countdown: { en: 'Counting Down', my: 'နေ့ရက်သို့' },
     schedule: { en: 'Schedule', my: 'အစီအစဉ်' },
+    scheduleEyebrow: { en: 'Timeline', my: 'အစီအစဉ်' },
     ritual: { en: 'Invitation', my: 'ဖိတ်စာ' },
     notes: { en: 'Notes (optional)', my: 'မှတ်ချက် (ရှိပါက)' },
   },
@@ -207,6 +214,7 @@ export function resolveEventCopy(
     dateLabel: c.weddingDateLabel,
     countdownHeading,
     scheduleHeading,
+    scheduleEyebrow: pick(language, profile.scheduleEyebrow),
     ritualEyebrow: pick(language, profile.ritual),
     utilityLabel: c.monogramLetters,
     storyHeading: c.storyTitle,

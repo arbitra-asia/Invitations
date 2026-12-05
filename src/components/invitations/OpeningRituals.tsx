@@ -193,7 +193,7 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
         className="relative z-10 w-full max-w-[21rem] sm:max-w-[24rem] cursor-pointer outline-none"
       >
         {/* headroom for the open flap */}
-        <div className="envelope-stage mx-auto w-full pt-16 sm:pt-20">
+        <div className="envelope-stage mx-auto w-full pt-20 sm:pt-24">
           {isGateFold ? <GateFoldEnvelope {...shared} /> : <FlapEnvelope {...shared} />}
         </div>
 
@@ -390,6 +390,7 @@ function WaxSeal({
   displayFont,
   opening,
   top,
+  rideWithFlap = false,
 }: {
   show: boolean;
   color: string;
@@ -398,6 +399,8 @@ function WaxSeal({
   displayFont: string;
   opening: boolean;
   top: string;
+  /** When true, seal is mounted on the flap face and should not independently fade. */
+  rideWithFlap?: boolean;
 }) {
   if (!show) return null;
   const dark = mix(color, '#000000', 0.35);
@@ -405,14 +408,28 @@ function WaxSeal({
   return (
     <motion.div
       className="absolute left-1/2 z-40 flex items-center justify-center"
-      style={{ top, width: 68, height: 68, x: '-50%', y: '-50%' }}
+      style={{
+        top,
+        width: 68,
+        height: 68,
+        x: '-50%',
+        y: '-50%',
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+      }}
       initial={{ scale: 1, opacity: 1 }}
       animate={
-        opening
-          ? { scale: [1, 1.14, 0.9], opacity: [1, 1, 0], rotate: [0, -4, 6] }
-          : { scale: 1, opacity: 1, rotate: 0 }
+        rideWithFlap
+          ? { scale: opening ? 0.96 : 1, opacity: 1 }
+          : opening
+            ? { scale: [1, 1.08, 0.92], opacity: [1, 1, 0], rotate: [0, -3, 5] }
+            : { scale: 1, opacity: 1, rotate: 0 }
       }
-      transition={{ duration: 0.5, ease: 'easeOut' }}
+      transition={
+        rideWithFlap
+          ? { duration: 0.85, ease: [0.4, 0, 0.2, 1] }
+          : { duration: 0.55, ease: 'easeOut' }
+      }
     >
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
         <defs>
@@ -422,7 +439,8 @@ function WaxSeal({
             <stop offset="100%" stopColor={dark} />
           </radialGradient>
         </defs>
-        <path d={SEAL_PATH} fill="rgba(0,0,0,0.28)" transform="translate(1.5 3.5)" style={{ filter: 'blur(2.5px)' }} />
+        {/* Solid offset shadow — no CSS filter (filters flatten preserve-3d). */}
+        <path d={SEAL_PATH} fill="rgba(0,0,0,0.22)" transform="translate(2 3)" />
         <path d={SEAL_PATH} fill="url(#wax-body)" />
         <circle cx="50" cy="50" r="33" fill="none" stroke={dark} strokeOpacity="0.55" strokeWidth="1.6" />
         <circle cx="50" cy="50" r="33" fill="none" stroke={light} strokeOpacity="0.5" strokeWidth="0.7" transform="translate(0.8 0.9)" />
@@ -450,36 +468,54 @@ function FlapEnvelope(props: EnvelopeSharedProps) {
   const { opening, palette, colors, showSeal, sealLetters, displayFont } = props;
   const [flapBehind, setFlapBehind] = useState(false);
 
-  // The flap sits in front of the card while closed and tucks behind it once flipped.
+  // Tuck behind the pocket only after the flap has passed edge-on.
   useEffect(() => {
     if (!opening) {
       setFlapBehind(false);
       return;
     }
-    const t = window.setTimeout(() => setFlapBehind(true), 430);
+    const t = window.setTimeout(() => setFlapBehind(true), 1050);
     return () => window.clearTimeout(t);
   }, [opening]);
 
   const linerPattern = `repeating-linear-gradient(45deg, ${hexToRgba('#ffffff', 0.07)} 0 1.5px, transparent 1.5px 9px), repeating-linear-gradient(-45deg, ${hexToRgba('#ffffff', 0.07)} 0 1.5px, transparent 1.5px 9px)`;
+  const bodyShadow = `0 18px 32px ${hexToRgba('#000000', 0.14)}, 0 2px 6px ${hexToRgba('#000000', 0.06)}`;
 
   return (
-    <div className="relative w-full aspect-[3/2]" style={{ filter: `drop-shadow(0 22px 28px ${hexToRgba('#000000', 0.16)})` }}>
+    // Parent owns perspective. Never put filter/perspective() on the rotating flap —
+    // Motion's composed perspective() matrix was lifting the hinge off the crease.
+    <div
+      className="relative w-full aspect-[3/2]"
+      style={{
+        perspective: '1400px',
+        perspectiveOrigin: '50% 0%',
+      }}
+    >
       {/* 1 · back panel / liner */}
       <div
         className="absolute inset-0 z-[1] rounded-[4px]"
         style={{
           background: `${linerPattern}, ${colors.liner}`,
           border: `1px solid ${colors.line}`,
+          boxShadow: bodyShadow,
         }}
       />
 
-      {/* 2 · card, tucked inside the envelope */}
+      {/* 2 · card, tucked inside — rises once the flap is clearing */}
       <motion.div
         className="absolute left-[5%] right-[5%] top-0 z-10"
         style={{ height: '94%' }}
-        initial={{ y: '3%', scale: 1 }}
-        animate={opening ? { y: '-70%', scale: 1.05 } : { y: '3%', scale: 1 }}
-        transition={{ duration: 1.25, delay: opening ? 0.7 : 0, ease: [0.22, 1, 0.36, 1] }}
+        initial={{ y: '10%', scale: 0.985, opacity: 0.98 }}
+        animate={
+          opening
+            ? { y: '-68%', scale: 1.035, opacity: 1 }
+            : { y: '10%', scale: 0.985, opacity: 0.98 }
+        }
+        transition={{
+          duration: 1.2,
+          delay: opening ? 0.7 : 0,
+          ease: [0.22, 1, 0.36, 1],
+        }}
       >
         <InvitationCardFace {...props} />
       </motion.div>
@@ -498,7 +534,6 @@ function FlapEnvelope(props: EnvelopeSharedProps) {
           </linearGradient>
         </defs>
         <polygon points={`0,0 50,${V_TIP} 100,0 100,100 0,100`} fill={colors.pocket} />
-        {/* side + bottom folds, lit from above */}
         <polygon points={`0,0 50,${V_TIP} 0,100`} fill="#000000" fillOpacity="0.035" />
         <polygon points={`100,0 50,${V_TIP} 100,100`} fill="#000000" fillOpacity="0.02" />
         <polygon points={`0,100 50,${V_TIP} 100,100`} fill="#ffffff" fillOpacity="0.2" />
@@ -510,89 +545,111 @@ function FlapEnvelope(props: EnvelopeSharedProps) {
         </g>
       </svg>
 
-      {/* 4 · flap (two faces so the inside shows when flipped) */}
-      <motion.div
+      {/* Crease cover — masks any sub-pixel seam while the flap swings */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-[35]"
+        style={{
+          height: 3,
+          background: `linear-gradient(180deg, ${hexToRgba(colors.flap, 0.95)}, ${hexToRgba(colors.flap, 0)})`,
+          opacity: flapBehind ? 0 : 1,
+          transition: 'opacity 0.2s linear',
+        }}
+      />
+
+      {/* 4 · hinged flap — plain CSS transform so origin stays pinned at the crease */}
+      <div
         className="absolute inset-x-0 top-0"
         style={{
           height: `${FLAP_H}%`,
-          transformOrigin: 'top center',
+          transformOrigin: 'center top',
           transformStyle: 'preserve-3d',
-          transformPerspective: 1100,
           zIndex: flapBehind ? 5 : 30,
+          transform: opening ? 'rotateX(-160deg)' : 'rotateX(0deg)',
+          transition: opening
+            ? 'transform 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.05s'
+            : 'transform 0.45s ease',
+          willChange: 'transform',
         }}
-        initial={{ rotateX: 0 }}
-        animate={{ rotateX: opening ? -180 : 0 }}
-        transition={{ duration: 0.95, delay: opening ? 0.18 : 0, ease: [0.45, 0.05, 0.25, 1] }}
       >
-        {/* outside */}
-        <svg
-          className="absolute inset-0 h-full w-full overflow-visible"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="flap-shade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#000000" stopOpacity="0.06" />
-            </linearGradient>
-          </defs>
-          <polygon points="0,0 100,0 50,100" fill={colors.flap} />
-          <polygon points="0,0 100,0 50,100" fill="url(#flap-shade)" />
-          <polygon
-            points="0,0 100,0 50,100"
-            fill="none"
-            stroke={colors.line}
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-            strokeLinejoin="round"
-          />
-        </svg>
-        {/* inside (liner) */}
-        <svg
-          className="absolute inset-0 h-full w-full overflow-visible"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={{
-            transform: 'rotateX(180deg)',
-            backfaceVisibility: 'hidden',
-            WebkitBackfaceVisibility: 'hidden',
-          }}
-          aria-hidden="true"
-        >
-          <polygon points="0,0 100,0 50,100" fill={colors.liner} />
-          <polygon
-            points="0,0 100,0 50,100"
-            fill="none"
-            stroke={colors.line}
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-            strokeLinejoin="round"
-          />
-        </svg>
+        {/* outside face */}
         <div
           className="absolute inset-0"
           style={{
-            clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transformStyle: 'preserve-3d',
+          }}
+        >
+          <svg
+            className="absolute inset-0 h-full w-full overflow-visible"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="flap-shade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.06" />
+              </linearGradient>
+            </defs>
+            <polygon points="0,0 100,0 50,100" fill={colors.flap} />
+            <polygon points="0,0 100,0 50,100" fill="url(#flap-shade)" />
+            <polygon
+              points="0,0 100,0 50,100"
+              fill="none"
+              stroke={colors.line}
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <WaxSeal
+            show={showSeal}
+            color={palette.accent}
+            textColor={palette.accentText || '#ffffff'}
+            letters={sealLetters}
+            displayFont={displayFont}
+            opening={opening}
+            top="92%"
+            rideWithFlap
+          />
+        </div>
+
+        {/* inside face (liner) */}
+        <div
+          className="absolute inset-0"
+          style={{
             transform: 'rotateX(180deg)',
             backfaceVisibility: 'hidden',
             WebkitBackfaceVisibility: 'hidden',
-            background: linerPattern,
           }}
-        />
-      </motion.div>
-
-      {/* 5 · seal on the flap tip */}
-      <WaxSeal
-        show={showSeal}
-        color={palette.accent}
-        textColor={palette.accentText || '#ffffff'}
-        letters={sealLetters}
-        displayFont={displayFont}
-        opening={opening}
-        top={`${FLAP_H - 2}%`}
-      />
+        >
+          <svg
+            className="absolute inset-0 h-full w-full overflow-visible"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <polygon points="0,0 100,0 50,100" fill={colors.liner} />
+            <polygon
+              points="0,0 100,0 50,100"
+              fill="none"
+              stroke={colors.line}
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <div
+            className="absolute inset-0"
+            style={{
+              clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
+              background: linerPattern,
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

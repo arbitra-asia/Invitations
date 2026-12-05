@@ -1,13 +1,12 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowDown } from 'lucide-react';
 import { BaseLayoutId } from '../../../types/invitation';
 import {
   getAmbientBackdropStyle,
   getBodyFontClass,
   getDisplayFontClass,
-  getRadiusClass,
   hexToRgba,
+  isHexDark,
 } from '../../../utils/plans';
 import { WEDDING_STOCK_PHOTOS, getEditionShowcasePhoto } from '../../../data/weddingStockImages';
 import { resolveEventCopy } from '../../../utils/eventCopy';
@@ -47,30 +46,32 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
 
   const displayClass = getDisplayFontClass(palette.displayFont);
   const bodyClass = getBodyFontClass(palette.bodyFont);
-  const radiusClass = getRadiusClass(palette.borderRadius);
   const backdropStyle = getAmbientBackdropStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
   const heroStyle = tokens?.heroStyle ?? (layout === 'botanical' || layout === 'evening' ? 'split' : 'overlay');
   const isSplitHero = heroStyle === 'split';
   const duration = tokens ? motionDuration(tokens.motionLevel, 0.72) : 0.72;
   const heroPad = tokens
-    ? densityPadding(tokens.sectionDensity, 'px-6 sm:px-10 pt-10 sm:pt-14 pb-16 sm:pb-20')
-    : 'px-6 sm:px-10 pt-10 sm:pt-14 pb-16 sm:pb-20';
+    ? densityPadding(tokens.sectionDensity, 'px-6 sm:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10')
+    : 'px-6 sm:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10';
   const portraitMode = copy.portraitMode;
-
-  const scrollToRsvp = () => {
-    document.getElementById('invite-rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const dark = isHexDark(palette.surface);
+  const studioBg = dark
+    ? `radial-gradient(circle at 18% 12%, ${hexToRgba('#fff', 0.06)} 0%, transparent 46%), ${palette.bg}`
+    : `radial-gradient(circle at 18% 12%, rgba(255,255,255,0.5) 0%, transparent 48%), radial-gradient(circle at 86% 82%, ${hexToRgba(secondary, 0.1)} 0%, transparent 42%), #E7E0D5`;
 
   return (
-    <div className={`min-h-screen relative overflow-x-clip ${bodyClass}`} style={backdropStyle}>
+    <div
+      className={`min-h-screen relative overflow-x-clip ${bodyClass} invite-studio`}
+      style={{ ...backdropStyle, background: studioBg, color: palette.text }}
+    >
       {tokens ? (
         <>
           {tokens.ornamentDensity !== 'none' && (
             <AmbientPetalLayer
               accent={palette.accent}
               secondary={secondary}
-              count={tokens.ornamentDensity === 'rich' ? 5 : 3}
+              count={tokens.ornamentDensity === 'rich' ? 4 : 2}
             />
           )}
           {tokens.ambientEffect === 'starfield' && (
@@ -82,219 +83,243 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
         </>
       ) : null}
 
-      <InvitationTopUtilityBar
-        language={language}
-        onLanguageChange={onLanguageChange}
-        invitation={invitation}
-        palette={palette}
-      />
-
-      {/* Stationery-style hero: arched photograph, serif names, quiet ornament */}
-      <header className="relative z-10">
-        <div className={`relative mx-auto max-w-5xl ${heroPad}`}>
+      <div className="relative z-10 mx-auto max-w-[46rem] sm:max-w-3xl px-3 sm:px-5 py-5 sm:py-10">
+        <div
+          className="stationery-sheet relative overflow-hidden"
+          style={{
+            background: palette.surface,
+            color: palette.text,
+            boxShadow: dark
+              ? `0 1px 2px ${hexToRgba('#000', 0.25)}, 0 18px 48px -20px ${hexToRgba('#000', 0.55)}`
+              : '0 1px 2px rgba(42,38,35,0.06), 0 16px 44px -18px rgba(42,38,35,0.14)',
+          }}
+        >
+          {/* Double gold hairline frame */}
           <div
-            className={`grid items-center gap-10 ${
-              isSplitHero && heroPhotoSrc ? 'lg:grid-cols-[1.05fr_0.95fr] lg:gap-16' : ''
-            }`}
-          >
-            {heroPhotoSrc && (
-              <motion.div
-                initial={{ opacity: 0, y: duration === 0 ? 0 : 18, scale: duration === 0 ? 1 : 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
-                className={`relative mx-auto w-full max-w-[14.5rem] sm:max-w-sm lg:max-w-md ${
-                  isSplitHero ? 'lg:order-2' : ''
+            className="pointer-events-none absolute inset-3 sm:inset-4 border z-20"
+            style={{ borderColor: hexToRgba(secondary, dark ? 0.4 : 0.42) }}
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-[14px] sm:inset-[18px] border z-20"
+            style={{ borderColor: hexToRgba(secondary, dark ? 0.18 : 0.22) }}
+            aria-hidden="true"
+          />
+
+          <InvitationTopUtilityBar
+            language={language}
+            onLanguageChange={onLanguageChange}
+            invitation={invitation}
+            palette={palette}
+          />
+
+          <header className="relative z-10">
+            <div className={`relative ${heroPad}`}>
+              <div
+                className={`grid items-center gap-7 sm:gap-10 ${
+                  isSplitHero && heroPhotoSrc ? 'lg:grid-cols-[0.95fr_1.05fr] lg:gap-12' : ''
                 }`}
               >
-                {/* offset hairline arch */}
-                <div
-                  className="absolute inset-0 translate-x-3 translate-y-3 rounded-t-[999px] border"
-                  style={{ borderColor: hexToRgba(secondary, 0.55) }}
-                  aria-hidden="true"
-                />
-                <div
-                  className="relative aspect-[4/5] overflow-hidden rounded-t-[999px]"
-                  style={{
-                    boxShadow: `0 28px 50px -28px ${hexToRgba(palette.accent, 0.55)}`,
-                    border: `1px solid ${hexToRgba(secondary, 0.4)}`,
-                  }}
+                {heroPhotoSrc && (
+                  <motion.div
+                    initial={{ opacity: 0, y: duration === 0 ? 0 : 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
+                    className={`relative mx-auto w-full max-w-[9.5rem] sm:max-w-[11.5rem] ${
+                      isSplitHero ? 'lg:order-2 lg:max-w-[15rem]' : 'order-2'
+                    }`}
+                  >
+                    <div
+                      className="absolute inset-0 translate-x-2 translate-y-2 border"
+                      style={{ borderColor: hexToRgba(secondary, 0.55) }}
+                      aria-hidden="true"
+                    />
+                    <div
+                      className="relative aspect-[4/5] overflow-hidden border"
+                      style={{ borderColor: hexToRgba(secondary, 0.55) }}
+                    >
+                      <EditorialPhoto
+                        src={heroPhotoSrc}
+                        alt={copy.headline}
+                        accent={palette.accent}
+                        fallbackTitle={copy.headline}
+                        className="w-full h-full"
+                        imgClassName="w-full h-full object-cover object-[50%_28%] invite-media editorial-film"
+                      />
+                    </div>
+                  </motion.div>
+                )}
+
+                <motion.div
+                  initial={{ opacity: 0, y: duration === 0 ? 0 : 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration, delay: duration === 0 ? 0 : 0.1, ease: [0.16, 1, 0.3, 1] }}
+                  className={`text-center space-y-3.5 sm:space-y-4 ${
+                    isSplitHero && heroPhotoSrc
+                      ? 'lg:text-left lg:order-1'
+                      : 'order-1 max-w-xl mx-auto'
+                  }`}
                 >
-                  <EditorialPhoto
-                    src={heroPhotoSrc}
-                    alt={copy.headline}
-                    accent={palette.accent}
-                    fallbackTitle={copy.headline}
-                    className="w-full h-full"
-                    imgClassName="w-full h-full object-cover object-[50%_28%] invite-media"
-                  />
+                  <div className={`flex ${isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'}`}>
+                    <MonogramCrest
+                      letters={copy.monogram}
+                      designId={invitation.designId}
+                      palette={palette}
+                      size={58}
+                    />
+                  </div>
+
+                  <p
+                    className={`text-[10px] uppercase tracking-[0.28em] ${
+                      language === 'my' ? 'my-prose normal-case tracking-[0.08em]' : ''
+                    }`}
+                    style={{ color: palette.muted }}
+                  >
+                    {c.heroGreeting}
+                  </p>
+
+                  <h1
+                    className={`text-[2.15rem] sm:text-4xl lg:text-5xl font-light leading-[1.08] tracking-tight text-balance my-heading ${displayClass}`}
+                    style={{ color: palette.text }}
+                  >
+                    {copy.mode === 'pair' && copy.secondaryName ? (
+                      <>
+                        <span className="block">{copy.primaryName}</span>
+                        <span
+                          className="block font-editorial-italic font-normal text-[0.72em] my-1"
+                          style={{ color: secondary }}
+                        >
+                          &amp;
+                        </span>
+                        <span className="block">{copy.secondaryName}</span>
+                      </>
+                    ) : (
+                      copy.headline
+                    )}
+                  </h1>
+
+                  {copy.mode !== 'pair' && copy.subheadline && (
+                    <p className={`text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                      {copy.subheadline}
+                    </p>
+                  )}
+
                   <div
-                    className="absolute inset-x-0 bottom-0 h-1/3 pointer-events-none"
-                    style={{
-                      background: `linear-gradient(to top, ${hexToRgba(palette.bg, 0.55)}, transparent)`,
-                    }}
-                  />
-                </div>
-                <div className="absolute left-1/2 -bottom-9 -translate-x-1/2">
-                  <MonogramCrest
-                    letters={copy.monogram}
-                    designId={invitation.designId}
-                    palette={palette}
-                    size={76}
-                  />
-                </div>
-              </motion.div>
-            )}
+                    className={`flex items-center gap-3 ${
+                      isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    <span className="h-px w-10 sm:w-14" style={{ background: hexToRgba(secondary, 0.65) }} />
+                    <span className="block h-1 w-1 rotate-45" style={{ background: palette.accent }} />
+                    <span className="h-px w-10 sm:w-14" style={{ background: hexToRgba(secondary, 0.65) }} />
+                  </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: duration === 0 ? 0 : 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration, delay: duration === 0 ? 0 : 0.12, ease: [0.16, 1, 0.3, 1] }}
-              className={`text-center space-y-5 ${heroPhotoSrc ? 'pt-8 lg:pt-0' : 'pt-4'} ${
-                isSplitHero && heroPhotoSrc ? 'lg:text-left lg:order-1' : 'max-w-2xl mx-auto'
-              }`}
-            >
-              {!heroPhotoSrc && (
-                <div className="flex justify-center">
-                  <MonogramCrest
-                    letters={copy.monogram}
-                    designId={invitation.designId}
-                    palette={palette}
-                    size={84}
-                  />
-                </div>
-              )}
-
-              <p
-                className={`text-base sm:text-lg ${language === 'my' ? 'my-prose' : 'font-editorial-italic text-xl'}`}
-                style={{ color: palette.muted }}
-              >
-                {c.heroGreeting}
-              </p>
-
-              <h1
-                className={`text-[2.7rem] sm:text-6xl lg:text-7xl font-semibold leading-[1.04] tracking-tight text-balance my-heading ${displayClass}`}
-                style={{ color: palette.text }}
-              >
-                {copy.mode === 'pair' && copy.secondaryName ? (
-                  <>
-                    <span className="block">{copy.primaryName}</span>
-                    <span
-                      className="block font-editorial-italic font-normal text-[0.8em] leading-[1.05]"
+                  <div className="space-y-1.5">
+                    <p
+                      className="text-xs sm:text-sm font-medium uppercase tracking-[0.22em]"
                       style={{ color: palette.accent }}
                     >
-                      &amp;
-                    </span>
-                    <span className="block">{copy.secondaryName}</span>
-                  </>
-                ) : (
-                  copy.headline
-                )}
-              </h1>
+                      {copy.dateLabel}
+                    </p>
+                    {invitation.visibleSections.lunarDate && c.lunarDateLabel && (
+                      <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                        {c.lunarDateLabel}
+                      </p>
+                    )}
+                  </div>
 
-              {copy.mode !== 'pair' && copy.subheadline && (
-                <p className={`text-sm sm:text-base ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-                  {copy.subheadline}
-                </p>
-              )}
-
-              {/* ornamental divider */}
-              <div
-                className={`flex items-center gap-3 ${isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'}`}
-                aria-hidden="true"
-              >
-                <span className="h-px w-12" style={{ background: hexToRgba(secondary, 0.7) }} />
-                <span className="block h-1.5 w-1.5 rotate-45" style={{ background: palette.accent }} />
-                <span className="h-px w-12" style={{ background: hexToRgba(secondary, 0.7) }} />
+                  <div
+                    className={`pt-2 flex flex-wrap gap-3 ${
+                      isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'
+                    }`}
+                  >
+                    <a
+                      href="#invite-schedule"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-5 text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] border transition-opacity hover:opacity-80"
+                      style={{
+                        borderColor: hexToRgba(secondary, 0.55),
+                        color: palette.text,
+                        background: 'transparent',
+                      }}
+                    >
+                      {language === 'my' ? 'နေ့စဉ်အစီအစဉ်' : 'Discover the day'}
+                    </a>
+                    <a
+                      href="#invite-rsvp"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-5 text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] border transition-opacity hover:opacity-80"
+                      style={{
+                        borderColor: hexToRgba(secondary, 0.55),
+                        color: palette.accent,
+                        background: 'transparent',
+                      }}
+                    >
+                      {language === 'my' ? 'RSVP' : 'RSVP'}
+                    </a>
+                  </div>
+                </motion.div>
               </div>
-
-              <div className="space-y-1.5">
-                <p
-                  className="text-sm sm:text-base font-semibold uppercase tracking-[0.2em]"
-                  style={{ color: palette.accent }}
-                >
-                  {copy.dateLabel}
-                </p>
-                {invitation.visibleSections.lunarDate && c.lunarDateLabel && (
-                  <p className={`text-xs sm:text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-                    {c.lunarDateLabel}
-                  </p>
-                )}
-              </div>
-
-              <div
-                className={`pt-3 flex flex-wrap gap-3 ${
-                  isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={scrollToRsvp}
-                  className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 text-sm font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
-                  style={{
-                    backgroundColor: palette.accent,
-                    color: palette.accentText,
-                    borderRadius: radiusClass.includes('xl') ? 14 : radiusClass.includes('rounded') && !radiusClass.includes('lg') ? 6 : 10,
-                  }}
-                >
-                  {language === 'my' ? 'RSVP ပေးရန်' : 'RSVP now'}
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-                <a
-                  href="#invite-schedule"
-                  className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 text-sm font-semibold border transition-colors"
-                  style={{
-                    borderColor: hexToRgba(palette.accent, 0.4),
-                    color: palette.text,
-                    background: hexToRgba(palette.surface, 0.5),
-                    borderRadius: 10,
-                  }}
-                >
-                  {language === 'my' ? 'အချိန်ဇယား' : 'See schedule'}
-                </a>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-
-        {portraitMode !== 'none' && (
-          <div className="relative z-10 mx-auto max-w-4xl px-5 pb-6">
-            <div
-              className={`grid gap-4 sm:gap-5 ${
-                portraitMode === 'pair' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 max-w-md mx-auto'
-              }`}
-            >
-              <PortraitColumn
-                photo={groomPhotoSrc}
-                name={copy.primaryName}
-                role={copy.rolePrimary}
-                host={copy.hostPrimary}
-                bio={c.groomBio}
-                language={language}
-                  palette={palette}
-                  displayClass={displayClass}
-                  delay={0.1}
-                />
-              {portraitMode === 'pair' && (
-                <PortraitColumn
-                  photo={bridePhotoSrc}
-                  name={copy.secondaryName}
-                  role={copy.roleSecondary}
-                  host={copy.hostSecondary}
-                  bio={c.brideBio}
-                  language={language}
-                  palette={palette}
-                  displayClass={displayClass}
-                  delay={0.16}
-                />
-              )}
             </div>
-          </div>
-        )}
-      </header>
 
-      <main className="relative z-10">
-        <InvitationSections {...props} displayClass={displayClass} bodyClass={bodyClass} />
-      </main>
+            {portraitMode !== 'none' && (
+              <div className="relative z-10 mx-auto max-w-3xl px-6 sm:px-10 pb-10">
+                <div
+                  className={`grid gap-8 sm:gap-10 ${
+                    portraitMode === 'pair' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 max-w-sm mx-auto'
+                  }`}
+                >
+                  <PortraitColumn
+                    photo={groomPhotoSrc}
+                    name={copy.primaryName}
+                    role={copy.rolePrimary}
+                    host={copy.hostPrimary}
+                    bio={c.groomBio}
+                    language={language}
+                    palette={palette}
+                    displayClass={displayClass}
+                    secondary={secondary}
+                    delay={0.08}
+                  />
+                  {portraitMode === 'pair' && (
+                    <PortraitColumn
+                      photo={bridePhotoSrc}
+                      name={copy.secondaryName}
+                      role={copy.roleSecondary}
+                      host={copy.hostSecondary}
+                      bio={c.brideBio}
+                      language={language}
+                      palette={palette}
+                      displayClass={displayClass}
+                      secondary={secondary}
+                      delay={0.14}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </header>
+
+          <main className="relative z-10">
+            <InvitationSections {...props} displayClass={displayClass} bodyClass={bodyClass} />
+          </main>
+
+          <footer className="relative z-10 px-6 sm:px-10 pb-12 pt-4 text-center">
+            <div className="flex items-center justify-center gap-3 mb-5" aria-hidden="true">
+              <span className="h-px w-12" style={{ background: hexToRgba(secondary, 0.5) }} />
+              <span className="block h-1 w-1 rotate-45" style={{ background: palette.accent }} />
+              <span className="h-px w-12" style={{ background: hexToRgba(secondary, 0.5) }} />
+            </div>
+            <p className={`text-xl sm:text-2xl font-light ${displayClass}`} style={{ color: palette.text }}>
+              {copy.mode === 'pair' && copy.secondaryName
+                ? `${copy.primaryName} & ${copy.secondaryName}`
+                : copy.headline}
+            </p>
+            <p className="mt-2 text-[10px] uppercase tracking-[0.24em]" style={{ color: palette.muted }}>
+              {copy.dateLabel}
+            </p>
+          </footer>
+        </div>
+      </div>
     </div>
   );
 };
@@ -308,6 +333,7 @@ function PortraitColumn({
   language,
   palette,
   displayClass,
+  secondary,
   delay,
 }: {
   photo: string;
@@ -318,6 +344,7 @@ function PortraitColumn({
   language: 'en' | 'my';
   palette: ThemeRenderProps['palette'];
   displayClass: string;
+  secondary: string;
   delay: number;
 }) {
   if (!name && !host) return null;
@@ -327,39 +354,42 @@ function PortraitColumn({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 0.55, delay }}
-      className="group invite-tile overflow-hidden border rounded-md"
-      style={{
-        background: palette.surface,
-        borderColor: hexToRgba(palette.accent, 0.14),
-      }}
+      className="group text-center space-y-3"
     >
-      <div className="overflow-hidden">
-        <EditorialPhoto
-          src={photo}
-          alt={name}
-          accent={palette.accent}
-          fallbackTitle={name}
-          className="w-full aspect-[4/5]"
-          imgClassName="w-full h-full object-cover object-top invite-media"
+      <div className="relative mx-auto max-w-[14rem]">
+        <div
+          className="absolute inset-0 translate-x-2 translate-y-2 border"
+          style={{ borderColor: hexToRgba(secondary, 0.4) }}
+          aria-hidden="true"
         />
+        <div className="relative overflow-hidden border" style={{ borderColor: hexToRgba(secondary, 0.45) }}>
+          <EditorialPhoto
+            src={photo}
+            alt={name}
+            accent={palette.accent}
+            fallbackTitle={name}
+            className="w-full aspect-[4/5]"
+            imgClassName="w-full h-full object-cover object-top invite-media editorial-film"
+          />
+        </div>
       </div>
-      <div className="p-5 space-y-1.5">
+      <div className="space-y-1 pt-1">
         {host && (
-          <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+          <p className={`text-[10px] uppercase tracking-[0.18em] ${language === 'my' ? 'my-prose normal-case tracking-normal' : ''}`} style={{ color: palette.muted }}>
             {host}
           </p>
         )}
-        <h2 className={`text-xl font-bold my-heading ${displayClass}`} style={{ color: palette.text }}>
+        <h2 className={`text-xl font-light my-heading ${displayClass}`} style={{ color: palette.text }}>
           {name}
         </h2>
         {role && (
-          <p className="text-xs sm:text-sm font-semibold" style={{ color: palette.accent }}>
+          <p className="text-[11px] uppercase tracking-[0.16em]" style={{ color: palette.accent }}>
             {role}
           </p>
         )}
         {bio && (
           <p
-            className={`text-xs sm:text-sm leading-relaxed pt-1 ${language === 'my' ? 'my-prose' : ''}`}
+            className={`text-xs leading-relaxed pt-1 max-w-xs mx-auto ${language === 'my' ? 'my-prose' : ''}`}
             style={{ color: palette.muted }}
           >
             {bio}
