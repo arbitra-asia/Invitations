@@ -188,7 +188,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </nav>
 
           <div className="flex items-center gap-3">
-            <button type="button" onClick={primaryAction} className="landing-btn-primary hidden sm:inline-flex">
+            <button type="button" onClick={primaryAction} className="landing-btn-primary hidden md:inline-flex">
               {primaryLabel}
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -229,19 +229,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         )}
       </header>
 
-      {/* Hero — one composition, brand-first, full-bleed visual */}
+      {/* Hero — one composition, brand-first, full-bleed product visual (Arbitra atmosphere) */}
       <section className="relative min-h-[100svh] flex items-end md:items-center overflow-hidden">
         <div className="absolute inset-0">
-          <img
-            src="/assets/aistudio/arbitra-hero.png"
+          <EditorialPhoto
+            src={getEditionShowcasePhoto(featuredDesign).src}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-center scale-[1.02]"
+            accent="#C59FD2"
+            fallbackTitle="Invitations By Arbitra"
+            className="absolute inset-0 h-full w-full"
+            imgClassName="h-full w-full object-cover object-[center_30%] scale-[1.03]"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#080b12] via-[#080b12]/88 to-[#080b12]/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#080b12] via-transparent to-[#080b12]/55" />
-          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16 opacity-40" style={{ background: 'rgb(var(--purple))' }} />
-          <div className="landing-blob w-[360px] h-[360px] bottom-0 -right-10 opacity-30" style={{ background: 'rgb(var(--cyan))', animationDelay: '2s' }} />
-          <svg className="absolute inset-0 w-full h-full opacity-[0.05]" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#080b12] via-[#080b12]/92 to-[#080b12]/45" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080b12] via-[#080b12]/25 to-[#080b12]/70" />
+          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16 opacity-35" style={{ background: 'rgb(var(--purple))' }} />
+          <div className="landing-blob w-[360px] h-[360px] bottom-0 -right-10 opacity-25" style={{ background: 'rgb(var(--cyan))', animationDelay: '2s' }} />
+          <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg" aria-hidden>
             <defs>
               <pattern id="landing-grid" width="40" height="40" patternUnits="userSpaceOnUse">
                 <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="1" />
@@ -249,6 +252,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </defs>
             <rect width="100%" height="100%" fill="url(#landing-grid)" />
           </svg>
+          <img
+            src="/assets/aistudio/arbitra-mark.png"
+            alt=""
+            className="pointer-events-none absolute right-[6%] top-1/2 hidden lg:block w-56 h-56 xl:w-72 xl:h-72 -translate-y-1/2 object-contain opacity-[0.18]"
+          />
         </div>
 
         <div className="relative z-10 w-full max-w-[1400px] mx-auto px-6 md:px-10 pt-32 pb-20 md:pb-28">
