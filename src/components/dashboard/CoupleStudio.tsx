@@ -1642,7 +1642,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
                 <h2 className="text-base font-semibold text-[#0F2B5B]">Select Signature Design</h2>
                 <p className="text-xs text-slate-500">Switching a design keeps this invitation&apos;s copy and updates the live preview immediately.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {availableDesignIds.map((id) => {
                     const meta = mergedCatalog[id];
                     const allowed = DESIGN_IDS.includes(id as BuiltinDesignId)
@@ -1666,31 +1666,40 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             customSurfaceColors: undefined,
                           })
                         }
-                        className={`text-left rounded-lg border p-4 transition-colors ${
-                          active ? 'border-[#0F2B5B] ring-1 ring-[#0F2B5B]' : 'border-slate-200'
-                        } ${allowed ? 'cursor-pointer hover:border-slate-400' : 'opacity-50 cursor-not-allowed'}`}
+                        className={`group text-left overflow-hidden rounded-2xl border transition-all ${
+                          active ? 'border-[#8C54A3] shadow-[0_12px_32px_-18px_rgba(140,84,163,0.55)]' : 'border-slate-200'
+                        } ${allowed ? 'cursor-pointer hover:-translate-y-0.5' : 'opacity-50 cursor-not-allowed'}`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-slate-900">{meta.nameEn}</span>
-                          <span className="flex items-center gap-1 shrink-0">
-                            <span
-                              className="w-5 h-5 rounded border border-black/15"
-                              style={{ background: p.gradientCss || p.bg }}
-                            />
-                            <span
-                              className="w-4 h-4 rounded-full border border-black/15"
-                              style={{ backgroundColor: p.accent }}
-                            />
-                            <span
-                              className="w-4 h-4 rounded-full border border-black/15"
-                              style={{ backgroundColor: p.accentSecondary }}
-                            />
-                          </span>
+                        <div
+                          className="h-20 w-full"
+                          style={{ background: p.gradientCss || p.bg }}
+                        />
+                        <div className="p-4 bg-white">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 truncate">{meta.nameEn}</p>
+                              <p className="mt-0.5 text-xs text-slate-500 truncate">{meta.nameMy}</p>
+                            </div>
+                            <span className="flex items-center gap-1 shrink-0 pt-0.5">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/10"
+                                style={{ backgroundColor: p.accent }}
+                              />
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-black/10"
+                                style={{ backgroundColor: p.accentSecondary }}
+                              />
+                            </span>
+                          </div>
+                          {!allowed && (
+                            <p className="mt-2 text-xs text-amber-700">Unlocks on Standard or Premium</p>
+                          )}
+                          {active && (
+                            <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-[#8C54A3]">
+                              Selected
+                            </p>
+                          )}
                         </div>
-                        <p className="mt-1 text-xs text-slate-500">{meta.nameMy}</p>
-                        {!allowed && (
-                          <p className="mt-2 text-xs text-amber-700">Unlocks on Standard or Premium</p>
-                        )}
                       </button>
                     );
                   })}

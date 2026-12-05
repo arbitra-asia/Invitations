@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, QrCode } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Download } from 'lucide-react';
 import { InvitationDoc } from '../../types/invitation';
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { generateQrPngDataUrl, generateQrSvgString } from '../../utils/media';
@@ -18,7 +18,6 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
   const [qrPngUrl, setQrPngUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
 
   const copyEn = useMemo(() => resolveEventCopy(invitation, 'en'), [invitation]);
   const dateLabel = copyEn.dateLabel || invitation.content.en.weddingDateLabel;
@@ -58,7 +57,6 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Soft Arbitra-inspired share card
       const gradient = ctx.createLinearGradient(0, 0, width, height);
       gradient.addColorStop(0, '#FAF8FC');
       gradient.addColorStop(0.55, '#F3EEFA');
@@ -70,13 +68,13 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
       roundRect(ctx, 70, 80, width - 140, height - 160, 36);
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(140, 84, 163, 0.22)';
+      ctx.strokeStyle = 'rgba(140, 84, 163, 0.18)';
       ctx.lineWidth = 2;
       roundRect(ctx, 70, 80, width - 140, height - 160, 36);
       ctx.stroke();
 
       ctx.fillStyle = accentColor;
-      ctx.font = '600 28px "Space Grotesk", "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 26px "Space Grotesk", "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Invitations By Arbitra', width / 2, 170);
 
@@ -103,8 +101,7 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
 
       ctx.fillStyle = accentColor;
       ctx.font = '600 20px "DM Sans", sans-serif';
-      const shortUrl = inviteUrl.replace(/^https?:\/\//, '');
-      ctx.fillText(shortUrl, width / 2, 980);
+      ctx.fillText(inviteUrl.replace(/^https?:\/\//, ''), width / 2, 980);
 
       const dataUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
@@ -117,49 +114,50 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-[#0F2B5B] inline-flex items-center gap-2">
-            <QrCode className="w-4 h-4" />
-            Family share card + QR
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Send this card to family on Viber/Messenger. They can scan the QR to open the invite.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-base font-semibold text-[#0F2B5B]">Family share card</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Send this to family on Viber or Messenger. They scan the QR to open the invite.
+        </p>
       </div>
 
-      <div
-        ref={cardRef}
-        className="rounded-2xl border border-slate-200 overflow-hidden bg-gradient-to-br from-[#FAF8FC] via-white to-[#EAF7FA] p-5"
-      >
-        <div className="text-center space-y-2">
-          <p className="text-[10px] uppercase tracking-[0.18em] font-semibold" style={{ color: accentColor }}>
+      <div className="rounded-[1.5rem] overflow-hidden border border-slate-200/80 bg-[#FAF8FC]">
+        <div
+          className="px-6 pt-7 pb-5 text-center"
+          style={{
+            background: 'linear-gradient(160deg, rgba(140,84,163,0.10) 0%, rgba(8,130,150,0.08) 55%, transparent 100%)',
+          }}
+        >
+          <p
+            className="text-[10px] uppercase tracking-[0.2em] font-semibold"
+            style={{ color: accentColor }}
+          >
             Invitations By Arbitra
           </p>
-          <h3 className="text-xl font-bold text-slate-900 font-arbitra-display tracking-tight">{headline}</h3>
-          <p className="text-sm text-slate-600">{dateLabel}</p>
+          <h3 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 font-arbitra-display text-balance">
+            {headline}
+          </h3>
+          <p className="mt-2 text-sm text-slate-600">{dateLabel}</p>
         </div>
-        <div className="mt-5 flex justify-center">
-          {qrPngUrl ? (
-            <img
-              src={qrPngUrl}
-              alt="Invitation QR code"
-              className="w-48 h-48 rounded-xl border border-slate-200 bg-white p-2"
-            />
-          ) : (
-            <div className="w-48 h-48 rounded-xl border border-dashed border-slate-300 bg-white animate-pulse" />
-          )}
+
+        <div className="px-6 pb-6 flex flex-col items-center">
+          <div className="rounded-2xl bg-white p-3 shadow-[0_12px_40px_-18px_rgba(28,24,38,0.35)] border border-slate-100">
+            {qrPngUrl ? (
+              <img src={qrPngUrl} alt="Invitation QR code" className="w-44 h-44" />
+            ) : (
+              <div className="w-44 h-44 rounded-xl bg-slate-100 animate-pulse" />
+            )}
+          </div>
+          <p className="mt-4 text-[11px] text-slate-500 text-center break-all max-w-[260px]">{inviteUrl}</p>
         </div>
-        <p className="mt-4 text-center text-xs text-slate-500 break-all">{inviteUrl}</p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button
           type="button"
           onClick={copyLink}
-          className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-slate-300"
         >
           {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           {copied ? 'Link copied' : 'Copy invite link'}
@@ -168,18 +166,18 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
           type="button"
           onClick={downloadCardPng}
           disabled={!qrPngUrl || downloading}
-          className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0F2B5B] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           <Download className="w-3.5 h-3.5" />
-          {downloading ? 'Preparing…' : 'Download share card PNG'}
+          {downloading ? 'Preparing…' : 'Download share card'}
         </button>
         {qrPngUrl && (
           <a
             href={qrPngUrl}
             download={`${invitation.slug}-qr.png`}
-            className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+            className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center justify-center hover:border-slate-300"
           >
-            Download QR only
+            QR PNG
           </a>
         )}
         <button
@@ -194,9 +192,9 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
             a.click();
             URL.revokeObjectURL(url);
           }}
-          className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
+          className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer hover:border-slate-300"
         >
-          Download QR SVG
+          QR SVG
         </button>
       </div>
     </div>

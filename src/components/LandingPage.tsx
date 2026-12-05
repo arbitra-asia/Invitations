@@ -37,30 +37,35 @@ const EVENT_SHOWCASES: Array<{
   label: string;
   blurb: string;
   demoPath: string;
+  photoDesign: DesignId;
 }> = [
   {
     type: 'wedding',
     label: 'Weddings',
     blurb: 'Bilingual invites with RSVP and wishing well.',
     demoPath: '/shwe-aung-may',
+    photoDesign: 'shwe-maroon',
   },
   {
     type: 'birthday',
     label: 'Birthdays',
     blurb: 'Warm stories, photos, and guest wishes.',
     demoPath: '/birthday-thiri',
+    photoDesign: 'ivory-rosegold',
   },
   {
     type: 'party',
     label: 'Parties',
     blurb: 'Share the night with a clean guest link.',
     demoPath: '/party-inya',
+    photoDesign: 'noir-deco',
   },
   {
     type: 'corporate',
     label: 'Corporate',
     blurb: 'Launch nights and polished guest flows.',
     demoPath: '/shwe-aung-may',
+    photoDesign: 'midnight-silver',
   },
 ];
 
@@ -326,30 +331,48 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Events */}
       <section id="events" className="relative z-10 py-20 md:py-24 px-5 md:px-8 border-t" style={{ borderColor: `rgb(var(--line) / var(--line-a))` }}>
         <div className="max-w-[1200px] mx-auto">
-          <div className="max-w-xl mb-10">
+          <div className="max-w-xl mb-12">
             <p className="font-arbitra-label text-[11px] text-[rgb(var(--muted))] mb-2">Events</p>
             <h2 className="font-arbitra-display text-3xl md:text-4xl tracking-tight">
               One studio. Four celebration types.
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {EVENT_SHOWCASES.map((event) => (
-              <button
-                key={event.type}
-                type="button"
-                onClick={() => onNavigate(event.demoPath)}
-                className="group text-left landing-glass rounded-2xl p-6 min-h-[180px] flex flex-col justify-between transition-transform duration-300 hover:-translate-y-0.5 cursor-pointer"
-              >
-                <h3 className="font-arbitra-display text-xl tracking-tight">{event.label}</h3>
-                <div>
-                  <p className="text-sm leading-relaxed text-[rgb(var(--muted))]">{event.blurb}</p>
-                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[rgb(var(--purple))] group-hover:gap-3 transition-all">
-                    Try demo <ArrowRight className="w-4 h-4" />
-                  </span>
-                </div>
-              </button>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
+            {EVENT_SHOWCASES.map((event, index) => {
+              const photo = getEditionShowcasePhoto(event.photoDesign);
+              return (
+                <button
+                  key={event.type}
+                  type="button"
+                  onClick={() => onNavigate(event.demoPath)}
+                  className="group grid grid-cols-[112px_1fr] sm:grid-cols-[140px_1fr] gap-5 text-left items-stretch cursor-pointer"
+                >
+                  <div className="relative overflow-hidden rounded-xl min-h-[112px] sm:min-h-[132px]">
+                    <EditorialPhoto
+                      src={photo.src}
+                      alt={event.label}
+                      accent="#8C54A3"
+                      fallbackTitle={event.label}
+                      className="absolute inset-0 h-full w-full"
+                      imgClassName="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
+                    />
+                  </div>
+                  <div className="flex flex-col justify-center border-b pb-5" style={{ borderColor: `rgb(var(--line) / var(--line-a))` }}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-arbitra-display text-2xl tracking-tight">{event.label}</h3>
+                      <span className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed text-[rgb(var(--muted))] max-w-sm">{event.blurb}</p>
+                    <span className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[rgb(var(--purple))] group-hover:gap-3 transition-all">
+                      Open demo <ArrowRight className="w-4 h-4" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -452,36 +475,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <p className="mt-3 text-[rgb(var(--muted))]">One-time setup. No monthly guest fees.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {(['basic', 'standard', 'premium'] as const).map((tier) => {
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-0 md:gap-0 border-y md:border md:rounded-2xl overflow-hidden" style={{ borderColor: `rgb(var(--line) / var(--line-a))` }}>
+            {(['basic', 'standard', 'premium'] as const).map((tier, index) => {
               const p = PLAN_DEFINITIONS[tier];
               const highlight = tier === 'standard';
               return (
                 <div
                   key={tier}
-                  className={`rounded-2xl p-6 flex flex-col justify-between landing-glass ${
-                    highlight ? 'ring-1 ring-[rgb(var(--purple)/50%)]' : ''
-                  }`}
+                  className={`relative p-7 md:p-8 flex flex-col justify-between min-h-[320px] ${
+                    index > 0 ? 'border-t md:border-t-0 md:border-l' : ''
+                  } ${highlight ? 'bg-[rgb(var(--soft))]' : 'bg-transparent'}`}
+                  style={{ borderColor: `rgb(var(--line) / var(--line-a))` }}
                 >
+                  {highlight && (
+                    <span className="absolute top-5 right-5 font-arbitra-label text-[9px] text-[rgb(var(--purple))]">
+                      Popular
+                    </span>
+                  )}
                   <div>
-                    <p className="font-arbitra-label text-[10px] text-[rgb(var(--purple))]">{p.audience}</p>
-                    <h3 className="mt-2 font-arbitra-display text-xl tracking-tight">{p.name}</h3>
-                    <p className="mt-3 text-3xl font-bold tabular-nums bg-gradient-to-r from-[rgb(var(--purple))] to-[rgb(var(--cyan))] text-transparent bg-clip-text">
+                    <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">{p.audience}</p>
+                    <h3 className="mt-3 font-arbitra-display text-2xl tracking-tight">{p.name}</h3>
+                    <p className="mt-4 text-3xl md:text-4xl font-bold tabular-nums tracking-tight">
                       {formatMmk(p.priceMmk)}
                     </p>
-                    <ul className="mt-6 space-y-2 text-sm text-[rgb(var(--muted))]">
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
+                    <ul className="mt-7 space-y-3 text-sm text-[rgb(var(--muted))]">
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 mt-0.5 text-[rgb(var(--purple))] shrink-0" />
                         <span>
                           {tier === 'basic' ? '1 design edition' : `All ${allDesignIds.length} editions`}
                         </span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 mt-0.5 text-[rgb(var(--purple))] shrink-0" />
                         <span className="tabular-nums">Up to {p.photoCap} photos</span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
+                      <li className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 mt-0.5 text-[rgb(var(--purple))] shrink-0" />
                         <span>{p.wishingWell ? 'Wishing Well + media' : 'RSVP + KBZPay / Wave'}</span>
                       </li>
                     </ul>
@@ -489,7 +518,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <button
                     type="button"
                     onClick={primaryAction}
-                    className={`mt-7 inline-flex w-full justify-center ${
+                    className={`mt-8 inline-flex w-full justify-center ${
                       highlight ? 'landing-btn-primary' : 'landing-btn-secondary'
                     }`}
                   >
