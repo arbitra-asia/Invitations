@@ -8,7 +8,7 @@ import {
   MediaAsset,
   WishEntry,
 } from '../../types/invitation';
-import { DESIGN_IDS, getEffectivePalette } from '../../utils/plans';
+import { DESIGN_CATALOG, DESIGN_IDS, getEffectivePalette } from '../../utils/plans';
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { DEMO_GUESTS, DEMO_WISHES, getDemoBySlug } from '../../data/demoInvitations';
 import {
@@ -37,7 +37,7 @@ const THEME_MAP: Record<BuiltinDesignId, React.LazyExoticComponent<React.Compone
 
 const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
   bg = 'linear-gradient(145deg, #F7E6CA 0%, #EBD0A7 52%, #D9B27D 100%)',
-  label = 'Preparing wedding invitation...',
+  label = 'Preparing invitation...',
 }) => (
   <div
     className="min-h-screen flex items-center justify-center p-6"
@@ -128,11 +128,14 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
       // (Firestore seeds can lag behind with old customAccentColor values).
       const demo = getDemoBySlug(slug);
       if (demo) {
+        const catalogPaletteId =
+          DESIGN_CATALOG[previewDesignId as BuiltinDesignId]?.palettes?.[0]?.id ||
+          `${previewDesignId}-primary`;
         const overriddenDemo = previewDesignId
           ? {
               ...demo,
               designId: previewDesignId,
-              paletteId: `${previewDesignId}-primary`,
+              paletteId: catalogPaletteId,
               customAccentColor: '',
               customSurfaceColors: undefined,
             }

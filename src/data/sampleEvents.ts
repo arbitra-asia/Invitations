@@ -1,14 +1,65 @@
 import { DesignTemplate, EventType, InvitationDoc } from '../types/invitation';
 import { defaultSectionsFor, emptyLocalized } from '../utils/eventCopy';
 
-const futureIso = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const futureIso = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString();
+
+/** Local calendar date N days out, as YYYY-MM-DD (Asia/Yangon-ish evening demos). */
+function futureLocalDate(days: number): Date {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function formatDateEn(d: Date): string {
+  return d.toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+/** Lightweight Myanmar-readable date line for demos (Western calendar). */
+function formatDateMy(d: Date): string {
+  const weekdays = ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'];
+  const months = [
+    'ဇန်နဝါရီ',
+    'ဖေဖော်ဝါရီ',
+    'မတ်',
+    'ဧပြီ',
+    'မေ',
+    'ဇွန်',
+    'ဇူလိုင်',
+    'ဩဂုတ်',
+    'စက်တင်ဘာ',
+    'အောက်တိုဘာ',
+    'နိုဝင်ဘာ',
+    'ဒီဇင်ဘာ',
+  ];
+  return `${d.getFullYear()} ခုနှစ်၊ ${months[d.getMonth()]}လ ${d.getDate()} ရက် (${weekdays[d.getDay()]}နေ့)`;
+}
+
+function eveningIso(days: number, hour = 18): string {
+  const d = futureLocalDate(days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}T${String(hour).padStart(2, '0')}:00:00+06:30`;
+}
 
 const sharedRsvp = {
-  deadlineIso: futureIso(60),
+  deadlineIso: futureIso(50),
   askMeal: true,
   askNotes: true,
   maxPartySize: 4,
 };
+
+const birthdayDay = futureLocalDate(42);
+const partyDay = futureLocalDate(56);
+const corporateDay = futureLocalDate(70);
 
 export const BIRTHDAY_SAMPLE: InvitationDoc = {
   id: 'sample-birthday-thiri',
@@ -23,7 +74,10 @@ export const BIRTHDAY_SAMPLE: InvitationDoc = {
   autoApproveWishes: true,
   thankYouMode: false,
   eventType: 'birthday',
-  visibleSections: defaultSectionsFor('birthday'),
+  visibleSections: {
+    ...defaultSectionsFor('birthday'),
+    gallery: false,
+  },
   content: {
     en: emptyLocalized({
       heroGreeting: 'Join us for an evening of music, cake, and old friends',
@@ -35,7 +89,7 @@ export const BIRTHDAY_SAMPLE: InvitationDoc = {
       groomParents: 'Hosted by the Lin family',
       eventTitle: "Thiri's 30th Birthday",
       monogramLetters: '30',
-      weddingDateLabel: 'Saturday, 14 March 2026',
+      weddingDateLabel: formatDateEn(birthdayDay),
       lunarDateLabel: '',
       storyTitle: 'Thirty Years, One Favourite Song',
       storyText:
@@ -65,7 +119,7 @@ export const BIRTHDAY_SAMPLE: InvitationDoc = {
       groomParents: 'လင်းမိသားစုမှ ဖိတ်ကြားပါသည်',
       eventTitle: 'သီရိ၏ အသက် ၃၀ ပြည့် မွေးနေ့',
       monogramLetters: '30',
-      weddingDateLabel: '၂၀၂၆ ခုနှစ်၊ မတ်လ ၁၄ ရက် (စနေနေ့)',
+      weddingDateLabel: formatDateMy(birthdayDay),
       storyTitle: 'နှစ်သုံးဆယ်၊ သီချင်းတစ်ပုဒ်',
       storyText:
         'ကမာရွတ်က စန္ဒရားသင်ခန်းစာများမှ မိတ်ဆွေငါးယောက်နှင့် ညစာဝိုင်းများအထိ၊ သီရိက တစ်နှစ်တာကို အခန်းထဲက လူများဖြင့် တိုင်းတာလေ့ရှိပါသည်။',
@@ -88,7 +142,7 @@ export const BIRTHDAY_SAMPLE: InvitationDoc = {
       id: 'bday-ev-1',
       titleEn: 'Garden cocktails and cake',
       titleMy: 'ဥယျာဉ်ကော့တေးနှင့် ကိတ်မုန့်',
-      dateTimeIso: '2026-03-14T18:00:00+06:30',
+      dateTimeIso: eveningIso(42, 18),
       timeLabelEn: '6:00 PM – 10:00 PM',
       timeLabelMy: 'ညနေ ၆:၀၀ မှ ၁၀:၀၀',
       venueEn: 'Kandawgyi Palace Garden',
@@ -117,7 +171,10 @@ export const PARTY_SAMPLE: InvitationDoc = {
   autoApproveWishes: true,
   thankYouMode: false,
   eventType: 'party',
-  visibleSections: defaultSectionsFor('party'),
+  visibleSections: {
+    ...defaultSectionsFor('party'),
+    gallery: false,
+  },
   content: {
     en: emptyLocalized({
       heroGreeting: 'A long table, a short speech, and the lake after dark',
@@ -129,7 +186,7 @@ export const PARTY_SAMPLE: InvitationDoc = {
       groomParents: 'Min Khant & Su Htet',
       eventTitle: 'Inya Rooftop Gathering',
       monogramLetters: 'M',
-      weddingDateLabel: 'Friday, 8 May 2026',
+      weddingDateLabel: formatDateEn(partyDay),
       storyTitle: 'Why the roof',
       storyText:
         'We promised one party that was not a wedding and not a product launch. Just people we like, a playlist that is too long, and the lake when the heat finally drops.',
@@ -156,7 +213,7 @@ export const PARTY_SAMPLE: InvitationDoc = {
       groomParents: 'မင်းခန့် နှင့် စုထက်',
       eventTitle: 'အင်းလျားခေါင်မိုး တွေ့ဆုံပွဲ',
       monogramLetters: 'M',
-      weddingDateLabel: '၂၀၂၆ ခုနှစ်၊ မေလ ၈ ရက် (သောကြာနေ့)',
+      weddingDateLabel: formatDateMy(partyDay),
       storyTitle: 'ခေါင်မိုးကို ရွေးရသည့်အကြောင်း',
       storyText:
         'မင်္ဂလာပွဲလည်းမဟုတ်၊ ထုတ်ကုန်မိတ်ဆက်ပွဲလည်းမဟုတ်သော ပါတီတစ်ခု ကတိပြုခဲ့ကြသည်။ နှစ်သက်သူများ၊ ရှည်လျားသော သီချင်းစာရင်းနှင့် အပူပြေသော ကန်ရေပြင်သာ။',
@@ -179,7 +236,7 @@ export const PARTY_SAMPLE: InvitationDoc = {
       id: 'party-ev-1',
       titleEn: 'Rooftop supper',
       titleMy: 'ခေါင်မိုးညစာ',
-      dateTimeIso: '2026-05-08T19:00:00+06:30',
+      dateTimeIso: eveningIso(56, 19),
       timeLabelEn: '7:00 PM onwards',
       timeLabelMy: 'ညနေ ၇:၀၀ မှ',
       venueEn: 'Inya Lake rooftop',
@@ -195,53 +252,113 @@ export const PARTY_SAMPLE: InvitationDoc = {
   rsvpConfig: { ...sharedRsvp, maxPartySize: 2 },
 };
 
-export const SAMPLE_EVENT_INVITATIONS: Record<'birthday' | 'party', InvitationDoc> = {
+export const CORPORATE_SAMPLE: InvitationDoc = {
+  id: 'sample-corporate-horizon',
+  slug: 'corporate-horizon',
+  ownerUid: '',
+  status: 'active',
+  plan: 'premium',
+  expiresAt: futureIso(100),
+  designId: 'midnight-silver',
+  paletteId: 'coastal-mist-pearl',
+  customAccentColor: '',
+  autoApproveWishes: true,
+  thankYouMode: false,
+  eventType: 'corporate',
+  visibleSections: {
+    ...defaultSectionsFor('corporate'),
+    gallery: false,
+    wishingWell: false,
+  },
+  content: {
+    en: emptyLocalized({
+      heroGreeting: 'A short programme and a long conversation',
+      eventTitle: 'Horizon Studio Annual Evening',
+      primaryNames: 'Horizon Studio',
+      groomName: 'Horizon Studio',
+      hostNames: 'Horizon Studio, Yangon',
+      groomParents: 'Horizon Studio, Yangon',
+      monogramLetters: 'H',
+      weddingDateLabel: formatDateEn(corporateDay),
+      storyTitle: 'The year in one room',
+      storyText:
+        'Clients, collaborators, and the people who shipped the work. No slides after the first ten minutes — just a toast and the view over the river.',
+      dressCodeTitle: 'Business evening',
+      dressCodeText: 'Dark jacket or silk blouse. Name badges will be waiting at the desk.',
+      travelText: 'Valet is available on Strand Road after 5:30 PM. The lift bank is signed Horizon.',
+      faqItems: [
+        {
+          id: 'corp-faq-1',
+          question: 'Is there a plus-one?',
+          answer: 'Yes — please add their name when you RSVP so we can print badges.',
+        },
+      ],
+      liveStreamLabel: 'Watch the opening remarks',
+      liveStreamUrl: 'https://www.youtube.com/',
+      giftNote: '',
+      thankYouMessage: 'Thank you for a year of sharp work.',
+    }),
+    my: emptyLocalized({
+      heroGreeting: 'အစီအစဉ်တိုနှင့် စကားဝိုင်းရှည်',
+      eventTitle: 'Horizon Studio နှစ်ပတ်လည်ည',
+      primaryNames: 'Horizon Studio',
+      groomName: 'Horizon Studio',
+      hostNames: 'Horizon Studio၊ ရန်ကုန်',
+      groomParents: 'Horizon Studio၊ ရန်ကုန်',
+      monogramLetters: 'H',
+      weddingDateLabel: formatDateMy(corporateDay),
+      storyTitle: 'တစ်နှစ်တာကို အခန်းတစ်ခန်းထဲတွင်',
+      storyText:
+        'ဖောက်သည်များ၊ ပူးပေါင်းသူများနှင့် အလုပ်ပြီးမြောက်အောင် လုပ်ခဲ့သူများ။ ပထမဆယ်မိနစ်နောက်ပိုင်း ဆလိုက်မရှိပါ။',
+      dressCodeTitle: 'ညနေအလုပ်ဝတ်စုံ',
+      dressCodeText: 'အင်္ကျီအနက် သို့မဟုတ် ပိုးထည်ဘလောက်စ်။',
+      travelText: 'ညနေ ၅:၃၀ နောက်ပိုင်း Strand Road တွင် ကားရပ်ရန် စီစဉ်ထားပါသည်။',
+      faqItems: [
+        {
+          id: 'corp-faq-1',
+          question: 'အပိုဧည့်သည် ခေါ်နိုင်ပါသလား။',
+          answer: 'နိုင်ပါသည်။ RSVP တွင် အမည်ထည့်ပေးပါ။',
+        },
+      ],
+      liveStreamLabel: 'ဖွင့်ပွဲ စကားပြောကို ကြည့်ရန်',
+      liveStreamUrl: 'https://www.youtube.com/',
+      thankYouMessage: 'တစ်နှစ်တာ ပူးပေါင်းမှုအတွက် ကျေးဇူးတင်ပါသည်။',
+    }),
+  },
+  events: [
+    {
+      id: 'corp-ev-1',
+      titleEn: 'Reception & remarks',
+      titleMy: 'ဧည့်ခံပွဲနှင့် စကားပြော',
+      dateTimeIso: eveningIso(70, 18),
+      timeLabelEn: '6:00 PM – 9:00 PM',
+      timeLabelMy: 'ညနေ ၆:၀၀ မှ ၉:၀၀',
+      venueEn: 'Horizon Studio Hall',
+      venueMy: 'Horizon Studio ခန်းမ',
+      addressEn: 'Strand Road, Yangon',
+      addressMy: 'လမ်းမကြီး၊ ရန်ကုန်',
+      googleMapsUrl: 'https://maps.google.com/?q=Strand+Road+Yangon',
+      targetGroups: ['all'],
+    },
+  ],
+  giftAccounts: [],
+  musicConfig: { mode: 'chime', title: 'Lobby quartet', audioUrl: '' },
+  rsvpConfig: { ...sharedRsvp, askMeal: false, maxPartySize: 2 },
+};
+
+export const SAMPLE_EVENT_INVITATIONS: Record<'birthday' | 'party' | 'corporate', InvitationDoc> = {
   birthday: BIRTHDAY_SAMPLE,
   party: PARTY_SAMPLE,
+  corporate: CORPORATE_SAMPLE,
 };
+
+/** All local showcase demos that are not wedding design couples. */
+export const EVENT_DEMO_INVITATIONS: InvitationDoc[] = [BIRTHDAY_SAMPLE, PARTY_SAMPLE, CORPORATE_SAMPLE];
 
 export function sampleInvitationFor(eventType: EventType): InvitationDoc {
   if (eventType === 'birthday') return structuredClone(BIRTHDAY_SAMPLE);
   if (eventType === 'party') return structuredClone(PARTY_SAMPLE);
-  if (eventType === 'corporate') {
-    const base = structuredClone(BIRTHDAY_SAMPLE);
-    return {
-      ...base,
-      id: 'sample-corporate',
-      slug: 'corporate-horizon',
-      eventType: 'corporate',
-      designId: 'midnight-silver',
-      visibleSections: defaultSectionsFor('corporate'),
-      content: {
-        en: emptyLocalized({
-          ...base.content.en,
-          heroGreeting: 'A short programme and a long conversation',
-          eventTitle: 'Horizon Studio Annual Evening',
-          primaryNames: 'Horizon Studio',
-          groomName: 'Horizon Studio',
-          hostNames: 'Horizon Studio, Yangon',
-          groomParents: 'Horizon Studio, Yangon',
-          monogramLetters: 'H',
-          storyTitle: 'The year in one room',
-          storyText: 'Clients, collaborators, and the people who shipped the work. No slides after the first ten minutes.',
-          weddingDateLabel: 'Thursday, 18 June 2026',
-        }),
-        my: emptyLocalized({
-          ...base.content.my,
-          heroGreeting: 'အစီအစဉ်တိုနှင့် စကားဝိုင်းရှည်',
-          eventTitle: 'Horizon Studio နှစ်ပတ်လည်ည',
-          primaryNames: 'Horizon Studio',
-          groomName: 'Horizon Studio',
-          hostNames: 'Horizon Studio၊ ရန်ကုန်',
-          groomParents: 'Horizon Studio၊ ရန်ကုန်',
-          monogramLetters: 'H',
-          storyTitle: 'တစ်နှစ်တာကို အခန်းတစ်ခန်းထဲတွင်',
-          storyText: 'ဖောက်သည်များ၊ ပူးပေါင်းသူများနှင့် အလုပ်ပြီးမြောက်အောင် လုပ်ခဲ့သူများ။ ပထမဆယ်မိနစ်နောက်ပိုင်း ဆလိုက်မရှိပါ။',
-          weddingDateLabel: '၂၀၂၆ ခုနှစ်၊ ဇွန်လ ၁၈ ရက်',
-        }),
-      },
-    };
-  }
+  if (eventType === 'corporate') return structuredClone(CORPORATE_SAMPLE);
   if (eventType === 'general') {
     const base = structuredClone(PARTY_SAMPLE);
     return {
@@ -250,6 +367,7 @@ export function sampleInvitationFor(eventType: EventType): InvitationDoc {
       slug: 'general-gathering',
       eventType: 'general',
       designId: 'emerald-champagne',
+      paletteId: 'eucalyptus-silk',
       visibleSections: defaultSectionsFor('general'),
       content: {
         en: emptyLocalized({
@@ -257,16 +375,27 @@ export function sampleInvitationFor(eventType: EventType): InvitationDoc {
           eventTitle: 'Sunday Gathering',
           heroGreeting: 'A simple invitation',
           storyTitle: 'Why we are meeting',
-          weddingDateLabel: 'Sunday, 21 June 2026',
+          weddingDateLabel: formatDateEn(futureLocalDate(63)),
         }),
         my: emptyLocalized({
           ...base.content.my,
           eventTitle: 'တနင်္ဂနွေ တွေ့ဆုံပွဲ',
           heroGreeting: 'ရိုးရှင်းသော ဖိတ်ကြားလွှာ',
           storyTitle: 'တွေ့ဆုံရသည့်အကြောင်း',
-          weddingDateLabel: '၂၀၂၆ ခုနှစ်၊ ဇွန်လ ၂၁ ရက်',
+          weddingDateLabel: formatDateMy(futureLocalDate(63)),
         }),
       },
+      events: [
+        {
+          ...base.events[0],
+          id: 'general-ev-1',
+          titleEn: 'Afternoon gathering',
+          titleMy: 'နေ့လည် တွေ့ဆုံပွဲ',
+          dateTimeIso: eveningIso(63, 15),
+          timeLabelEn: '3:00 PM onwards',
+          timeLabelMy: 'နေ့လည် ၃:၀၀ မှ',
+        },
+      ],
     };
   }
   return structuredClone(BIRTHDAY_SAMPLE);
@@ -329,6 +458,6 @@ export function previewInvitationForDesign(eventType: EventType, design: DesignT
     ...sample,
     designId: design.id,
     paletteId: `${design.id}-primary`,
-    customAccentColor: design.accent,
+    customAccentColor: design.accent || '',
   };
 }

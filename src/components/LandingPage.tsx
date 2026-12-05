@@ -14,6 +14,7 @@ import {
   mergeDesignCatalog,
 } from '../utils/plans';
 import { DEMO_INVITATIONS } from '../data/demoInvitations';
+import { SAMPLE_EVENT_INVITATIONS } from '../data/sampleEvents';
 import { resolveEventCopy } from '../utils/eventCopy';
 import { getEditionShowcasePhoto } from '../data/weddingStockImages';
 import { fetchPublishedDesigns } from '../services/firestoreService';
@@ -64,10 +65,24 @@ const EVENT_SHOWCASES: Array<{
     type: 'corporate',
     label: 'Corporate',
     blurb: 'Launch nights and polished guest flows.',
-    demoPath: '/shwe-aung-may',
+    demoPath: '/corporate-horizon',
     photoDesign: 'midnight-silver',
   },
 ];
+
+const DESIGN_EVENT_FILTERS: Array<{ type: EventType; label: string }> = [
+  { type: 'wedding', label: 'Wedding' },
+  { type: 'birthday', label: 'Birthday' },
+  { type: 'party', label: 'Party' },
+  { type: 'corporate', label: 'Corporate' },
+];
+
+function eventDemoPath(type: EventType, designId: string, isCustom: boolean): string {
+  if (type === 'birthday') return `/birthday-thiri?design=${designId}`;
+  if (type === 'party') return `/party-inya?design=${designId}`;
+  if (type === 'corporate') return `/corporate-horizon?design=${designId}`;
+  return isCustom ? `/shwe-aung-may?design=${designId}` : `/${DESIGN_CATALOG[designId as BuiltinDesignId]?.demoSlug || 'shwe-aung-may'}`;
+}
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   user,
@@ -77,6 +92,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSignOut,
 }) => {
   const [featuredDesign, setFeaturedDesign] = useState<DesignId>('shwe-maroon');
+  const [featuredEventType, setFeaturedEventType] = useState<EventType>('wedding');
   const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [theme, setTheme] = useState<LandingTheme>('light');
@@ -113,13 +129,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const featuredMeta = catalogMap[featuredDesign] || DESIGN_CATALOG['shwe-maroon'];
   const featuredPalette = featuredMeta.palettes[0];
-  const featuredDemo =
+  const featuredWeddingDemo =
     DEMO_INVITATIONS[featuredDesign as BuiltinDesignId] || DEMO_INVITATIONS['shwe-maroon'];
+  const featuredDemo =
+    featuredEventType === 'wedding'
+      ? featuredWeddingDemo
+      : {
+          ...SAMPLE_EVENT_INVITATIONS[
+            featuredEventType === 'birthday' || featuredEventType === 'party' || featuredEventType === 'corporate'
+              ? featuredEventType
+              : 'birthday'
+          ],
+          designId: featuredDesign,
+          paletteId: featuredPalette.id,
+          customAccentColor: '',
+        };
   const featuredCopy = resolveEventCopy(featuredDemo, 'en');
 
-  const getDemoPath = (id: string) => {
+  const getDemoPath = (id: string, eventType: EventType = featuredEventType) => {
     const meta = catalogMap[id] || DESIGN_CATALOG['shwe-maroon'];
-    return meta.isCustom ? `/${meta.demoSlug}?design=${meta.id}` : `/${meta.demoSlug}`;
+    if (eventType === 'wedding') {
+      return meta.isCustom ? `/${meta.demoSlug}?design=${meta.id}` : `/${meta.demoSlug}`;
+    }
+    return eventDemoPath(eventType, id, Boolean(meta.isCustom));
   };
 
   const primaryAction = () => {
@@ -384,7 +416,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="max-w-xl">
               <p className="font-arbitra-label text-[11px] text-[rgb(var(--muted))] mb-2">Designs</p>
               <h2 className="font-arbitra-display text-3xl md:text-4xl tracking-tight">
-                Pick a look. Preview instantly.
+                Pick a look. Preview any celebration.
               </h2>
             </div>
             <button
@@ -394,6 +426,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               Open selected demo
             </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mb-3">
+            {DESIGN_EVENT_FILTERS.map((filter) => (
+              <button
+                key={filter.type}
+                type="button"
+                onClick={() => setFeaturedEventType(filter.type)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  featuredEventType === filter.type
+                    ? 'bg-[rgb(var(--fg))] text-[rgb(var(--bg))]'
+                    : 'landing-glass text-[rgb(var(--muted))] hover:text-[rgb(var(--fg))]'
+                }`}
+              >
+                {filter.label}
+              </button>
+            ))}
           </div>
 
           <div className="flex flex-wrap gap-2 mb-6">
@@ -434,18 +483,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               />
               <div className="text-center sm:text-left flex-1">
                 <p className="text-xs uppercase tracking-[0.18em]" style={{ color: featuredPalette.muted }}>
-                  {featuredMeta.ritualLabel}
+                  {featuredCopy.ritualEyebrow} · {featuredMeta.nameEn.split('&')[0].trim()}
                 </p>
                 <h3
                   className={`mt-2 text-2xl sm:text-3xl font-bold tracking-tight ${stageDisplayFont}`}
                   style={{ color: featuredPalette.text }}
                 >
-                  {featuredMeta.nameEn}
-                </h3>
-                <p className="mt-2 text-sm" style={{ color: featuredPalette.muted }}>
                   {featuredCopy.mode === 'pair'
                     ? `${featuredCopy.primaryName} & ${featuredCopy.secondaryName}`
                     : featuredCopy.headline}
+                </h3>
+                <p className="mt-2 text-sm" style={{ color: featuredPalette.muted }}>
+                  {featuredCopy.dateLabel || featuredMeta.tagline}
                 </p>
                 <button
                   type="button"

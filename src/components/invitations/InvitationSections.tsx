@@ -463,7 +463,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] mb-1.5" style={{ color: palette.muted }}>
-              {language === 'my' ? 'ပွဲအစီအစဉ်' : 'Ceremony timeline'}
+              {copy.scheduleEyebrow}
             </p>
             <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
               {copy.scheduleHeading}
@@ -501,10 +501,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
         <div className="space-y-4">
           {visibleEvents.map((ev, evIdx) => {
-            const sceneSrc =
-              evIdx % 2 === 0
+            const sceneSrc = copy.useWeddingStock
+              ? evIdx % 2 === 0
                 ? WEDDING_STOCK_PHOTOS.ceremonyFloral
-                : WEDDING_STOCK_PHOTOS.receptionCandles;
+                : WEDDING_STOCK_PHOTOS.receptionCandles
+              : '';
             return (
               <article
                 key={ev.id}
@@ -605,7 +606,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   </figure>
                 ))}
               </div>
-            ) : (
+            ) : copy.useWeddingStock ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {STOCK_GALLERY_ITEMS.map((item) => (
                   <figure
@@ -635,6 +636,12 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   </figure>
                 ))}
               </div>
+            ) : (
+              <p className="text-center text-sm" style={{ color: palette.muted }}>
+                {language === 'my'
+                  ? 'ဓာတ်ပုံများ ထည့်သွင်းပြီးသည်နှင့် ဤနေရာတွင် ပေါ်ပါမည်။'
+                  : 'Photos appear here once the host uploads a gallery.'}
+              </p>
             )}
           </motion.section>
         </>
@@ -998,7 +1005,9 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
           <p className="text-center text-sm py-4" style={{ color: palette.muted }}>
             {language === 'my'
               ? 'RSVP စာရင်းပေးသွင်းရန် သတ်မှတ်ရက် ကျော်လွန်သွားပါပြီ။'
-              : 'The RSVP deadline for this ceremony has passed. Please contact the couple directly.'}
+              : copy.eventType === 'wedding'
+                ? 'The RSVP deadline for this ceremony has passed. Please contact the couple directly.'
+                : 'The RSVP deadline has passed. Please contact the host directly.'}
           </p>
         ) : rsvpSuccess ? (
           <div className="text-center py-6 space-y-2">
