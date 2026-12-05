@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { DesignId, Language } from '../../types/invitation';
 import {
   DesignPalette,
@@ -22,11 +22,42 @@ interface OpeningRitualProps {
   onComplete: () => void;
 }
 
+/** Total time before the overlay unmounts. Kept inside the 3–5s guideline. */
 function holdMs(intensity: 'gentle' | 'standard' | 'dramatic'): number {
-  if (intensity === 'gentle') return 2800;
-  if (intensity === 'dramatic') return 4200;
-  return 3600;
+  if (intensity === 'gentle') return 3200;
+  if (intensity === 'dramatic') return 4400;
+  return 3800;
 }
+
+/** Delay before the whole overlay starts fading out, once the card is up. */
+function fadeDelay(intensity: 'gentle' | 'standard' | 'dramatic'): number {
+  if (intensity === 'gentle') return 1.95;
+  if (intensity === 'dramatic') return 2.75;
+  return 2.35;
+}
+
+/* ---------- colour helpers ---------- */
+
+function parseHex(hex: string): [number, number, number] {
+  const clean = (hex || '').trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    return [0, 1, 2].map((i) => parseInt(clean[i] + clean[i], 16)) as [number, number, number];
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16)) as [number, number, number];
+  }
+  return [250, 246, 240];
+}
+
+/** Linear mix of two hex colours. t = 0 → a, t = 1 → b. */
+function mix(a: string, b: string, t: number): string {
+  const [ar, ag, ab] = parseHex(a);
+  const [br, bg, bb] = parseHex(b);
+  const f = (x: number, y: number) => Math.round(x + (y - x) * t);
+  return `rgb(${f(ar, br)}, ${f(ag, bg)}, ${f(ab, bb)})`;
+}
+
+/* ---------- main component ---------- */
 
 export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   palette,
@@ -68,119 +99,141 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
     timerRef.current = window.setTimeout(finish, holdMs(intensity));
   };
 
-  const tapLabel = language === 'my' ? 'နှိပ်၍ ဖွင့်ရန်' : 'Tap to open';
+  const tapLabel = language === 'my' ? 'နှိပ်၍ ဖွင့်ရန်' : 'Tap to open';
   const skipLabel = language === 'my' ? 'ကျော်မည်' : 'Skip';
   const displayFont = getDisplayFontClass(palette.displayFont);
   const backdropStyle = getAmbientBackdropStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
   const dark = isHexDark(palette.bg);
-  const paper = palette.surface;
-  const envelopeBody = dark ? palette.surface : paper;
-  const envelopeFlap = dark ? palette.bg : palette.bg;
-  const sealColor = secondary;
   const showSeal = palette.ritualStyle !== 'minimal';
   const isGateFold = palette.ritualStyle === 'split-curtain';
   const sealLetters = (monogram || 'A&M').replace(/\s+/g, '').slice(0, 4);
 
+  const colors: EnvelopeColors = useMemo(() => {
+    const s = palette.surface;
+    return dark
+      ? {
+          pocket: mix(s, '#000000', 0.22),
+          flap: mix(s, '#ffffff', 0.05),
+          liner: mix(palette.accent, palette.bg, 0.6),
+          card: mix(s, '#ffffff', 0.1),
+          line: hexToRgba(secondary, 0.34),
+        }
+      : {
+          pocket: mix(s, secondary, 0.14),
+          flap: mix(s, secondary, 0.07),
+          liner: mix(palette.accent, s, 0.1),
+          card: mix(s, '#ffffff', 0.55),
+          line: hexToRgba(palette.accent, 0.22),
+        };
+  }, [palette, dark, secondary]);
+
+  const shared: EnvelopeSharedProps = {
+    opening,
+    palette,
+    secondary,
+    colors,
+    showSeal,
+    sealLetters,
+    displayFont,
+    coupleNames,
+    weddingDate,
+    eyebrow,
+    guestGreetingName,
+    language,
+  };
+
   return (
-    <AnimatePresence>
-      <motion.div
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-5 text-center"
-        style={backdropStyle}
-        initial={{ opacity: 1 }}
-        animate={{ opacity: opening ? 0 : 1 }}
-        transition={{
-          duration: 0.7,
-          delay: opening ? (intensity === 'gentle' ? 1.55 : intensity === 'dramatic' ? 2.35 : 1.9) : 0,
-          ease: 'easeInOut',
+    <motion.div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-5 text-center"
+      style={backdropStyle}
+      initial={{ opacity: 1 }}
+      animate={{ opacity: opening ? 0 : 1 }}
+      transition={{
+        duration: 0.8,
+        delay: opening ? fadeDelay(intensity) : 0,
+        ease: 'easeInOut',
+      }}
+    >
+      {/* soft vignette so the envelope reads as the focal point */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: `radial-gradient(ellipse at 50% 46%, ${hexToRgba('#ffffff', dark ? 0.04 : 0.35)} 0%, transparent 55%), radial-gradient(ellipse at 50% 110%, ${hexToRgba(palette.accent, dark ? 0.22 : 0.12)} 0%, transparent 60%)`,
+        }}
+        aria-hidden="true"
+      />
+      <Sparkles opening={opening} accent={palette.accent} secondary={secondary} />
+
+      <button
+        type="button"
+        onClick={finish}
+        className="absolute right-4 z-40 min-h-[44px] rounded-full border px-5 text-[11px] font-semibold uppercase tracking-[0.18em] cursor-pointer transition-opacity hover:opacity-80"
+        style={{
+          top: 'max(1rem, env(safe-area-inset-top))',
+          background: hexToRgba(palette.surface, 0.55),
+          borderColor: hexToRgba(palette.accent, 0.22),
+          color: palette.muted,
         }}
       >
-        <button
-          type="button"
-          onClick={finish}
-          className="absolute top-5 right-5 z-40 min-h-[44px] px-4 py-2 text-xs font-semibold tracking-wider uppercase border rounded-md cursor-pointer transition-transform hover:-translate-y-0.5"
-          style={{
-            background: hexToRgba(palette.surface, 0.92),
-            borderColor: hexToRgba(palette.accent, 0.2),
-            color: palette.muted,
-          }}
-        >
-          {skipLabel}
-        </button>
+        {skipLabel}
+      </button>
 
-        <button
-          type="button"
-          onClick={startOpen}
-          className="relative z-10 w-full max-w-[22rem] sm:max-w-md cursor-pointer border-0 bg-transparent p-0"
-          aria-label={tapLabel}
-        >
-          <div className="envelope-stage mx-auto" style={{ perspective: '1400px' }}>
-            {isGateFold ? (
-              <GateFoldEnvelope
-                opening={opening}
-                envelopeBody={envelopeBody}
-                envelopeFlap={envelopeFlap}
-                paper={paper}
-                palette={palette}
-                secondary={secondary}
-                showSeal={showSeal}
-                sealColor={sealColor}
-                sealLetters={sealLetters}
-                displayFont={displayFont}
-                coupleNames={coupleNames}
-                weddingDate={weddingDate}
-                eyebrow={eyebrow}
-                guestGreetingName={guestGreetingName}
-                language={language}
-              />
-            ) : (
-              <FlapEnvelope
-                opening={opening}
-                envelopeBody={envelopeBody}
-                envelopeFlap={envelopeFlap}
-                paper={paper}
-                palette={palette}
-                secondary={secondary}
-                showSeal={showSeal}
-                sealColor={sealColor}
-                sealLetters={sealLetters}
-                displayFont={displayFont}
-                coupleNames={coupleNames}
-                weddingDate={weddingDate}
-                eyebrow={eyebrow}
-                guestGreetingName={guestGreetingName}
-                language={language}
-              />
-            )}
-          </div>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={tapLabel}
+        onClick={startOpen}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            startOpen();
+          }
+        }}
+        className="relative z-10 w-full max-w-[21rem] sm:max-w-[24rem] cursor-pointer outline-none"
+      >
+        {/* headroom for the open flap */}
+        <div className="envelope-stage mx-auto w-full pt-16 sm:pt-20">
+          {isGateFold ? <GateFoldEnvelope {...shared} /> : <FlapEnvelope {...shared} />}
+        </div>
 
-          <motion.p
-            className="mt-7 text-xs sm:text-sm font-medium tracking-[0.22em] uppercase"
+        <motion.div
+          className="mt-9 flex justify-center"
+          animate={opening ? { opacity: 0, y: 6 } : { opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          <motion.span
+            className="inline-flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.28em]"
             style={{ color: palette.muted }}
-            animate={opening ? { opacity: 0 } : { opacity: [0.45, 1, 0.45] }}
-            transition={
-              opening
-                ? { duration: 0.3 }
-                : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
-            }
+            animate={opening ? undefined : { opacity: [0.55, 1, 0.55] }}
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
           >
+            <span className="h-px w-7" style={{ background: hexToRgba(palette.accent, 0.4) }} />
             {tapLabel}
-          </motion.p>
-        </button>
-      </motion.div>
-    </AnimatePresence>
+            <span className="h-px w-7" style={{ background: hexToRgba(palette.accent, 0.4) }} />
+          </motion.span>
+        </motion.div>
+      </div>
+    </motion.div>
   );
 };
 
+/* ---------- shared types ---------- */
+
+interface EnvelopeColors {
+  pocket: string;
+  flap: string;
+  liner: string;
+  card: string;
+  line: string;
+}
+
 interface EnvelopeSharedProps {
   opening: boolean;
-  envelopeBody: string;
-  envelopeFlap: string;
-  paper: string;
   palette: DesignPalette;
   secondary: string;
+  colors: EnvelopeColors;
   showSeal: boolean;
-  sealColor: string;
   sealLetters: string;
   displayFont: string;
   coupleNames: string;
@@ -190,8 +243,60 @@ interface EnvelopeSharedProps {
   language: Language;
 }
 
+/* ---------- sparkles (burst when the envelope opens) ---------- */
+
+const SPARKLES = Array.from({ length: 14 }, (_, i) => {
+  const angle = (i / 14) * Math.PI * 2 + (i % 3) * 0.4;
+  const dist = 90 + ((i * 37) % 120);
+  return {
+    dx: Math.cos(angle) * dist,
+    dy: Math.sin(angle) * dist * 0.8 - 40,
+    size: 3 + (i % 3) * 1.5,
+    delay: 0.55 + (i % 5) * 0.07,
+  };
+});
+
+function Sparkles({
+  opening,
+  accent,
+  secondary,
+}: {
+  opening: boolean;
+  accent: string;
+  secondary: string;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute left-1/2 top-[46%] z-[5]"
+      aria-hidden="true"
+    >
+      {SPARKLES.map((p, i) => (
+        <motion.span
+          key={i}
+          className="absolute block rounded-full"
+          style={{
+            width: p.size,
+            height: p.size,
+            background: i % 2 ? accent : secondary,
+          }}
+          initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
+          animate={
+            opening
+              ? { opacity: [0, 0.85, 0], x: p.dx, y: p.dy, scale: [0.4, 1, 0.6] }
+              : { opacity: 0 }
+          }
+          transition={{ duration: 1.5, delay: p.delay, ease: 'easeOut' }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* ---------- invitation card (what slides out) ---------- */
+
 function InvitationCardFace({
   palette,
+  colors,
   displayFont,
   coupleNames,
   weddingDate,
@@ -202,6 +307,7 @@ function InvitationCardFace({
 }: Pick<
   EnvelopeSharedProps,
   | 'palette'
+  | 'colors'
   | 'displayFont'
   | 'coupleNames'
   | 'weddingDate'
@@ -210,204 +316,364 @@ function InvitationCardFace({
   | 'language'
   | 'secondary'
 >) {
+  const long = coupleNames.length > 26;
   return (
     <div
-      className="absolute inset-x-4 sm:inset-x-6 top-6 bottom-8 rounded-md border px-5 py-6 flex flex-col items-center justify-center gap-2 text-center"
+      className="absolute inset-0 rounded-[3px]"
       style={{
-        background: palette.surface,
-        borderColor: hexToRgba(secondary, 0.28),
+        background: colors.card,
+        border: `1px solid ${hexToRgba(secondary, 0.4)}`,
+        boxShadow: `0 10px 26px -14px ${hexToRgba('#000000', 0.35)}`,
         color: palette.text,
-        boxShadow: `0 12px 28px -18px ${hexToRgba(palette.accent, 0.35)}`,
       }}
     >
-      {guestGreetingName && (
-        <p className="text-[11px] font-semibold tracking-wide" style={{ color: secondary }}>
-          {language === 'my' ? `လေးစားရပါသော ${guestGreetingName}` : `For ${guestGreetingName}`}
+      {/* inner hairline frame */}
+      <div
+        className="absolute inset-[7px] rounded-[2px] border"
+        style={{ borderColor: hexToRgba(secondary, 0.35) }}
+      />
+      <div className="relative flex h-full flex-col items-center justify-center gap-1.5 px-7 py-5 text-center">
+        {guestGreetingName && (
+          <p className="text-[11px] font-semibold tracking-wide" style={{ color: secondary }}>
+            {language === 'my' ? `လေးစားရပါသော ${guestGreetingName}` : `For ${guestGreetingName}`}
+          </p>
+        )}
+        <p
+          className="text-[9px] uppercase tracking-[0.3em]"
+          style={{ color: palette.muted }}
+        >
+          {eyebrow || (language === 'my' ? 'ဖိတ်စာ' : 'Invitation')}
         </p>
-      )}
-      <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: palette.muted }}>
-        {eyebrow || (language === 'my' ? 'ဖိတ်စာ' : 'Invitation')}
-      </p>
-      <h1 className={`text-xl sm:text-2xl font-bold tracking-tight text-balance my-heading ${displayFont}`}>
-        {coupleNames}
-      </h1>
-      <p className="text-xs font-medium" style={{ color: palette.muted }}>
-        {weddingDate}
-      </p>
+        <h1
+          className={`font-semibold text-balance my-heading leading-[1.15] ${displayFont}`}
+          style={{ fontSize: long ? '1.2rem' : '1.55rem', color: palette.text }}
+        >
+          {coupleNames}
+        </h1>
+        <div className="flex items-center gap-2 py-0.5" aria-hidden="true">
+          <span className="h-px w-8" style={{ background: hexToRgba(secondary, 0.6) }} />
+          <span
+            className="block h-1.5 w-1.5 rotate-45"
+            style={{ background: palette.accent }}
+          />
+          <span className="h-px w-8" style={{ background: hexToRgba(secondary, 0.6) }} />
+        </div>
+        <p
+          className="text-[10px] font-medium uppercase tracking-[0.2em]"
+          style={{ color: palette.muted }}
+        >
+          {weddingDate}
+        </p>
+      </div>
     </div>
   );
 }
 
+/* ---------- wax seal ---------- */
+
+const SEAL_PATH = (() => {
+  const pts: string[] = [];
+  const steps = 90;
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const r = 45 + 2.4 * Math.sin(7 * a + 0.6) + 1.3 * Math.sin(13 * a + 1.7);
+    pts.push(`${(50 + r * Math.cos(a)).toFixed(2)},${(50 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+})();
+
 function WaxSeal({
   show,
   color,
+  textColor,
   letters,
   displayFont,
   opening,
+  top,
 }: {
   show: boolean;
   color: string;
+  textColor: string;
   letters: string;
   displayFont: string;
   opening: boolean;
+  top: string;
 }) {
   if (!show) return null;
+  const dark = mix(color, '#000000', 0.35);
+  const light = mix(color, '#ffffff', 0.3);
   return (
     <motion.div
-      className="absolute left-1/2 z-30 -translate-x-1/2 flex items-center justify-center rounded-full border"
-      style={{
-        top: '42%',
-        width: 64,
-        height: 64,
-        background: `radial-gradient(circle at 35% 30%, ${hexToRgba('#fff', 0.22)}, transparent 45%), ${color}`,
-        borderColor: hexToRgba('#000', 0.12),
-        boxShadow: `0 8px 18px -10px ${hexToRgba(color, 0.65)}`,
-        color: '#FFF8F5',
-      }}
-      animate={opening ? { opacity: 0, scale: 0.85, y: -8 } : { opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.45, delay: opening ? 0.05 : 0 }}
+      className="absolute left-1/2 z-40 flex items-center justify-center"
+      style={{ top, width: 68, height: 68, x: '-50%', y: '-50%' }}
+      initial={{ scale: 1, opacity: 1 }}
+      animate={
+        opening
+          ? { scale: [1, 1.14, 0.9], opacity: [1, 1, 0], rotate: [0, -4, 6] }
+          : { scale: 1, opacity: 1, rotate: 0 }
+      }
+      transition={{ duration: 0.5, ease: 'easeOut' }}
     >
-      <span className={`text-[11px] font-bold tracking-[0.12em] ${displayFont}`}>{letters}</span>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+        <defs>
+          <radialGradient id="wax-body" cx="36%" cy="30%" r="80%">
+            <stop offset="0%" stopColor={light} />
+            <stop offset="55%" stopColor={color} />
+            <stop offset="100%" stopColor={dark} />
+          </radialGradient>
+        </defs>
+        <path d={SEAL_PATH} fill="rgba(0,0,0,0.28)" transform="translate(1.5 3.5)" style={{ filter: 'blur(2.5px)' }} />
+        <path d={SEAL_PATH} fill="url(#wax-body)" />
+        <circle cx="50" cy="50" r="33" fill="none" stroke={dark} strokeOpacity="0.55" strokeWidth="1.6" />
+        <circle cx="50" cy="50" r="33" fill="none" stroke={light} strokeOpacity="0.5" strokeWidth="0.7" transform="translate(0.8 0.9)" />
+      </svg>
+      <span
+        className={`relative font-semibold tracking-[0.06em] ${displayFont}`}
+        style={{
+          color: textColor,
+          fontSize: letters.length > 3 ? 12 : 15,
+          textShadow: `0 1px 0 ${hexToRgba(dark, 0.7)}, 0 -1px 0 ${hexToRgba(light, 0.35)}`,
+        }}
+      >
+        {letters}
+      </span>
     </motion.div>
   );
 }
 
+/* ---------- classic flap envelope ---------- */
+
+const FLAP_H = 56; // % of envelope height the flap reaches down
+const V_TIP = 52; // % where the front pocket's V-notch tip sits
+
 function FlapEnvelope(props: EnvelopeSharedProps) {
-  const {
-    opening,
-    envelopeBody,
-    envelopeFlap,
-    palette,
-    secondary,
-    showSeal,
-    sealColor,
-    sealLetters,
-    displayFont,
-  } = props;
+  const { opening, palette, colors, showSeal, sealLetters, displayFont } = props;
+  const [flapBehind, setFlapBehind] = useState(false);
+
+  // The flap sits in front of the card while closed and tucks behind it once flipped.
+  useEffect(() => {
+    if (!opening) {
+      setFlapBehind(false);
+      return;
+    }
+    const t = window.setTimeout(() => setFlapBehind(true), 430);
+    return () => window.clearTimeout(t);
+  }, [opening]);
+
+  const linerPattern = `repeating-linear-gradient(45deg, ${hexToRgba('#ffffff', 0.07)} 0 1.5px, transparent 1.5px 9px), repeating-linear-gradient(-45deg, ${hexToRgba('#ffffff', 0.07)} 0 1.5px, transparent 1.5px 9px)`;
 
   return (
-    <div className="relative w-full aspect-[5/3.4] max-h-[280px] sm:max-h-[320px]">
-      {/* Sliding card */}
+    <div className="relative w-full aspect-[3/2]" style={{ filter: `drop-shadow(0 22px 28px ${hexToRgba('#000000', 0.16)})` }}>
+      {/* 1 · back panel / liner */}
+      <div
+        className="absolute inset-0 z-[1] rounded-[4px]"
+        style={{
+          background: `${linerPattern}, ${colors.liner}`,
+          border: `1px solid ${colors.line}`,
+        }}
+      />
+
+      {/* 2 · card, tucked inside the envelope */}
       <motion.div
-        className="absolute inset-x-0 bottom-0 top-[8%] z-[5]"
-        initial={{ y: 28, opacity: 0.92 }}
-        animate={opening ? { y: -118, opacity: 1 } : { y: 28, opacity: 0.92 }}
-        transition={{ duration: 1.15, delay: opening ? 0.35 : 0, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute left-[5%] right-[5%] top-0 z-10"
+        style={{ height: '94%' }}
+        initial={{ y: '3%', scale: 1 }}
+        animate={opening ? { y: '-70%', scale: 1.05 } : { y: '3%', scale: 1 }}
+        transition={{ duration: 1.25, delay: opening ? 0.7 : 0, ease: [0.22, 1, 0.36, 1] }}
       >
         <InvitationCardFace {...props} />
       </motion.div>
 
-      {/* Envelope pocket / body */}
-      <div
-        className="absolute inset-x-0 bottom-0 top-[38%] z-20 overflow-hidden rounded-b-md border envelope-paper"
-        style={{
-          background: envelopeBody,
-          borderColor: hexToRgba(palette.accent, 0.18),
-          boxShadow: `0 22px 40px -24px ${hexToRgba(palette.accent, 0.45)}`,
-        }}
+      {/* 3 · front pocket with V notch */}
+      <svg
+        className="absolute inset-0 z-20 h-full w-full overflow-visible"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
       >
-        <div
-          className="absolute inset-x-0 top-0 h-px"
-          style={{ background: hexToRgba(secondary, 0.35) }}
-        />
-        <div
-          className="absolute inset-0 opacity-40 pointer-events-none"
+        <defs>
+          <linearGradient id="pocket-shade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.07" />
+          </linearGradient>
+        </defs>
+        <polygon points={`0,0 50,${V_TIP} 100,0 100,100 0,100`} fill={colors.pocket} />
+        {/* side + bottom folds, lit from above */}
+        <polygon points={`0,0 50,${V_TIP} 0,100`} fill="#000000" fillOpacity="0.035" />
+        <polygon points={`100,0 50,${V_TIP} 100,100`} fill="#000000" fillOpacity="0.02" />
+        <polygon points={`0,100 50,${V_TIP} 100,100`} fill="#ffffff" fillOpacity="0.2" />
+        <polygon points={`0,0 50,${V_TIP} 100,0 100,100 0,100`} fill="url(#pocket-shade)" />
+        <g stroke={colors.line} strokeWidth="1" vectorEffect="non-scaling-stroke" fill="none">
+          <polyline points={`0,0 50,${V_TIP} 100,0`} vectorEffect="non-scaling-stroke" />
+          <polyline points={`0,100 50,${V_TIP} 100,100`} vectorEffect="non-scaling-stroke" />
+          <polyline points="0,0 0,100 100,100 100,0" vectorEffect="non-scaling-stroke" />
+        </g>
+      </svg>
+
+      {/* 4 · flap (two faces so the inside shows when flipped) */}
+      <motion.div
+        className="absolute inset-x-0 top-0"
+        style={{
+          height: `${FLAP_H}%`,
+          transformOrigin: 'top center',
+          transformStyle: 'preserve-3d',
+          transformPerspective: 1100,
+          zIndex: flapBehind ? 5 : 30,
+        }}
+        initial={{ rotateX: 0 }}
+        animate={{ rotateX: opening ? -180 : 0 }}
+        transition={{ duration: 0.95, delay: opening ? 0.18 : 0, ease: [0.45, 0.05, 0.25, 1] }}
+      >
+        {/* outside */}
+        <svg
+          className="absolute inset-0 h-full w-full overflow-visible"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="flap-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0.06" />
+            </linearGradient>
+          </defs>
+          <polygon points="0,0 100,0 50,100" fill={colors.flap} />
+          <polygon points="0,0 100,0 50,100" fill="url(#flap-shade)" />
+          <polygon
+            points="0,0 100,0 50,100"
+            fill="none"
+            stroke={colors.line}
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {/* inside (liner) */}
+        <svg
+          className="absolute inset-0 h-full w-full overflow-visible"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
           style={{
-            background: `linear-gradient(180deg, ${hexToRgba(palette.accent, 0.06)} 0%, transparent 40%)`,
+            transform: 'rotateX(180deg)',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+          }}
+          aria-hidden="true"
+        >
+          <polygon points="0,0 100,0 50,100" fill={colors.liner} />
+          <polygon
+            points="0,0 100,0 50,100"
+            fill="none"
+            stroke={colors.line}
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <div
+          className="absolute inset-0"
+          style={{
+            clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
+            transform: 'rotateX(180deg)',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            background: linerPattern,
           }}
         />
-      </div>
+      </motion.div>
 
-      {/* Top flap */}
-      <div className="absolute inset-x-0 top-0 z-30 h-[48%] origin-top envelope-flap-hinge">
-        <motion.div
-          className="h-full w-full origin-top"
-          style={{ transformStyle: 'preserve-3d' }}
-          initial={{ rotateX: 0 }}
-          animate={{ rotateX: opening ? -168 : 0 }}
-          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <div
-            className="h-full w-full relative envelope-paper border border-b-0"
-            style={{
-              background: envelopeFlap,
-              borderColor: hexToRgba(palette.accent, 0.16),
-              clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-              boxShadow: opening ? 'none' : `0 10px 24px -16px ${hexToRgba(palette.accent, 0.35)}`,
-            }}
-          />
-        </motion.div>
-      </div>
-
+      {/* 5 · seal on the flap tip */}
       <WaxSeal
         show={showSeal}
-        color={sealColor}
+        color={palette.accent}
+        textColor={palette.accentText || '#ffffff'}
         letters={sealLetters}
         displayFont={displayFont}
         opening={opening}
+        top={`${FLAP_H - 2}%`}
       />
     </div>
   );
 }
 
+/* ---------- gate-fold (double door) envelope ---------- */
+
 function GateFoldEnvelope(props: EnvelopeSharedProps) {
-  const {
-    opening,
-    envelopeBody,
-    palette,
-    secondary,
-    showSeal,
-    sealColor,
-    sealLetters,
-    displayFont,
-  } = props;
+  const { opening, palette, secondary, colors, showSeal, sealLetters, displayFont } = props;
+
+  const door = (side: 'left' | 'right') => {
+    const isLeft = side === 'left';
+    return (
+      <motion.div
+        className="absolute inset-y-0 w-1/2"
+        style={{
+          [isLeft ? 'left' : 'right']: 0,
+          transformOrigin: isLeft ? 'left center' : 'right center',
+          transformPerspective: 1200,
+          background: `linear-gradient(${isLeft ? 90 : 270}deg, ${hexToRgba('#ffffff', 0.05)}, transparent 45%, ${hexToRgba('#000000', 0.18)}), ${colors.pocket}`,
+          border: `1px solid ${colors.line}`,
+          [isLeft ? 'borderRight' : 'borderLeft']: `1px solid ${hexToRgba(secondary, 0.5)}`,
+        }}
+        initial={{ rotateY: 0 }}
+        animate={{ rotateY: opening ? (isLeft ? -108 : 108) : 0 }}
+        transition={{ duration: 1.1, delay: opening ? 0.3 : 0, ease: [0.45, 0.05, 0.25, 1] }}
+      >
+        {/* inset gilded frame */}
+        <div
+          className="absolute inset-[9px] border"
+          style={{
+            borderColor: hexToRgba(secondary, 0.55),
+            [isLeft ? 'borderRightWidth' : 'borderLeftWidth']: 0,
+          }}
+        />
+        <div
+          className="absolute inset-[15px] border"
+          style={{
+            borderColor: hexToRgba(secondary, 0.22),
+            [isLeft ? 'borderRightWidth' : 'borderLeftWidth']: 0,
+          }}
+        />
+        {/* small diamond ornaments */}
+        <span
+          className="absolute top-[22px] block h-1.5 w-1.5 rotate-45"
+          style={{ [isLeft ? 'left' : 'right']: 22, background: secondary }}
+        />
+        <span
+          className="absolute bottom-[22px] block h-1.5 w-1.5 rotate-45"
+          style={{ [isLeft ? 'left' : 'right']: 22, background: secondary }}
+        />
+      </motion.div>
+    );
+  };
 
   return (
-    <div className="relative w-full aspect-[5/3.4] max-h-[280px] sm:max-h-[320px]">
+    <div
+      className="relative w-full aspect-[3/2]"
+      style={{ filter: `drop-shadow(0 22px 28px ${hexToRgba('#000000', 0.28)})` }}
+    >
       <motion.div
-        className="absolute inset-x-0 bottom-0 top-[6%] z-[5]"
-        initial={{ y: 18, opacity: 0.95 }}
-        animate={opening ? { y: -40, opacity: 1, scale: 1.02 } : { y: 18, opacity: 0.95, scale: 1 }}
-        transition={{ duration: 1.1, delay: opening ? 0.25 : 0, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute inset-[3%] z-[5]"
+        initial={{ scale: 0.96, y: 0 }}
+        animate={opening ? { scale: 1.07, y: -6 } : { scale: 0.96, y: 0 }}
+        transition={{ duration: 1.2, delay: opening ? 0.45 : 0, ease: [0.22, 1, 0.36, 1] }}
       >
         <InvitationCardFace {...props} />
       </motion.div>
 
-      <div
-        className="absolute inset-0 z-20 rounded-md overflow-hidden border"
-        style={{
-          borderColor: hexToRgba(palette.accent, 0.18),
-          boxShadow: `0 22px 40px -24px ${hexToRgba(palette.accent, 0.45)}`,
-        }}
-      >
-        <motion.div
-          className="absolute inset-y-0 left-0 w-1/2 border-r"
-          style={{
-            background: `linear-gradient(180deg, ${hexToRgba('#fff', 0.06)}, transparent 35%), ${envelopeBody}`,
-            borderColor: hexToRgba(secondary, 0.25),
-            transformOrigin: 'left center',
-          }}
-          animate={{ x: opening ? '-102%' : 0 }}
-          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
-        />
-        <motion.div
-          className="absolute inset-y-0 right-0 w-1/2 border-l"
-          style={{
-            background: `linear-gradient(180deg, ${hexToRgba('#fff', 0.06)}, transparent 35%), ${envelopeBody}`,
-            borderColor: hexToRgba(secondary, 0.25),
-            transformOrigin: 'right center',
-          }}
-          animate={{ x: opening ? '102%' : 0 }}
-          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
-        />
+      <div className="absolute inset-0 z-20">
+        {door('left')}
+        {door('right')}
       </div>
 
       <WaxSeal
         show={showSeal}
-        color={sealColor}
+        color={palette.accent}
+        textColor={palette.accentText || '#ffffff'}
         letters={sealLetters}
         displayFont={displayFont}
         opening={opening}
+        top="50%"
       />
     </div>
   );

@@ -56,10 +56,14 @@ export const MonogramCrest: React.FC<{
         }}
       >
         <span
-          className={`text-sm sm:text-base font-bold tracking-[0.12em] ${displayFont}`}
-          style={{ color: palette.accent }}
+          className={`whitespace-nowrap font-semibold ${displayFont}`}
+          style={{
+            color: palette.accent,
+            letterSpacing: '0.06em',
+            fontSize: Math.max(11, Math.round(size * (displayLetters.replace(/\s+/g, '').length > 3 ? 0.15 : 0.19))),
+          }}
         >
-          {displayLetters}
+          {displayLetters.replace(/\s*&\s*/g, '\u2009&\u2009')}
         </span>
       </div>
     </div>
