@@ -46,22 +46,22 @@ const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
     <div
       className="max-w-lg w-full border rounded-md p-8 sm:p-10 card-3d-soft space-y-6 text-center"
       style={{
-        background: '#FFF9F0',
-        borderColor: 'rgba(148, 98, 24, 0.28)',
-        boxShadow: '0 16px 36px -22px rgba(28,24,38,0.18)',
+        background: '#FFFBF7',
+        borderColor: 'rgba(201, 138, 123, 0.28)',
+        boxShadow: '0 16px 36px -22px rgba(28,24,38,0.16)',
       }}
     >
-      <div className="mx-auto w-20 h-20 rounded-full silk-skeleton border border-amber-700/25" />
+      <div className="mx-auto w-20 h-20 rounded-full silk-skeleton border border-[#C98A7B]/25" />
       <div className="space-y-3">
         <div className="h-3 w-36 mx-auto rounded silk-skeleton" />
         <div className="h-8 w-64 mx-auto rounded silk-skeleton" />
         <div className="h-4 w-48 mx-auto rounded silk-skeleton" />
       </div>
-      <div className="grid grid-cols-2 gap-4 pt-4 border-t border-amber-900/10">
+      <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#C98A7B]/15">
         <div className="h-16 rounded silk-skeleton" />
         <div className="h-16 rounded silk-skeleton" />
       </div>
-      <p className="text-xs font-semibold tracking-wider uppercase text-amber-950/75">
+      <p className="text-xs font-semibold tracking-wider uppercase text-[#6B5048]">
         {label}
       </p>
     </div>
@@ -124,25 +124,10 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     setStatusReason(null);
 
     (async () => {
-      const resolved = await resolveInvitationBySlug(slug);
-      if (cancelled) return;
-
-      if (resolved.invitation) {
-        const inv = resolved.invitation;
-        setInvitation(inv);
-        setIsDemoMode(false);
-        const bundles = await fetchPublicInvitationBundles(inv.id, guestCode);
-        if (cancelled) return;
-        setMedia(bundles.media);
-        setWishes(bundles.wishes);
-        setMatchedGuest(bundles.matchedGuest);
-        setPublicGuests(bundles.publicGuests);
-        setLoading(false);
-        return;
-      }
-
+      // Catalog showcase demos always use local tokens so palette redesigns stay in sync
+      // (Firestore seeds can lag behind with old customAccentColor values).
       const demo = getDemoBySlug(slug);
-      if (demo && resolved.statusReason !== 'paused' && resolved.statusReason !== 'expired') {
+      if (demo) {
         const overriddenDemo = previewDesignId
           ? {
               ...demo,
@@ -160,7 +145,26 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
         if (guestCode) {
           const found = DEMO_GUESTS.find((g) => g.guestCode === guestCode.trim().toLowerCase()) || null;
           setMatchedGuest(found);
+        } else {
+          setMatchedGuest(null);
         }
+        setLoading(false);
+        return;
+      }
+
+      const resolved = await resolveInvitationBySlug(slug);
+      if (cancelled) return;
+
+      if (resolved.invitation) {
+        const inv = resolved.invitation;
+        setInvitation(inv);
+        setIsDemoMode(false);
+        const bundles = await fetchPublicInvitationBundles(inv.id, guestCode);
+        if (cancelled) return;
+        setMedia(bundles.media);
+        setWishes(bundles.wishes);
+        setMatchedGuest(bundles.matchedGuest);
+        setPublicGuests(bundles.publicGuests);
         setLoading(false);
         return;
       }

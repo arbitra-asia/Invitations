@@ -278,7 +278,21 @@
   scroll-margin-bottom: 5rem;
 }
 
-@keyframes goldShimmer {
+.envelope-stage {
+  filter: drop-shadow(0 18px 36px rgba(28, 24, 38, 0.14));
+}
+
+.envelope-flap-hinge {
+  transform-style: preserve-3d;
+}
+
+.envelope-paper {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 42%),
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.22), transparent 55%);
+}
+
+@keyframes roseGoldSheen {
   0% {
     background-position: -200% center;
   }
@@ -289,7 +303,7 @@
 
 .shimmer-foil {
   background-size: 200% auto;
-  animation: goldShimmer 6s linear infinite;
+  animation: roseGoldSheen 8s linear infinite;
 }
 
 @keyframes silkSkeleton {

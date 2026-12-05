@@ -70,7 +70,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             <AmbientPetalLayer
               accent={palette.accent}
               secondary={secondary}
-              count={tokens.ornamentDensity === 'rich' ? 8 : 4}
+              count={tokens.ornamentDensity === 'rich' ? 5 : 3}
             />
           )}
           {tokens.ambientEffect === 'starfield' && (

@@ -16,7 +16,7 @@ export const EditorialPhoto: React.FC<EditorialPhotoProps> = ({
   alt,
   className = '',
   imgClassName = 'w-full h-full object-cover',
-  accent = '#946218',
+  accent = '#C98A7B',
   fallbackTitle,
   style,
 }) => {

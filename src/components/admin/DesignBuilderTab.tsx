@@ -85,7 +85,7 @@ function createBlankTemplate(uid: string): DesignTemplate {
     surface: '#FFF9F0',
     text: '#22170D',
     muted: '#5E462D',
-    accent: '#946218',
+    accent: '#7A2E3A',
     accentSecondary: '#D6A954',
     accentText: '#FFFFFF',
     displayFont: 'plus-jakarta',
