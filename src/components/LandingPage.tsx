@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { BuiltinDesignId, DesignId, DesignTemplate } from '../types/invitation';
+import { BuiltinDesignId, DesignId, DesignTemplate, EventType } from '../types/invitation';
 import {
   DESIGN_CATALOG,
   PLAN_DEFINITIONS,
   formatMmk,
   getAmbientBackdropStyle,
-  getCardSurfaceStyle,
   getDisplayFontClass,
   getGlassTileStyle,
   getRadiusClass,
@@ -29,6 +28,59 @@ interface LandingPageProps {
   onSignOut: () => void;
 }
 
+const EVENT_SHOWCASES: Array<{
+  type: EventType;
+  label: string;
+  labelMy: string;
+  blurb: string;
+  demoPath: string;
+  accent: 'purple' | 'cyan';
+}> = [
+  {
+    type: 'wedding',
+    label: 'Weddings',
+    labelMy: 'မင်္ဂလာပွဲ',
+    blurb: 'Bilingual ceremonies, lunar dates, and keepsake RSVPs.',
+    demoPath: '/shwe-aung-may',
+    accent: 'purple',
+  },
+  {
+    type: 'birthday',
+    label: 'Birthdays',
+    labelMy: 'မွေးနေ့',
+    blurb: 'Warm single-host stories with photo grids and wishes.',
+    demoPath: '/birthday-thiri',
+    accent: 'cyan',
+  },
+  {
+    type: 'party',
+    label: 'Parties',
+    labelMy: 'ပါတီ',
+    blurb: 'Night-out energy, playlists, and table lookup for guests.',
+    demoPath: '/party-inya',
+    accent: 'purple',
+  },
+  {
+    type: 'corporate',
+    label: 'Corporate',
+    labelMy: 'ကော်ပိုရိတ်',
+    blurb: 'Launch nights, town halls, and polished guest flows.',
+    demoPath: '/shwe-aung-may',
+    accent: 'cyan',
+  },
+];
+
+const MARQUEE_ITEMS = [
+  'Weddings',
+  'Birthdays',
+  'Parties',
+  'Corporate',
+  'General Events',
+  'မြန်မာ + English',
+  'Live RSVPs',
+  'KBZPay / Wave',
+];
+
 export const LandingPage: React.FC<LandingPageProps> = ({
   user,
   isAdmin,
@@ -38,6 +90,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [featuredDesign, setFeaturedDesign] = useState<DesignId>('shwe-maroon');
   const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,170 +127,281 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
+  const primaryLabel = !user ? 'Start free' : isAdmin ? 'Admin Console' : 'Open Studio';
   const stageRadius = getRadiusClass(featuredPalette.borderRadius);
   const stageShadow = getShadowClass(featuredPalette.shadowPreset);
   const stageDisplayFont = getDisplayFontClass(featuredPalette.displayFont);
   const stageBackdrop = getAmbientBackdropStyle(featuredPalette);
-  const stageGlassCard = getCardSurfaceStyle(featuredPalette);
+  const glassTray = getGlassTileStyle(featuredPalette);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-arbitra-body">
-      {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-        <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between gap-8">
+    <div className="landing-shell relative min-h-screen font-arbitra-body overflow-x-hidden">
+      <div className="landing-noise" aria-hidden />
+
+      <header className="fixed top-0 left-0 right-0 z-50">
+        <div className="mx-auto max-w-[1400px] flex items-center justify-between px-6 md:px-10 py-5">
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#0F2B5B] font-arbitra-display whitespace-nowrap shrink-0"
+            className="flex items-center gap-3 font-arbitra-display text-lg tracking-tight"
           >
-            <img
-              src="/assets/aistudio/arbitra_9869167d.png"
-              alt="Arbitra"
-              className="w-7 h-7 object-contain"
-            />
-            <span>Invitations By Arbitra</span>
+            <span className="relative w-9 h-9 rounded-xl overflow-hidden p-[1.5px] bg-gradient-to-br from-[rgb(var(--purple))] to-[rgb(var(--cyan))] shadow-sm">
+              <img
+                src="/assets/aistudio/arbitra-mark.png"
+                alt=""
+                className="w-full h-full object-cover rounded-[10px] bg-[#0b0f18]"
+              />
+            </span>
+            <span className="font-bold text-[rgb(var(--fg))]">
+              Arbitra<span className="text-[rgb(var(--purple))]">.</span>
+              <span className="hidden sm:inline font-normal text-[rgb(var(--fg)/55%)] text-sm ml-1.5 tracking-normal">
+                Invitations
+              </span>
+            </span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-            <a href="#designs" className="hover:text-[#0F2B5B] transition-colors whitespace-nowrap shrink-0">
+          <nav className="hidden md:flex items-center gap-7 font-arbitra-label text-[10px] text-[rgb(var(--fg)/70%)]">
+            <a href="#events" className="hover:text-[rgb(var(--fg))] transition-colors">
+              Events
+            </a>
+            <a href="#designs" className="hover:text-[rgb(var(--fg))] transition-colors">
               Designs
             </a>
-            <a href="#studio" className="hover:text-[#0F2B5B] transition-colors whitespace-nowrap shrink-0">
-              Couple Studio
+            <a href="#studio" className="hover:text-[rgb(var(--fg))] transition-colors">
+              Studio
             </a>
-            <a href="#pricing" className="hover:text-[#0F2B5B] transition-colors whitespace-nowrap shrink-0">
+            <a href="#pricing" className="hover:text-[rgb(var(--fg))] transition-colors">
               Pricing
             </a>
             {user && (
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="hover:text-[#0F2B5B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="hover:text-[rgb(var(--fg))] transition-colors cursor-pointer"
               >
                 Dashboard
               </button>
             )}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={primaryAction} className="landing-btn-primary hidden sm:inline-flex">
+              {primaryLabel}
+              <ArrowRight className="w-4 h-4" />
+            </button>
             <button
               type="button"
-              onClick={primaryAction}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0F2B5B] rounded-lg hover:bg-[#173A78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="md:hidden font-arbitra-label text-[10px] flex items-center gap-3 text-[rgb(var(--fg)/80%)]"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-expanded={mobileOpen}
+              aria-label="Toggle menu"
             >
-              {!user ? 'Sign In' : isAdmin ? 'Admin Console' : 'Couple Studio'}
+              <span>{mobileOpen ? 'Close' : 'Menu'}</span>
+              <span className="w-8 h-px bg-[rgb(var(--fg)/70%)]" />
             </button>
           </div>
         </div>
+
+        {mobileOpen && (
+          <div className="md:hidden mx-6 mb-4 rounded-2xl landing-glass p-5 space-y-4">
+            {[
+              ['#events', 'Events'],
+              ['#designs', 'Designs'],
+              ['#studio', 'Studio'],
+              ['#pricing', 'Pricing'],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                onClick={() => setMobileOpen(false)}
+                className="block font-arbitra-display text-2xl tracking-tight"
+              >
+                {label}
+              </a>
+            ))}
+            <button type="button" onClick={primaryAction} className="landing-btn-primary w-full justify-center">
+              {primaryLabel}
+            </button>
+          </div>
+        )}
       </header>
 
-      {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-6 pt-14 pb-16 lg:pt-20 lg:pb-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
-          <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
-            <p className="text-sm font-medium text-[#0F2B5B]">
-              invitations.arbitra.asia · Frosted Glass &amp; Silk Gradient Editions
-            </p>
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#0F2B5B] font-arbitra-display leading-[1.12] text-balance">
-              Luxury digital wedding stationery crafted for modern global guests
-            </h1>
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-              Translucent frosted-glass invitation sheets floating over luminous gradients with glowing metallic rims, optional Myanmar Kanote floral borders, readable typography, and instant RSVPs.
-            </p>
+      {/* Hero — one composition, brand-first, full-bleed visual */}
+      <section className="relative min-h-[100svh] flex items-end md:items-center overflow-hidden">
+        <div className="absolute inset-0">
+          <img
+            src="/assets/aistudio/arbitra-hero.png"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-center scale-[1.02]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#080b12] via-[#080b12]/88 to-[#080b12]/35" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080b12] via-transparent to-[#080b12]/55" />
+          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16 opacity-40" style={{ background: 'rgb(var(--purple))' }} />
+          <div className="landing-blob w-[360px] h-[360px] bottom-0 -right-10 opacity-30" style={{ background: 'rgb(var(--cyan))', animationDelay: '2s' }} />
+          <svg className="absolute inset-0 w-full h-full opacity-[0.05]" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+            <defs>
+              <pattern id="landing-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#landing-grid)" />
+          </svg>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <button
-                type="button"
-                onClick={() => onNavigate(getDemoPath(featuredDesign))}
-                className="min-h-[46px] px-6 py-3 rounded-lg bg-[#0F2B5B] text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#173A78] transition-colors cursor-pointer"
-              >
-                <span>Open Live Demo</span>
+        <div className="relative z-10 w-full max-w-[1400px] mx-auto px-6 md:px-10 pt-32 pb-20 md:pb-28">
+          <div className="max-w-2xl space-y-7">
+            <p className="font-arbitra-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white">
+              Invitations By Arbitra<span className="text-[rgb(var(--purple))]">.</span>
+            </p>
+            <h1 className="font-arbitra-display text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[1.02] tracking-tight text-balance">
+              Digital invitations for{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[rgb(var(--purple))] to-[rgb(var(--cyan))]">
+                every celebration
+              </span>
+            </h1>
+            <p className="text-base sm:text-lg md:text-xl leading-relaxed text-[rgb(var(--fg)/72%)] max-w-xl">
+              Weddings, birthdays, parties, and corporate nights — bilingual Burmese &amp; English, live RSVPs, crafted in Yangon.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button type="button" onClick={primaryAction} className="landing-btn-primary">
+                {primaryLabel}
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <a
-                href="#designs"
-                className="min-h-[46px] px-5 py-3 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:border-[#0F2B5B] hover:text-[#0F2B5B] transition-colors inline-flex items-center"
-              >
-                Explore {allDesignIds.length} Editions
+              <a href="#events" className="landing-btn-secondary">
+                See event types
               </a>
             </div>
-
             {user && (
-              <div className="pt-2 flex items-center gap-4 text-xs text-slate-500">
-                <span>Signed in as {user.email}</span>
-                <button type="button" onClick={onSignOut} className="underline hover:text-slate-900 cursor-pointer">
-                  Sign Out
+              <p className="text-xs text-[rgb(var(--fg)/45%)] pt-1">
+                Signed in as {user.email} ·{' '}
+                <button type="button" onClick={onSignOut} className="underline hover:text-white cursor-pointer">
+                  Sign out
                 </button>
-              </div>
+              </p>
             )}
           </div>
+        </div>
+      </section>
 
-          {/* Interactive Design Preview Stage: Rich Gradient Canvas + Frosted Glass Sheet */}
-          <div className="lg:col-span-6 flex flex-col justify-between rounded-xl border border-slate-200 bg-[#F7F8FB] p-5 card-3d-soft">
-            <div className="flex flex-wrap gap-1.5 pb-4">
-              {allDesignIds.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setFeaturedDesign(id)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    featuredDesign === id
-                      ? 'bg-[#0F2B5B] text-white'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
-                  }`}
-                >
-                  {catalogMap[id].nameEn.split('&')[0].trim()}
-                </button>
-              ))}
+      {/* Marquee */}
+      <div className="relative z-10 border-y border-[rgb(var(--line)/8%)] py-5 overflow-hidden bg-[rgb(var(--bg))]">
+        <div className="landing-marquee-track font-arbitra-display text-2xl md:text-3xl text-[rgb(var(--fg)/22%)]">
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, i) => (
+            <React.Fragment key={`${item}-${i}`}>
+              <span>{item}</span>
+              <span className={i % 2 === 0 ? 'text-[rgb(var(--purple))]' : 'text-[rgb(var(--cyan))]'}>✺</span>
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+
+      {/* Event types */}
+      <section id="events" className="relative z-10 py-24 md:py-32 px-6 md:px-10">
+        <div className="max-w-[1400px] mx-auto">
+          <div className="max-w-2xl mb-14">
+            <p className="font-arbitra-label text-[11px] text-[rgb(var(--fg)/55%)] mb-3">01 — Events</p>
+            <h2 className="font-arbitra-display text-3xl md:text-5xl tracking-tight leading-[1.05]">
+              Not just weddings. <span className="text-[rgb(var(--cyan))]">Any gathering.</span>
+            </h2>
+            <p className="mt-4 text-[rgb(var(--fg)/60%)] text-base md:text-lg leading-relaxed">
+              Pick an event type, dress it in a design edition, and share a guest link that feels personal on every phone.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            {EVENT_SHOWCASES.map((event, index) => (
+              <button
+                key={event.type}
+                type="button"
+                onClick={() => onNavigate(event.demoPath)}
+                className="group text-left landing-glass rounded-2xl p-7 min-h-[240px] flex flex-col justify-between transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
+              >
+                <div className="flex items-start justify-between">
+                  <span className="font-arbitra-display text-5xl text-[rgb(var(--fg)/12%)]">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className={event.accent === 'purple' ? 'text-[rgb(var(--purple))]' : 'text-[rgb(var(--cyan))]'}>
+                    ✺
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-arbitra-display text-2xl tracking-tight">{event.label}</h3>
+                  <p className="mt-1 text-sm my-prose text-[rgb(var(--fg)/45%)]">{event.labelMy}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-[rgb(var(--fg)/55%)]">{event.blurb}</p>
+                  <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[rgb(var(--purple))] group-hover:gap-3 transition-all">
+                    Open demo <ArrowRight className="w-4 h-4" />
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Designs */}
+      <section id="designs" className="relative z-10 py-24 md:py-32 px-6 md:px-10 border-t border-[rgb(var(--line)/8%)]">
+        <div className="max-w-[1400px] mx-auto">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-start mb-12">
+            <div className="lg:col-span-5">
+              <p className="font-arbitra-label text-[11px] text-[rgb(var(--fg)/55%)] mb-3">02 — Designs</p>
+              <h2 className="font-arbitra-display text-3xl md:text-5xl tracking-tight leading-[1.05]">
+                Frosted glass editions, tuned live.
+              </h2>
+              <p className="mt-4 text-[rgb(var(--fg)/60%)] leading-relaxed">
+                {allDesignIds.length} curated atmospheres — silk gradients, metallic rims, optional Kanote borders — ready for any event type.
+              </p>
             </div>
 
-            <div
-              className={`relative flex-1 p-5 sm:p-7 flex items-center justify-center overflow-hidden border transition-all ${stageRadius}`}
-              style={{
-                ...stageBackdrop,
-                borderColor: `${featuredPalette.accent}55`,
-              }}
-            >
-              <ShowcaseCardDecorations designId={featuredDesign} palette={featuredPalette} />
+            <div className="lg:col-span-7 landing-glass rounded-2xl p-5 sm:p-6">
+              <div className="flex flex-wrap gap-2 mb-5">
+                {allDesignIds.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setFeaturedDesign(id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      featuredDesign === id
+                        ? 'bg-gradient-to-r from-[rgb(var(--purple))] to-[rgb(var(--cyan))] text-white'
+                        : 'bg-[rgb(var(--fg)/6%)] text-[rgb(var(--fg)/70%)] border border-[rgb(var(--fg)/10%)] hover:border-[rgb(var(--purple)/40%)]'
+                    }`}
+                  >
+                    {catalogMap[id].nameEn.split('&')[0].trim()}
+                  </button>
+                ))}
+              </div>
 
               <div
-                className={`relative z-10 w-full border p-6 sm:p-8 flex flex-col items-center justify-center text-center overflow-hidden transition-all ${stageRadius} ${stageShadow}`}
-                style={stageGlassCard}
+                className={`relative p-5 sm:p-7 overflow-hidden border ${stageRadius}`}
+                style={{
+                  ...stageBackdrop,
+                  borderColor: `${featuredPalette.accent}55`,
+                }}
               >
+                <ShowcaseCardDecorations designId={featuredDesign} palette={featuredPalette} />
                 <div
-                  className={`pointer-events-none absolute inset-2 border ${stageRadius}`}
-                  style={{ borderColor: `${featuredPalette.accentSecondary}3D` }}
-                />
-
-                <div className="relative z-10 flex flex-col items-center w-full">
-                  <div
-                    className={`w-full overflow-hidden border p-1 mb-5 ${stageRadius}`}
-                    style={{
-                      borderColor: `${featuredPalette.accent}4D`,
-                      background: `${featuredPalette.surface}55`,
-                    }}
-                  >
-                    <EditorialPhoto
-                      src={getEditionShowcasePhoto(featuredDesign).src}
-                      alt={getEditionShowcasePhoto(featuredDesign).alt}
-                      accent={featuredPalette.accent}
-                      fallbackTitle={featuredCopy.headline}
-                      className={`w-full h-44 sm:h-48 ${stageRadius}`}
-                    />
-                  </div>
+                  className={`relative z-10 border p-6 sm:p-8 flex flex-col items-center text-center overflow-hidden ${stageRadius} ${stageShadow}`}
+                  style={glassTray}
+                >
+                  <EditorialPhoto
+                    src={getEditionShowcasePhoto(featuredDesign).src}
+                    alt={getEditionShowcasePhoto(featuredDesign).alt}
+                    accent={featuredPalette.accent}
+                    fallbackTitle={featuredCopy.headline}
+                    className={`w-full h-44 sm:h-52 mb-5 ${stageRadius}`}
+                  />
                   <MonogramCrest
                     letters={featuredCopy.monogram}
                     designId={featuredDesign}
                     palette={featuredPalette}
-                    size={76}
+                    size={72}
                   />
                   <p className="mt-3 text-xs uppercase tracking-[0.2em]" style={{ color: featuredPalette.muted }}>
                     {featuredMeta.ritualLabel}
                   </p>
-                  <h2
+                  <h3
                     className={`mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight ${stageDisplayFont}`}
                     style={{ color: featuredPalette.text }}
                   >
@@ -250,99 +414,60 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     ) : (
                       featuredCopy.headline
                     )}
-                  </h2>
+                  </h3>
                   <p className="mt-1 text-sm my-prose" style={{ color: featuredPalette.muted }}>
                     {featuredCopyMy.mode === 'pair'
                       ? `${featuredCopyMy.primaryName} နှင့် ${featuredCopyMy.secondaryName}`
                       : featuredCopyMy.headline}
                   </p>
-                  <p className="mt-2.5 text-xs font-semibold" style={{ color: featuredPalette.accent }}>
-                    {featuredDemo.content.en.weddingDateLabel}
-                  </p>
                   <button
                     type="button"
                     onClick={() => onNavigate(getDemoPath(featuredDesign))}
-                    className={`mt-5 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider cursor-pointer card-3d-soft ${stageRadius}`}
+                    className={`mt-5 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider cursor-pointer ${stageRadius}`}
                     style={{
                       backgroundColor: featuredPalette.accent,
                       color: featuredPalette.accentText,
                       boxShadow: `0 6px 20px -4px ${featuredPalette.accent}66`,
                     }}
                   >
-                    Experience Opening Ritual
+                    Launch live demo
                   </button>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* Animated Silk & Frosted Glass Editions Catalogue */}
-      <section id="designs" className="bg-[#F7F8FB] border-y border-slate-200 py-16 lg:py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F2B5B] font-arbitra-display">
-              01. Curated Frosted Glass &amp; Silk Editions
-            </h2>
-            <p className="mt-2 text-slate-600 text-sm sm:text-base">
-              Every edition pairs a full-bleed multi-stop atmospheric gradient with translucent frosted glass cards, glowing metallic rims, and optional Kanote floral borders.
-            </p>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {allDesignIds.map((id) => {
               const meta = catalogMap[id];
               const p = meta.palettes[0];
-              const demo =
-                DEMO_INVITATIONS[id as BuiltinDesignId] || DEMO_INVITATIONS['shwe-maroon'];
               const cardRadius = getRadiusClass(p.borderRadius);
               const cardShadow = getShadowClass(p.shadowPreset);
               const cardDisplayFont = getDisplayFontClass(p.displayFont);
               const cardBackdrop = getAmbientBackdropStyle(p);
-              const glassTray = getGlassTileStyle(p);
+              const tray = getGlassTileStyle(p);
 
               return (
                 <article
                   key={id}
-                  className={`relative border p-4 overflow-hidden flex flex-col justify-between min-h-[380px] ${cardRadius} ${cardShadow}`}
+                  className={`relative border p-4 overflow-hidden flex flex-col justify-between min-h-[360px] ${cardRadius} ${cardShadow}`}
                   style={{
                     ...cardBackdrop,
                     borderColor: `${p.accent}66`,
-                    boxShadow: `inset 0 0 0 1px ${p.accentSecondary}3D, 0 18px 40px -14px rgba(15, 23, 42, 0.22)`,
                   }}
                 >
                   <ShowcaseCardDecorations designId={id} palette={p} />
-
-                  {/* Upper Showcase Photo + Crest */}
                   <div className="relative z-10 space-y-4">
-                    <div
-                      className={`overflow-hidden border p-1 ${cardRadius}`}
-                      style={{
-                        borderColor: `${p.accent}52`,
-                        background: `${p.surface}55`,
-                      }}
-                    >
-                      <EditorialPhoto
-                        src={getEditionShowcasePhoto(id).src}
-                        alt={meta.nameEn}
-                        accent={p.accent}
-                        fallbackTitle={meta.nameEn}
-                        className={`w-full h-40 ${cardRadius}`}
-                        imgClassName="w-full h-full object-cover transition-transform duration-700 hover:scale-[1.04]"
-                      />
-                    </div>
-                    <div className="px-2 pb-3 text-center flex flex-col items-center justify-center">
-                      <MonogramCrest
-                        letters={demo.content.en.monogramLetters}
-                        designId={id}
-                        palette={p}
-                        size={68}
-                      />
-                      <h3
-                        className={`mt-3 text-xl font-bold tracking-tight ${cardDisplayFont}`}
-                        style={{ color: p.text }}
-                      >
+                    <EditorialPhoto
+                      src={getEditionShowcasePhoto(id).src}
+                      alt={meta.nameEn}
+                      accent={p.accent}
+                      fallbackTitle={meta.nameEn}
+                      className={`w-full h-40 ${cardRadius}`}
+                      imgClassName="w-full h-full object-cover transition-transform duration-700 hover:scale-[1.04]"
+                    />
+                    <div className="text-center px-2">
+                      <h3 className={`text-xl font-bold tracking-tight ${cardDisplayFont}`} style={{ color: p.text }}>
                         {meta.nameEn}
                       </h3>
                       <p className="mt-1 text-xs my-prose" style={{ color: p.muted }}>
@@ -350,32 +475,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       </p>
                     </div>
                   </div>
-
-                  {/* Lower Frosted Glass Info Tray with Glowing Metallic Rim */}
-                  <div
-                    className={`relative z-10 border p-4 space-y-3.5 ${cardRadius}`}
-                    style={glassTray}
-                  >
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold" style={{ color: p.accent }}>
-                        {meta.ritualLabel}
-                      </p>
-                      <p className="text-xs" style={{ color: p.muted }}>
-                        {meta.motifLabel}
-                      </p>
-                    </div>
-
+                  <div className={`relative z-10 border p-4 mt-4 space-y-3 ${cardRadius}`} style={tray}>
+                    <p className="text-xs font-semibold" style={{ color: p.accent }}>
+                      {meta.ritualLabel}
+                    </p>
                     <button
                       type="button"
                       onClick={() => onNavigate(getDemoPath(id))}
-                      className={`w-full min-h-[42px] px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-transform hover:-translate-y-0.5 cursor-pointer ${cardRadius}`}
+                      className={`w-full min-h-[42px] px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer ${cardRadius}`}
                       style={{
                         backgroundColor: p.accent,
                         color: p.accentText,
                         boxShadow: `0 6px 18px -4px ${p.accent}66`,
                       }}
                     >
-                      Launch Live Demo
+                      Launch live demo
                     </button>
                   </div>
                 </article>
@@ -385,107 +499,119 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Capabilities / Couple Studio */}
-      <section id="studio" className="mx-auto max-w-6xl px-6 py-16 lg:py-20">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#0F2B5B] font-arbitra-display">
-            02. Built for Modern Couples Worldwide &amp; Traditional Elders
-          </h2>
-          <p className="mt-2 text-slate-600 text-sm sm:text-base">
-            From minimal international ceremonies to full bilingual Burmese honorifics and lunar dates, every section is toggleable live.
-          </p>
-        </div>
+      {/* Studio */}
+      <section id="studio" className="relative z-10 py-24 md:py-32 px-6 md:px-10 border-t border-[rgb(var(--line)/8%)] overflow-hidden">
+        <div className="landing-blob w-[420px] h-[420px] -top-20 right-0 opacity-25" style={{ background: 'rgb(var(--purple))' }} />
+        <div className="max-w-[1400px] mx-auto relative">
+          <div className="max-w-2xl mb-14">
+            <p className="font-arbitra-label text-[11px] text-[rgb(var(--fg)/55%)] mb-3">03 — Studio</p>
+            <h2 className="font-arbitra-display text-3xl md:text-5xl tracking-tight leading-[1.05]">
+              Built for hosts who need <span className="text-[rgb(var(--purple))]">control</span>, not clutter.
+            </h2>
+          </div>
 
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="space-y-2 border-t border-slate-200 pt-5">
-            <h3 className="text-base font-semibold text-[#0F2B5B]">Section Toggles &amp; Bilingual Studio</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Turn optional card modules ON or OFF anytime, edit Burmese and English side-by-side, and preview mobile or desktop live before saving.
-            </p>
-          </div>
-          <div className="space-y-2 border-t border-slate-200 pt-5">
-            <h3 className="text-base font-semibold text-[#0F2B5B]">Personalized Guest Links &amp; Table Lookup</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Paste your guest list once to generate individual ?g= links, filter ceremony schedules by guest group, and let guests look up their table seat.
-            </p>
-          </div>
-          <div className="space-y-2 border-t border-slate-200 pt-5">
-            <h3 className="text-base font-semibold text-[#0F2B5B]">KBZPay / Wave QR &amp; Keepsake Book</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Guests tap once to copy blessing account numbers, submit RSVPs with seat counts, and sign your moderated Wishing Well ready for PDF keepsake printing.
-            </p>
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                title: 'Event-aware studio',
+                body: 'Switch wedding, birthday, party, or corporate and the copy fields, sections, and guest experience adapt with you.',
+              },
+              {
+                title: 'Guest links & RSVPs',
+                body: 'Personalized ?g= links, ceremony filters, table lookup, and moderated wishing wells that export cleanly.',
+              },
+              {
+                title: 'Myanmar payment ready',
+                body: 'KBZPay and Wave QR, bilingual Burmese honorifics, lunar dates when you need them — skip when you do not.',
+              },
+            ].map((item, i) => (
+              <div key={item.title} className="landing-glass rounded-2xl p-7 space-y-4">
+                <span className="font-arbitra-display text-4xl text-[rgb(var(--fg)/15%)]">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <h3 className="font-arbitra-display text-xl tracking-tight">{item.title}</h3>
+                <p className="text-sm leading-relaxed text-[rgb(var(--fg)/55%)]">{item.body}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Pricing Matrix */}
-      <section id="pricing" className="bg-[#F7F8FB] border-t border-slate-200 py-16 lg:py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F2B5B] font-arbitra-display">
-              03. Transparent MMK Packages
+      {/* Pricing */}
+      <section id="pricing" className="relative z-10 py-24 md:py-32 px-6 md:px-10 border-t border-[rgb(var(--line)/8%)]">
+        <div className="max-w-[1400px] mx-auto">
+          <div className="max-w-2xl mb-14">
+            <p className="font-arbitra-label text-[11px] text-[rgb(var(--fg)/55%)] mb-3">04 — Pricing</p>
+            <h2 className="font-arbitra-display text-3xl md:text-5xl tracking-tight leading-[1.05]">
+              Transparent MMK packages.
             </h2>
-            <p className="mt-2 text-slate-600 text-sm sm:text-base">
-              One-time setup provisioned by Arbitra within 30 seconds. No monthly guest fees.
+            <p className="mt-4 text-[rgb(var(--fg)/60%)] leading-relaxed">
+              One-time setup. No monthly guest fees. Provisioned by Arbitra in under a minute.
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {(['basic', 'standard', 'premium'] as const).map((tier) => {
               const p = PLAN_DEFINITIONS[tier];
               const highlight = tier === 'standard';
               return (
                 <div
                   key={tier}
-                  className={`rounded-xl bg-white p-7 flex flex-col justify-between border card-3d-soft ${
-                    highlight ? 'border-[#0F2B5B]' : 'border-slate-200'
+                  className={`rounded-2xl p-7 flex flex-col justify-between landing-glass ${
+                    highlight ? 'ring-1 ring-[rgb(var(--purple)/55%)]' : ''
                   }`}
                 >
                   <div>
-                    <p className="text-xs font-semibold text-[#0F2B5B]">{p.audience}</p>
-                    <h3 className="mt-2 text-xl font-bold text-slate-900 font-arbitra-display">{p.name}</h3>
-                    <p className="mt-3 text-3xl font-bold text-[#0F2B5B] tabular-nums">
+                    <p className="font-arbitra-label text-[10px] text-[rgb(var(--purple))]">{p.audience}</p>
+                    <h3 className="mt-3 font-arbitra-display text-2xl tracking-tight">{p.name}</h3>
+                    <p className="mt-4 text-3xl font-bold tabular-nums bg-gradient-to-r from-[rgb(var(--purple))] to-[rgb(var(--cyan))] text-transparent bg-clip-text">
                       {formatMmk(p.priceMmk)}
                     </p>
-
-                    <ul className="mt-6 space-y-2.5 text-sm text-slate-600">
+                    <ul className="mt-7 space-y-2.5 text-sm text-[rgb(var(--fg)/65%)]">
                       <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[#0F2B5B] shrink-0" />
+                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
                         <span>
                           {tier === 'basic'
-                            ? '1 Flagship Edition (Warm Champagne)'
-                            : `All ${allDesignIds.length} Editions + Custom Palettes`}
+                            ? '1 flagship edition'
+                            : `All ${allDesignIds.length} editions + custom palettes`}
                         </span>
                       </li>
                       <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[#0F2B5B] shrink-0" />
+                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
                         <span className="tabular-nums">Up to {p.photoCap} compressed WebP photos</span>
                       </li>
                       <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[#0F2B5B] shrink-0" />
-                        <span className="tabular-nums">Up to {p.maxEvents} ceremony venue{p.maxEvents > 1 ? 's' : ''}</span>
+                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
+                        <span className="tabular-nums">
+                          Up to {p.maxEvents} venue{p.maxEvents > 1 ? 's' : ''}
+                        </span>
                       </li>
                       <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[#0F2B5B] shrink-0" />
-                        <span>{p.wishingWell ? 'Wishing Well + Music & Video' : 'Bilingual RSVP & KBZPay/Wave QR'}</span>
+                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
+                        <span>
+                          {p.wishingWell ? 'Wishing Well + music & video' : 'Bilingual RSVP & KBZPay/Wave QR'}
+                        </span>
                       </li>
                       <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-[#0F2B5B] shrink-0" />
-                        <span>{p.pdfKeepsake ? 'CSV Export + PDF Keepsake Book' : p.csvExport ? 'Personalized Links + CSV Export' : 'Shared Couple Invitation URL'}</span>
+                        <Check className="w-4 h-4 text-[rgb(var(--cyan))] shrink-0" />
+                        <span>
+                          {p.pdfKeepsake
+                            ? 'CSV export + PDF keepsake book'
+                            : p.csvExport
+                              ? 'Personalized links + CSV export'
+                              : 'Shared invitation URL'}
+                        </span>
                       </li>
                     </ul>
                   </div>
-
                   <button
                     type="button"
                     onClick={primaryAction}
-                    className={`mt-8 w-full min-h-[44px] px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-                      highlight
-                        ? 'bg-[#0F2B5B] text-white hover:bg-[#173A78]'
-                        : 'border border-slate-300 text-slate-800 hover:border-[#0F2B5B]'
+                    className={`mt-8 w-full justify-center ${
+                      highlight ? 'landing-btn-primary' : 'landing-btn-secondary'
                     }`}
                   >
-                    {user ? 'Open Workspace' : 'Sign In to Get Started'}
+                    {user ? 'Open workspace' : 'Sign in to get started'}
                   </button>
                 </div>
               );
@@ -494,10 +620,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 bg-white py-8 px-6">
-        <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <span>Invitations By Arbitra · Yangon, Myanmar</span>
-          <span>invitations.arbitra.asia</span>
+      <footer className="relative z-10 border-t border-[rgb(var(--line)/8%)] py-10 px-6 md:px-10">
+        <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <img src="/assets/aistudio/arbitra-mark.png" alt="" className="w-8 h-8 rounded-lg object-cover" />
+            <div>
+              <p className="font-arbitra-display font-bold tracking-tight">
+                Arbitra<span className="text-[rgb(var(--purple))]">.</span> Invitations
+              </p>
+              <p className="text-xs text-[rgb(var(--fg)/45%)] mt-0.5">Yangon, Myanmar</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-5 text-sm text-[rgb(var(--fg)/50%)]">
+            <a href="https://arbitra.asia" className="hover:text-[rgb(var(--purple))] transition-colors">
+              arbitra.asia
+            </a>
+            <span>invitations.arbitra.asia</span>
+            <a href="mailto:arbitra.co@gmail.com" className="hover:text-[rgb(var(--cyan))] transition-colors">
+              arbitra.co@gmail.com
+            </a>
+          </div>
         </div>
       </footer>
     </div>
