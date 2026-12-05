@@ -5,9 +5,9 @@ import {
   DesignPalette,
   getCardSurfaceStyle,
   getDisplayFontClass,
-  getGlassTileStyle,
   getRadiusClass,
   getShadowClass,
+  hexToRgba,
 } from '../../utils/plans';
 import { KanoteDividerGraphic, KanotePatternBorder } from './KanotePatternBorder';
 
@@ -20,7 +20,6 @@ export const MonogramCrest: React.FC<{
   const displayLetters = letters?.trim() || 'A & M';
   const secondary = palette.accentSecondary || palette.accent;
   const displayFont = getDisplayFontClass(palette.displayFont);
-  const discGlass = getGlassTileStyle(palette);
 
   return (
     <div
@@ -65,8 +64,12 @@ export const MonogramCrest: React.FC<{
       </motion.svg>
 
       <div
-        className="absolute inset-[16%] rounded-full flex items-center justify-center border card-3d-soft"
-        style={discGlass}
+        className="absolute inset-[16%] rounded-full flex items-center justify-center border"
+        style={{
+          background: palette.surface,
+          borderColor: hexToRgba(palette.accent, 0.28),
+          boxShadow: `0 8px 20px -12px ${hexToRgba(palette.accent, 0.45)}`,
+        }}
       >
         <span
           className={`text-sm sm:text-base font-bold tracking-[0.14em] ${displayFont}`}
@@ -79,26 +82,21 @@ export const MonogramCrest: React.FC<{
   );
 };
 
-/* Editorial 3D Frosted Glass Frame with optional Kanote corners and metallic border */
+/** Solid stationery frame with optional Kanote corners — no frosted glass nesting. */
 export const KanoteRoyalFrame: React.FC<{
   palette: DesignPalette;
   children: React.ReactNode;
 }> = ({ palette, children }) => {
   const radiusClass = getRadiusClass(palette.borderRadius);
   const shadowClass = getShadowClass(palette.shadowPreset);
-  const glassCardStyle = getCardSurfaceStyle(palette);
+  const cardStyle = getCardSurfaceStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
 
   return (
     <div
       className={`relative mx-auto max-w-4xl border px-6 sm:px-12 pt-12 pb-10 overflow-hidden ${radiusClass} ${shadowClass}`}
-      style={glassCardStyle}
+      style={cardStyle}
     >
-      <div
-        className={`pointer-events-none absolute inset-2.5 border ${radiusClass}`}
-        style={{ borderColor: `${secondary}38` }}
-      />
-
       {palette.kanoteBorderMode !== 'none' && (
         <KanotePatternBorder
           mode={palette.kanoteBorderMode}

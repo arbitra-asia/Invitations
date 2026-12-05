@@ -44,11 +44,11 @@ const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
     style={{ background: bg }}
   >
     <div
-      className="max-w-lg w-full border rounded-lg p-8 sm:p-10 card-3d-sculpted backdrop-blur-xl space-y-6 text-center"
+      className="max-w-lg w-full border rounded-md p-8 sm:p-10 card-3d-soft space-y-6 text-center"
       style={{
-        background: 'linear-gradient(155deg, rgba(255,249,240,0.68) 0%, rgba(255,249,240,0.44) 100%)',
-        borderColor: 'rgba(148, 98, 24, 0.45)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.85), 0 0 26px -4px rgba(148,98,24,0.28), 0 18px 42px -12px rgba(20,24,38,0.16)',
+        background: '#FFF9F0',
+        borderColor: 'rgba(148, 98, 24, 0.28)',
+        boxShadow: '0 16px 36px -22px rgba(28,24,38,0.18)',
       }}
     >
       <div className="mx-auto w-20 h-20 rounded-full silk-skeleton border border-amber-700/25" />

@@ -233,24 +233,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle 3D editorial card elevation presets */
+/* Modern invitation elevation — no frosted inset highlights */
 .card-3d-none {
   box-shadow: none;
 }
 
 .card-3d-soft {
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 10px 28px -8px rgba(15, 23, 42, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  box-shadow: 0 10px 28px -18px rgba(28, 24, 38, 0.14);
 }
 
 .card-3d-sculpted {
-  box-shadow:
-    0 2px 4px rgba(15, 23, 42, 0.06),
-    0 18px 42px -12px rgba(15, 23, 42, 0.16),
-    0 32px 64px -24px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  box-shadow: 0 16px 40px -22px rgba(28, 24, 38, 0.18);
+}
+
+.invite-tile {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.28s ease;
+}
+
+.invite-tile:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px -18px rgba(28, 24, 38, 0.22);
+}
+
+.invite-media {
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .invite-media,
+.invite-media:hover {
+  transform: scale(1.04);
+}
+
+.invite-sticky-cta {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+}
+
+#invite-rsvp,
+#invite-schedule {
+  scroll-margin-top: 5.5rem;
+  scroll-margin-bottom: 5rem;
 }
 
 @keyframes goldShimmer {
@@ -291,6 +316,11 @@
   .shimmer-foil,
   .silk-skeleton {
     animation: none;
+  }
+  .invite-tile:hover,
+  .group:hover .invite-media,
+  .invite-media:hover {
+    transform: none;
   }
   html {
     scroll-behavior: auto;

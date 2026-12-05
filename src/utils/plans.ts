@@ -169,76 +169,61 @@ export function isHexDark(hex: string): boolean {
 }
 
 /**
- * Multi-layered atmospheric backdrop behind frosted glass cards so rich gradients
- * visibly bloom and refract through every section, ritual, and preview card.
+ * Soft atmospheric page backdrop — gradient field without forcing frosted cards on top.
  */
 export function getAmbientBackdropStyle(palette: DesignPalette): CSSProperties {
   const sec = palette.accentSecondary || palette.accent;
   const dark = isHexDark(palette.bg);
-  const bloomA = hexToRgba(palette.accent, dark ? 0.24 : 0.26);
-  const bloomB = hexToRgba(sec, dark ? 0.22 : 0.28);
+  const bloomA = hexToRgba(palette.accent, dark ? 0.18 : 0.14);
+  const bloomB = hexToRgba(sec, dark ? 0.14 : 0.12);
   const baseGrad = palette.gradientCss || buildGradientCss(palette.gradientSpec);
 
   return {
     backgroundColor: palette.bg,
-    backgroundImage: `radial-gradient(circle at 14% 12%, ${bloomA} 0%, transparent 46%), radial-gradient(circle at 86% 24%, ${bloomB} 0%, transparent 48%), radial-gradient(circle at 50% 82%, ${bloomA} 0%, transparent 52%), ${baseGrad}`,
+    backgroundImage: `radial-gradient(ellipse at 20% 0%, ${bloomA} 0%, transparent 55%), radial-gradient(ellipse at 90% 20%, ${bloomB} 0%, transparent 50%), ${baseGrad}`,
     color: palette.text,
   };
 }
 
 /**
- * Translucent frosted glass surface over rich gradients with glowing metallic
- * borders and optional 3D elevation depth. Never opaque flat white.
+ * Solid modern section surface — opaque stationery, hairline border, soft depth.
+ * No frosted glass / backdrop blur.
  */
 export function getCardSurfaceStyle(
   palette: DesignPalette,
-  options?: { opacity?: number }
+  _options?: { opacity?: number }
 ): CSSProperties {
   const dark = isHexDark(palette.surface);
-  const alpha = options?.opacity ?? (dark ? 0.58 : 0.48);
-  const sec = palette.accentSecondary || palette.accent;
+  const border = hexToRgba(palette.accent, dark ? 0.28 : 0.16);
 
-  const topHighlight = dark ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.85)';
-  const rimInner = hexToRgba(sec, dark ? 0.42 : 0.34);
-  const rimGlow = hexToRgba(palette.accent, dark ? 0.38 : 0.28);
-  const rimCrisp = hexToRgba(palette.accent, dark ? 0.58 : 0.45);
-
-  let shadowDepth = '';
+  let shadow = 'none';
   if (palette.shadowPreset === 'elevated-3d') {
-    shadowDepth = dark
-      ? ', 0 20px 44px -12px rgba(4, 8, 18, 0.65), 0 34px 68px -24px rgba(4, 8, 18, 0.48)'
-      : ', 0 18px 42px -12px rgba(20, 24, 38, 0.16), 0 32px 64px -24px rgba(20, 24, 38, 0.12)';
+    shadow = dark
+      ? '0 18px 40px -20px rgba(0,0,0,0.55)'
+      : '0 16px 36px -22px rgba(28,24,38,0.18)';
   } else if (palette.shadowPreset === 'soft-float') {
-    shadowDepth = dark
-      ? ', 0 12px 30px -10px rgba(4, 8, 18, 0.52)'
-      : ', 0 12px 28px -8px rgba(20, 24, 38, 0.12)';
+    shadow = dark
+      ? '0 10px 28px -16px rgba(0,0,0,0.45)'
+      : '0 10px 28px -18px rgba(28,24,38,0.12)';
   }
 
   return {
-    background: `linear-gradient(155deg, ${hexToRgba(palette.surface, Math.min(0.85, alpha + 0.16))} 0%, ${hexToRgba(palette.surface, alpha)} 55%, ${hexToRgba(palette.gradientSpec?.bgTo || palette.bg, Math.max(0.28, alpha - 0.08))} 100%)`,
-    backdropFilter: 'blur(18px) saturate(140%)',
-    WebkitBackdropFilter: 'blur(18px) saturate(140%)',
-    borderColor: palette.borderStyle === 'none' ? hexToRgba(palette.accent, 0.22) : rimCrisp,
-    boxShadow: `inset 0 1px 0 ${topHighlight}, inset 0 0 0 1px ${rimInner}, 0 0 26px -4px ${rimGlow}${shadowDepth}`,
+    background: palette.surface,
+    borderColor: palette.borderStyle === 'none' ? 'transparent' : border,
+    boxShadow: shadow,
     color: palette.text,
   };
 }
 
 /**
- * Lighter translucent glass treatment for nested tiles (countdown boxes, FAQs,
- * gift account chips, and landing catalogue info trays).
+ * Nested interactive tiles (countdown, FAQ rows) — solid, hoverable, no glass blur.
  */
 export function getGlassTileStyle(palette: DesignPalette): CSSProperties {
   const dark = isHexDark(palette.surface);
-  const alpha = dark ? 0.52 : 0.42;
-  const sec = palette.accentSecondary || palette.accent;
-
   return {
-    background: `linear-gradient(150deg, ${hexToRgba(palette.surface, alpha + 0.14)} 0%, ${hexToRgba(palette.surface, alpha)} 100%)`,
-    backdropFilter: 'blur(14px) saturate(135%)',
-    WebkitBackdropFilter: 'blur(14px) saturate(135%)',
-    borderColor: hexToRgba(palette.accent, dark ? 0.50 : 0.38),
-    boxShadow: `inset 0 1px 0 ${dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.78)'}, inset 0 0 0 1px ${hexToRgba(sec, 0.24)}, 0 0 16px -4px ${hexToRgba(palette.accent, 0.22)}`,
+    background: dark ? hexToRgba(palette.accent, 0.12) : hexToRgba(palette.accent, 0.06),
+    borderColor: hexToRgba(palette.accent, dark ? 0.28 : 0.14),
+    boxShadow: 'none',
     color: palette.text,
   };
 }
@@ -300,7 +285,7 @@ export const DESIGN_CATALOG: Record<BuiltinDesignId, DesignMeta> = {
     id: 'shwe-maroon',
     nameEn: 'Warm Champagne & Amber Gold',
     nameMy: 'ရှန်ပိန်ရွှေနှင့် ပိုးသားအလင်း',
-    tagline: 'Luminous Frosted Glass over Rich Champagne Silk Gradient',
+    tagline: 'Warm champagne silk with gold monogram stationery',
     ritualLabel: 'Silk Veil & Embossed Monogram Reveal',
     motifLabel: 'Rich Champagne Gradient · Glowing Gold Metallic Rim',
     demoSlug: 'shwe-aung-may',
@@ -374,7 +359,7 @@ export const DESIGN_CATALOG: Record<BuiltinDesignId, DesignMeta> = {
     id: 'emerald-champagne',
     nameEn: 'Eucalyptus Sage & Jade Silk',
     nameMy: 'ယူကလစ်စိမ်းမြနှင့် ရွှေအိုရောင်',
-    tagline: 'Frosted Botanical Glass over Rich Eucalyptus & Jade Gradient',
+    tagline: 'Botanical eucalyptus and jade editorial stationery',
     ritualLabel: 'Botanical Veil & Pressed Seal Reveal',
     motifLabel: 'Rich Sage Gradient · Glowing Brass & Jade Rim',
     demoSlug: 'emerald-thura-hnin',
@@ -448,8 +433,8 @@ export const DESIGN_CATALOG: Record<BuiltinDesignId, DesignMeta> = {
     id: 'midnight-silver',
     nameEn: 'Coastal Sapphire & Pearl Silk',
     nameMy: 'နီလာမိုးပြာနှင့် ပုလဲရောင်',
-    tagline: 'Translucent Glass over Luminous Sapphire & Sky Silk Gradient',
-    ritualLabel: 'Frosted Horizon & Pearl Crest Reveal',
+    tagline: 'Midnight sapphire silk with pearl crest stationery',
+    ritualLabel: 'Horizon & Pearl Crest Reveal',
     motifLabel: 'Rich Sapphire Gradient · Glowing Silver-Blue Rim',
     demoSlug: 'midnight-kyaw-su',
     palettes: [
@@ -522,7 +507,7 @@ export const DESIGN_CATALOG: Record<BuiltinDesignId, DesignMeta> = {
     id: 'ivory-rosegold',
     nameEn: 'Rose Blush & Antique Rose-Gold',
     nameMy: 'နှင်းဆီပိုးသားနှင့် ရွှေပန်းရောင်',
-    tagline: 'Romantic Frosted Glass over Satin Rose Blush Gradient',
+    tagline: 'Romantic rose blush satin stationery',
     ritualLabel: 'Pressed Wax Seal & Silk Envelope Reveal',
     motifLabel: 'Rich Rose Blush Gradient · Glowing Rose-Gold Rim',
     demoSlug: 'ivory-min-ei',
@@ -596,7 +581,7 @@ export const DESIGN_CATALOG: Record<BuiltinDesignId, DesignMeta> = {
     id: 'noir-deco',
     nameEn: 'Obsidian Velvet & Champagne Gold',
     nameMy: 'အနက်ရောင်ကတ္တီပါနှင့် ရှန်ပိန်ရွှေ',
-    tagline: 'Smoked Glass over Deep Obsidian Gradient with Glowing Gold Rim',
+    tagline: 'Deep obsidian evening stationery with gold rim',
     ritualLabel: 'Silk Curtain Parting Reveal',
     motifLabel: 'Deep Obsidian Gradient · Glowing Gold Metallic Rim',
     demoSlug: 'deco-zayar-nwe',

@@ -52,7 +52,7 @@ export function presentationForLayout(layout: BaseLayoutId): DesignPresentation 
   return {
     heroStyle,
     sectionDensity: 'balanced',
-    cardStyle: 'glass',
+    cardStyle: 'solid',
     ornamentDensity: 'subtle',
     ritualIntensity: 'standard',
     ambientEffect,
@@ -126,7 +126,7 @@ export function densityPadding(density: SectionDensity | undefined, fallback: st
 }
 
 export function cardOpacity(style: CardStyle | undefined): number | undefined {
-  if (!style || style === 'glass') return undefined;
-  if (style === 'solid') return 0.94;
+  // Legacy 'glass' now renders as solid stationery (no translucent blur).
+  if (!style || style === 'glass' || style === 'solid') return 1;
   return 0.18;
 }

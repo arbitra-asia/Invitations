@@ -6,9 +6,9 @@ import {
   getAmbientBackdropStyle,
   getCardSurfaceStyle,
   getDisplayFontClass,
-  getGlassTileStyle,
   getRadiusClass,
   getShadowClass,
+  hexToRgba,
 } from '../../utils/plans';
 import { KanotePatternBorder } from './KanotePatternBorder';
 import { AmbientPetalLayer, MonogramCrest } from './Ornaments';
@@ -62,8 +62,7 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   const radiusClass = getRadiusClass(palette.borderRadius);
   const shadowClass = getShadowClass(palette.shadowPreset === 'none' ? 'soft-float' : palette.shadowPreset);
   const backdropStyle = getAmbientBackdropStyle(palette);
-  const glassCardStyle = getCardSurfaceStyle(palette);
-  const skipGlassStyle = getGlassTileStyle(palette);
+  const cardStyle = getCardSurfaceStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
 
   return (
@@ -77,14 +76,13 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
       >
         <AmbientPetalLayer accent={palette.accent} secondary={secondary} count={7} />
 
-        {/* Split Silk Curtains for split-curtain ritual */}
         {palette.ritualStyle === 'split-curtain' && (
           <>
             <motion.div
               className="fixed inset-y-0 left-0 w-1/2 border-r pointer-events-none z-20"
               style={{
                 background: palette.gradientCss || palette.bg,
-                borderColor: `${palette.accent}66`,
+                borderColor: hexToRgba(palette.accent, 0.35),
               }}
               initial={{ x: '-98%' }}
               animate={{ x: opening ? '-100%' : '-95%' }}
@@ -94,7 +92,7 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
               className="fixed inset-y-0 right-0 w-1/2 border-l pointer-events-none z-20"
               style={{
                 background: palette.gradientCss || palette.bg,
-                borderColor: `${palette.accent}66`,
+                borderColor: hexToRgba(palette.accent, 0.35),
               }}
               initial={{ x: '98%' }}
               animate={{ x: opening ? '100%' : '95%' }}
@@ -106,19 +104,19 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
         <button
           type="button"
           onClick={onComplete}
-          className={`absolute top-5 right-5 z-30 min-h-[44px] min-w-[44px] px-4 py-2 text-xs font-semibold tracking-wider uppercase border transition-opacity hover:opacity-85 cursor-pointer ${radiusClass}`}
+          className={`absolute top-5 right-5 z-30 min-h-[44px] min-w-[44px] px-4 py-2 text-xs font-semibold tracking-wider uppercase border transition-transform hover:-translate-y-0.5 cursor-pointer ${radiusClass}`}
           style={{
-            ...skipGlassStyle,
+            background: hexToRgba(palette.surface, 0.9),
+            borderColor: hexToRgba(palette.accent, 0.22),
             color: palette.muted,
           }}
         >
           {skipLabel}
         </button>
 
-        {/* Translucent Frosted Glass Stationery Card with Glowing Metallic Rim */}
         <motion.div
           className={`relative z-10 w-full max-w-lg border px-7 sm:px-12 py-10 sm:py-12 overflow-hidden ${radiusClass} ${shadowClass}`}
-          style={glassCardStyle}
+          style={cardStyle}
           initial={{ scale: 0.96, opacity: 0, y: 16 }}
           animate={
             opening
@@ -127,11 +125,6 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
           }
           transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
         >
-          <div
-            className={`pointer-events-none absolute inset-2.5 border ${radiusClass}`}
-            style={{ borderColor: `${secondary}3B` }}
-          />
-
           {palette.kanoteBorderMode !== 'none' && (
             <KanotePatternBorder
               mode={palette.kanoteBorderMode}
@@ -172,11 +165,11 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
               <button
                 type="button"
                 onClick={handleOpen}
-                className={`min-h-[46px] px-8 py-3 text-xs sm:text-sm font-semibold tracking-wider uppercase transition-transform hover:-translate-y-0.5 active:scale-95 cursor-pointer card-3d-soft ${radiusClass}`}
+                className={`min-h-[46px] px-8 py-3 text-xs sm:text-sm font-semibold tracking-wider uppercase transition-transform hover:-translate-y-0.5 active:scale-95 cursor-pointer ${radiusClass}`}
                 style={{
                   backgroundColor: palette.accent,
                   color: palette.accentText,
-                  boxShadow: `0 8px 24px -4px ${palette.accent}66`,
+                  boxShadow: `0 10px 24px -10px ${hexToRgba(palette.accent, 0.55)}`,
                 }}
               >
                 {openLabel}
