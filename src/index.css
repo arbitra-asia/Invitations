@@ -89,7 +89,6 @@
 }
 
 .landing-btn-primary {
-  display: inline-flex;
   align-items: center;
   gap: 0.55rem;
   min-height: 48px;
@@ -109,7 +108,6 @@
 }
 
 .landing-btn-secondary {
-  display: inline-flex;
   align-items: center;
   min-height: 48px;
   padding: 0.8rem 1.25rem;

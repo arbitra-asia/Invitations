@@ -188,7 +188,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </nav>
 
           <div className="flex items-center gap-3">
-            <button type="button" onClick={primaryAction} className="landing-btn-primary hidden md:inline-flex">
+            <button type="button" onClick={primaryAction} className="landing-btn-primary hidden md:inline-flex items-center">
               {primaryLabel}
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -222,7 +222,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {label}
               </a>
             ))}
-            <button type="button" onClick={primaryAction} className="landing-btn-primary w-full justify-center">
+            <button type="button" onClick={primaryAction} className="landing-btn-primary inline-flex w-full justify-center">
               {primaryLabel}
             </button>
           </div>
@@ -240,10 +240,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             className="absolute inset-0 h-full w-full"
             imgClassName="h-full w-full object-cover object-[center_30%] scale-[1.03]"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#080b12] via-[#080b12]/92 to-[#080b12]/45" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#080b12] via-[#080b12]/25 to-[#080b12]/70" />
-          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16 opacity-35" style={{ background: 'rgb(var(--purple))' }} />
-          <div className="landing-blob w-[360px] h-[360px] bottom-0 -right-10 opacity-25" style={{ background: 'rgb(var(--cyan))', animationDelay: '2s' }} />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#080b12] via-[#080b12]/82 to-[#080b12]/28" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080b12] via-transparent to-[#080b12]/55" />
+          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16 opacity-30" style={{ background: 'rgb(var(--purple))' }} />
+          <div className="landing-blob w-[360px] h-[360px] bottom-0 -right-10 opacity-22" style={{ background: 'rgb(var(--cyan))', animationDelay: '2s' }} />
           <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg" aria-hidden>
             <defs>
               <pattern id="landing-grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -274,11 +274,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Weddings, birthdays, parties, and corporate nights — bilingual Burmese &amp; English, live RSVPs, crafted in Yangon.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button type="button" onClick={primaryAction} className="landing-btn-primary">
+              <button type="button" onClick={primaryAction} className="landing-btn-primary inline-flex">
                 {primaryLabel}
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <a href="#events" className="landing-btn-secondary">
+              <a href="#events" className="landing-btn-secondary inline-flex">
                 See event types
               </a>
             </div>
@@ -615,7 +615,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <button
                     type="button"
                     onClick={primaryAction}
-                    className={`mt-8 w-full justify-center ${
+                    className={`mt-8 inline-flex w-full justify-center ${
                       highlight ? 'landing-btn-primary' : 'landing-btn-secondary'
                     }`}
                   >
