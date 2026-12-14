@@ -240,9 +240,9 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   useEffect(() => {
     const designId = invitation?.designId;
     if (!designId || !DESIGN_IDS.includes(designId as BuiltinDesignId)) return;
-    const font = DESIGN_CATALOG[designId as BuiltinDesignId].palettes[0]?.displayFont;
+    const font = invitation?.displayFont || DESIGN_CATALOG[designId as BuiltinDesignId].palettes[0]?.displayFont;
     if (font) ensureThemeFonts([font]);
-  }, [invitation?.designId]);
+  }, [invitation?.designId, invitation?.displayFont]);
 
   const effectiveDesignId =
     previewDesignId && previewInvitation
@@ -311,13 +311,16 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     ? [customDesign, ...previewDesignTemplates.filter((d) => d.id !== customDesign.id)]
     : previewDesignTemplates;
 
-  const palette = getEffectivePalette(
-    effectiveDesignId,
-    invitation.paletteId,
-    invitation.customAccentColor,
-    invitation.customSurfaceColors,
-    combinedTemplates
-  );
+  const palette = {
+    ...getEffectivePalette(
+      effectiveDesignId,
+      invitation.paletteId,
+      invitation.customAccentColor,
+      invitation.customSurfaceColors,
+      combinedTemplates
+    ),
+    ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
+  };
 
   const builtinTheme = THEME_MAP[effectiveDesignId as BuiltinDesignId];
   const ritualCopy = resolveEventCopy(invitation, language, {

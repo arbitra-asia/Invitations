@@ -48,7 +48,8 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   const bodyClass = getBodyFontClass(palette.bodyFont);
   const backdropStyle = getAmbientBackdropStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
-  const heroStyle = tokens?.heroStyle ?? (layout === 'botanical' || layout === 'evening' ? 'split' : 'overlay');
+  const heroStyle =
+    invitation.heroStyle || tokens?.heroStyle || (layout === 'botanical' || layout === 'evening' ? 'split' : 'overlay');
   const isSplitHero = heroStyle === 'split';
   const duration = tokens ? motionDuration(tokens.motionLevel, 0.72) : 0.72;
   const heroPad = tokens

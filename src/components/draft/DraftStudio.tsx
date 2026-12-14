@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
-import { EventType, InvitationDoc, MediaAsset } from '../../types/invitation';
-import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, isHexDark } from '../../utils/plans';
+import { EventType, InvitationDoc, MediaAsset, VisibleSections } from '../../types/invitation';
+import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, getDisplayFontClass } from '../../utils/plans';
 import { fitInvitationToPlan, photoCountOf, recommendPlan, signalsFromInvitation } from '../../utils/recommendPlan';
 import {
   DraftStep,
@@ -27,7 +27,8 @@ import { compressImageToWebP } from '../../utils/media';
 import { ensureThemeFonts } from '../../utils/themeFonts';
 import { recordAnalyticsEvent } from '../../utils/analytics';
 import { claimDraftInvitation, publishFamilyPreview } from '../../services/firestoreService';
-import { eventTypeOf, monogramFor, studioFieldLabels, withMirroredNames } from '../../utils/eventCopy';
+import { eventTypeOf, monogramFor, resolveEventCopy, studioFieldLabels, withMirroredNames } from '../../utils/eventCopy';
+import { LookControls } from './LookControls';
 import { getEditionShowcasePhoto } from '../../data/weddingStockImages';
 import { EditorialPhoto } from '../invitations/EditorialPhoto';
 import { GuestInvitationView } from '../invitations/GuestInvitationView';
@@ -39,7 +40,26 @@ interface DraftStudioProps {
   onOpenAuth: () => void;
 }
 
-type Extra = 'menu' | 'photo' | 'myanmar' | 'link';
+type Sheet = 'words' | 'colors' | 'type' | 'sections' | 'photo' | 'myanmar' | 'link';
+
+const SHEETS: Array<{ id: Sheet; label: string }> = [
+  { id: 'words', label: 'Words' },
+  { id: 'colors', label: 'Colors' },
+  { id: 'type', label: 'Type' },
+  { id: 'sections', label: 'Sections' },
+  { id: 'photo', label: 'Photo' },
+  { id: 'myanmar', label: 'Myanmar' },
+  { id: 'link', label: 'Link' },
+];
+
+const SECTION_TOGGLES: Array<{ key: keyof VisibleSections; label: string }> = [
+  { key: 'ourStory', label: 'Story' },
+  { key: 'gallery', label: 'Gallery' },
+  { key: 'wishingWell', label: 'Wishes' },
+  { key: 'gifts', label: 'Gifts' },
+  { key: 'music', label: 'Music' },
+  { key: 'dressCode', label: 'Dress' },
+];
 
 const QUESTION_STEPS: DraftStep[] = ['gathering', 'who', 'when', 'look'];
 
@@ -168,7 +188,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
   const [claiming, setClaiming] = useState(false);
   const [notice, setNotice] = useState('');
   const [translating, setTranslating] = useState(false);
-  const [extra, setExtra] = useState<Extra | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,6 +213,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
     }, 280);
     return () => window.clearTimeout(timer);
   }, [draft, media, slug, step, ready]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
   useEffect(() => {
     if (step !== 'when') return;
@@ -247,11 +271,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
     ? (draft.designId as (typeof DESIGN_IDS)[number])
     : 'shwe-maroon';
   const lookPalette = DESIGN_CATALOG[lookId].palettes[0];
-  const lookDark = isHexDark(lookPalette.bg);
 
   useEffect(() => {
-    ensureThemeFonts([lookPalette.displayFont]);
-  }, [lookPalette.displayFont]);
+    ensureThemeFonts([draft.displayFont || lookPalette.displayFont]);
+  }, [lookPalette.displayFont, draft.displayFont]);
 
   const chooseOccasion = (type: EventType) => {
     setSelectedType(type);
@@ -365,7 +388,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
       onNavigate(`/dashboard?inv=${result.invitationId}`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not publish yet.');
-      setExtra('link');
+      setSheet('link');
       setStep('ready');
     } finally {
       setClaiming(false);
@@ -373,26 +396,37 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
   };
 
   const questionIndex = QUESTION_STEPS.indexOf(step);
-  const onLook = step === 'look';
-  const shellStyle = onLook
-    ? { background: lookPalette.gradientCss, color: lookDark ? '#F7F4EF' : lookPalette.text }
-    : undefined;
+  const advance = () => {
+    if (step === 'gathering') {
+      if (!selectedType) return;
+      setStep('who');
+      return;
+    }
+    if (step === 'who') setStep('when');
+    else if (step === 'when') setStep('look');
+    else if (step === 'look') setStep('ready');
+  };
+  const sampleCopy = resolveEventCopy(withPreviewFallbacks(draft), 'en');
+  const sampleFont = draft.displayFont || lookPalette.displayFont;
+  const samplePaper = draft.customSurfaceColors?.bg || lookPalette.bg;
+  const sampleInk = draft.customSurfaceColors?.text || lookPalette.text;
+  const sampleAccent = draft.customAccentColor || lookPalette.accent;
 
   return (
-    <div className="landing-shell relative min-h-screen font-arbitra-body" data-theme="light" style={shellStyle}>
+    <div className="landing-shell relative min-h-screen font-arbitra-body" data-theme="light">
       <header className="fixed top-0 inset-x-0 z-40">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">
           <button type="button" onClick={() => onNavigate('/')} className="flex items-center gap-2 cursor-pointer">
             <img src="/assets/aistudio/arbitra-mark.png" alt="" className="h-8 w-8 rounded-lg object-cover" />
             <span className="font-arbitra-display text-lg">
-              Arbitra<span style={{ color: onLook ? undefined : 'rgb(var(--purple))' }}>.</span>
+              Arbitra<span style={{ color: 'rgb(var(--purple))' }}>.</span>
             </span>
           </button>
           {PREVIOUS[step] && (
             <button
               type="button"
-              onClick={() => {
-                setExtra(null);
+                onClick={() => {
+                setSheet(null);
                 setStep(PREVIOUS[step]!);
               }}
               className="text-sm font-semibold cursor-pointer"
@@ -409,7 +443,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                 className="h-1.5 rounded-full transition-all"
                 style={{
                   width: index === questionIndex ? 22 : 8,
-                  background: index === questionIndex ? (onLook && lookDark ? '#F7F4EF' : 'rgb(var(--purple))') : 'rgb(var(--line) / 0.22)',
+                  background: index === questionIndex ? 'rgb(var(--purple))' : 'rgb(var(--line) / 0.22)',
                 }}
               />
             ))}
@@ -417,7 +451,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
         )}
       </header>
 
-      <main className={`mx-auto px-5 pt-28 pb-16 ${step === 'gathering' || step === 'look' || step === 'ready' ? 'max-w-3xl' : 'max-w-lg'}`}>
+      <main className={`mx-auto px-5 pt-24 pb-36 ${step === 'gathering' || step === 'look' ? 'max-w-3xl' : 'max-w-lg'} ${step === 'ready' ? 'max-w-3xl px-0 sm:px-5' : ''}`}>
         {step === 'gathering' && (
           <section>
             <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">Create</p>
@@ -431,7 +465,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                     key={item.type}
                     type="button"
                     onClick={() => chooseOccasion(item.type)}
-                    className="grid grid-cols-[88px_1fr] items-center gap-4 rounded-2xl p-2 text-left cursor-pointer"
+                    className="grid grid-cols-[72px_1fr] items-center gap-3 rounded-2xl p-2 text-left cursor-pointer"
                     style={{ background: selected ? 'rgb(var(--soft))' : 'transparent' }}
                   >
                     <EditorialPhoto
@@ -439,25 +473,17 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                       alt={item.label}
                       accent="#8C54A3"
                       fallbackTitle={item.label}
-                      className="h-[88px] w-[88px] rounded-xl"
+                      className="h-[72px] w-[72px] rounded-xl"
                       imgClassName="h-full w-full object-cover"
                     />
                     <span>
-                      <span className="block font-arbitra-display text-2xl tracking-tight">{item.label}</span>
+                      <span className="block font-arbitra-display text-xl tracking-tight">{item.label}</span>
                       <span className="mt-1 block text-sm text-[rgb(var(--muted))]">{item.blurb}</span>
                     </span>
                   </button>
                 );
               })}
             </div>
-            <button
-              type="button"
-              disabled={!selectedType}
-              onClick={() => setStep('who')}
-              className="landing-btn-primary mt-8 inline-flex w-full justify-center disabled:opacity-40"
-            >
-              Continue
-            </button>
           </section>
         )}
 
@@ -516,9 +542,6 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                 </>
               )}
             </div>
-            <button type="button" onClick={() => setStep('when')} className="landing-btn-primary mt-10 inline-flex w-full justify-center">
-              Continue
-            </button>
           </section>
         )}
 
@@ -544,16 +567,14 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                 }
               />
             </div>
-            <button type="button" onClick={() => setStep('look')} className="landing-btn-primary mt-10 inline-flex w-full justify-center">
-              Continue
-            </button>
           </section>
         )}
 
         {step === 'look' && (
           <section>
-            <h1 className="font-arbitra-display text-4xl tracking-tight">Choose a look.</h1>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <h1 className="font-arbitra-display text-4xl tracking-tight">Make the look yours.</h1>
+            <p className="mt-2 text-sm text-[rgb(var(--muted))]">Start from an edition, then change the colors and type.</p>
+            <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
               {DESIGN_IDS.map((id) => {
                 const meta = DESIGN_CATALOG[id];
                 const palette = meta.palettes[0];
@@ -568,37 +589,43 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                         designId: id,
                         paletteId: palette.id,
                         customAccentColor: '',
+                        customSurfaceColors: undefined,
+                        displayFont: undefined,
+                        heroStyle: undefined,
                       }))
                     }
-                    className="min-h-[148px] rounded-3xl p-5 text-left cursor-pointer"
+                    className="w-36 shrink-0 rounded-2xl p-3 text-left cursor-pointer"
                     style={{
                       background: palette.gradientCss,
                       color: palette.text,
-                      boxShadow: active ? '0 0 0 3px #fff, 0 0 0 6px rgb(140, 84, 163)' : '0 10px 30px rgba(0,0,0,0.08)',
+                      boxShadow: active ? '0 0 0 2px white, 0 0 0 4px #8C54A3' : '0 8px 20px rgba(0,0,0,0.08)',
                     }}
                   >
-                    <span className="block font-arbitra-display text-2xl tracking-tight">{meta.nameEn}</span>
-                    <span className="mt-2 block text-sm opacity-80 my-prose" style={{ lineHeight: 1.6 }}>
-                      {meta.nameMy}
-                    </span>
+                    <span className="block text-sm font-semibold leading-snug">{meta.nameEn.split(' & ')[0]}</span>
                   </button>
                 );
               })}
             </div>
-            <button type="button" onClick={() => setStep('ready')} className="landing-btn-primary mt-8 inline-flex w-full justify-center">
-              Continue
-            </button>
+            <div
+              className={`mt-5 rounded-3xl px-5 py-6 ${getDisplayFontClass(sampleFont)}`}
+              style={{ background: samplePaper, color: sampleInk, boxShadow: `inset 0 4px 0 ${sampleAccent}` }}
+            >
+              <p className="text-[10px] uppercase tracking-[0.22em]" style={{ color: sampleAccent }}>
+                {sampleCopy.ritualEyebrow}
+              </p>
+              <p className="mt-2 text-4xl leading-tight">{sampleCopy.headline}</p>
+            </div>
+            <div className="mt-6">
+              <LookControls invitation={draft} onChange={setDraft} />
+            </div>
           </section>
         )}
 
         {step === 'ready' && (
-          <section className="mx-auto max-w-[420px]">
-            <p className="text-center font-arbitra-display text-2xl tracking-tight">{READY_TITLE[eventType]}</p>
-            <div
-              className="mx-auto mt-5 w-full overflow-hidden rounded-[2rem] border border-black/10 bg-white shadow-[0_30px_80px_-36px_rgba(28,24,38,0.45)]"
-              style={{ height: 'min(72vh, 740px)', transform: 'translateZ(0)' }}
-            >
-              <div className="h-full overflow-y-auto overscroll-contain">
+          <section>
+            <p className="px-5 text-center font-arbitra-display text-2xl tracking-tight sm:px-0">{READY_TITLE[eventType]}</p>
+            <div className="relative mx-3 mt-4 [transform:translateZ(0)] sm:mx-0 lg:mx-auto lg:h-[min(68vh,720px)] lg:max-w-[420px] lg:overflow-hidden lg:rounded-[2rem] lg:border lg:border-black/10 lg:bg-white lg:shadow-[0_30px_80px_-36px_rgba(28,24,38,0.45)]">
+              <div className="lg:h-full lg:overflow-y-auto lg:overscroll-contain">
                 <GuestInvitationView
                   previewInvitation={previewInvitation}
                   previewMedia={previewMedia}
@@ -607,103 +634,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                 />
               </div>
             </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={share}
-                disabled={sharing}
-                className="landing-btn-secondary inline-flex justify-center disabled:opacity-50"
-              >
-                {sharing ? 'Preparing…' : 'Share with family'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice('');
-                  setExtra(null);
-                  setStep('confirm');
-                }}
-                className="landing-btn-primary inline-flex justify-center"
-              >
-                Publish
-              </button>
-            </div>
-            {shareError && <p className="mt-3 text-sm text-rose-700">{shareError}</p>}
-            <div className="mt-3">
-              <FamilyShareSheet url={shareUrl} names={previewHeadline(draft)} />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setExtra(extra ? null : 'menu')}
-              className="mt-6 block w-full text-center text-sm font-semibold text-[rgb(var(--muted))] cursor-pointer"
-            >
-              {extra ? 'Done' : 'Add more'}
-            </button>
-
-            {extra === 'menu' && (
-              <div className="mt-3 grid gap-2">
-                {([
-                  ['photo', 'A photo'],
-                  ['myanmar', 'Myanmar line'],
-                  ['link', 'Page link'],
-                ] as const).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setExtra(id)}
-                    className="min-h-[48px] rounded-2xl border border-black/10 text-sm font-semibold cursor-pointer"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {extra === 'photo' && (
-              <div className="mt-4">
-                {previewMedia[0] && (
-                  <img src={previewMedia.find((item) => item.kind === 'hero')?.dataUrl || previewMedia[0].dataUrl} alt="" className="mb-3 h-36 w-full rounded-2xl object-cover" />
-                )}
-                <label className="landing-btn-secondary inline-flex w-full justify-center cursor-pointer">
-                  {media.some((item) => item.kind === 'hero') ? 'Replace photo' : 'Add a photo'}
-                  <input type="file" accept="image/*" className="hidden" onChange={(event) => addPhoto(event.target.files?.[0])} />
-                </label>
-              </div>
-            )}
-
-            {extra === 'myanmar' && (
-              <div className="mt-4 space-y-3">
-                <LineField
-                  label="Myanmar line"
-                  value={myanmarLine(draft)}
-                  placeholder="မြန်မာလို"
-                  myanmar
-                  onChange={(value) => setDraft((current) => writeMyanmarLine(current, value))}
-                />
-                <button
-                  type="button"
-                  onClick={translateMyanmar}
-                  disabled={translating}
-                  className="text-sm font-semibold cursor-pointer disabled:opacity-50"
-                  style={{ color: 'rgb(var(--purple))' }}
-                >
-                  {translating ? 'Translating…' : 'Translate'}
-                </button>
-                {notice && <p className="text-sm text-[rgb(var(--muted))]">{notice}</p>}
-              </div>
-            )}
-
-            {extra === 'link' && (
-              <div className="mt-4">
-                <LineField
-                  label="Page link"
-                  value={slug}
-                  placeholder={slugPlaceholder(eventType)}
-                  onChange={(value) => setSlug(value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                />
-                {notice && <p className="mt-3 text-sm text-[rgb(var(--muted))]">{notice}</p>}
+            {shareError && <p className="mt-3 px-5 text-sm text-rose-700">{shareError}</p>}
+            {shareUrl && (
+              <div className="mt-3 px-5">
+                <FamilyShareSheet url={shareUrl} names={previewHeadline(draft)} />
               </div>
             )}
           </section>
@@ -729,6 +663,191 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
           </section>
         )}
       </main>
+
+      {questionIndex >= 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-white/95 px-5 py-3 backdrop-blur">
+          <button
+            type="button"
+            onClick={advance}
+            disabled={step === 'gathering' && !selectedType}
+            className="landing-btn-primary mx-auto inline-flex w-full max-w-lg justify-center disabled:opacity-40"
+          >
+            Continue
+          </button>
+        </div>
+      )}
+
+      {step === 'ready' && !sheet && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-white/95 px-3 py-3 backdrop-blur">
+          <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
+            <button type="button" onClick={() => setSheet('words')} className="landing-btn-secondary inline-flex justify-center px-2 text-sm">
+              Customize
+            </button>
+            <button type="button" onClick={share} disabled={sharing} className="landing-btn-secondary inline-flex justify-center px-2 text-sm disabled:opacity-50">
+              {sharing ? '…' : 'Share'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNotice('');
+                setSheet(null);
+                setStep('confirm');
+              }}
+              className="landing-btn-primary inline-flex justify-center px-2 text-sm"
+            >
+              Publish
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 'ready' && sheet && (
+        <div className="fixed inset-0 z-40 flex items-end bg-black/30" onClick={() => setSheet(null)}>
+          <div
+            className="max-h-[78vh] w-full overflow-y-auto rounded-t-3xl bg-white px-5 pb-8 pt-4"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto flex max-w-lg items-center justify-between">
+              <p className="font-arbitra-display text-2xl">Customize</p>
+              <button type="button" onClick={() => setSheet(null)} className="text-sm font-semibold cursor-pointer">
+                Done
+              </button>
+            </div>
+            <div className="mx-auto mt-3 flex max-w-lg flex-wrap gap-2">
+              {SHEETS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSheet(item.id)}
+                  className={`rounded-full px-3 py-2 text-sm font-semibold cursor-pointer ${
+                    sheet === item.id ? 'bg-[#0F2B5B] text-white' : 'bg-black/5'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="mx-auto mt-5 max-w-lg">
+              {sheet === 'words' && (
+                <div className="space-y-6">
+                  <LineField
+                    label="Greeting"
+                    value={draft.content.en.heroGreeting}
+                    placeholder="You are invited"
+                    compact
+                    onChange={(value) =>
+                      setDraft((current) => ({
+                        ...current,
+                        content: { ...current.content, en: { ...current.content.en, heroGreeting: value } },
+                      }))
+                    }
+                  />
+                  {eventType === 'wedding' && (
+                    <>
+                      <LineField label={labels.primaryEn} value={draft.content.en.primaryNames || draft.content.en.groomName} placeholder="First name" onChange={(value) => patchEnglish({ primaryNames: value })} />
+                      <LineField label={labels.secondaryEn} value={draft.content.en.secondaryNames || draft.content.en.brideName} placeholder="First name" onChange={(value) => patchEnglish({ secondaryNames: value })} />
+                    </>
+                  )}
+                  {eventType === 'birthday' && (
+                    <LineField label={labels.primaryEn} value={draft.content.en.primaryNames || draft.content.en.groomName} placeholder="Their name" onChange={(value) => patchEnglish({ primaryNames: value })} />
+                  )}
+                  {eventType !== 'wedding' && eventType !== 'birthday' && (
+                    <>
+                      <LineField
+                        label={labels.titleEn}
+                        value={draft.content.en.eventTitle || ''}
+                        placeholder="Title"
+                        onChange={(value) =>
+                          setDraft((current) =>
+                            withSyncedMonogram({
+                              ...current,
+                              content: { ...current.content, en: { ...current.content.en, eventTitle: value } },
+                            })
+                          )
+                        }
+                      />
+                      <LineField label={labels.hostEn} value={draft.content.en.hostNames || ''} placeholder="Host" onChange={(value) => patchEnglish({ hostNames: value })} />
+                    </>
+                  )}
+                  <LineField
+                    label="Story"
+                    value={draft.content.en.storyText}
+                    placeholder="A few lines"
+                    multiline
+                    onChange={(value) =>
+                      setDraft((current) => ({
+                        ...current,
+                        content: { ...current.content, en: { ...current.content.en, storyText: value } },
+                      }))
+                    }
+                  />
+                </div>
+              )}
+              {sheet === 'colors' && <LookControls invitation={draft} onChange={setDraft} part="colors" />}
+              {sheet === 'type' && <LookControls invitation={draft} onChange={setDraft} part="type" />}
+              {sheet === 'sections' && (
+                <div className="flex flex-wrap gap-2">
+                  {SECTION_TOGGLES.map((toggle) => {
+                    const on = draft.visibleSections[toggle.key];
+                    return (
+                      <button
+                        key={toggle.key}
+                        type="button"
+                        onClick={() =>
+                          setDraft((current) => ({
+                            ...current,
+                            visibleSections: { ...current.visibleSections, [toggle.key]: !on },
+                          }))
+                        }
+                        className={`min-h-[40px] rounded-full px-3 text-sm font-semibold cursor-pointer ${on ? 'bg-[#0F2B5B] text-white' : 'bg-black/5 text-black/50'}`}
+                      >
+                        {toggle.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {sheet === 'photo' && (
+                <div>
+                  {previewMedia[0] && (
+                    <img src={previewMedia.find((item) => item.kind === 'hero')?.dataUrl || previewMedia[0].dataUrl} alt="" className="mb-3 h-36 w-full rounded-2xl object-cover" />
+                  )}
+                  <label className="landing-btn-secondary inline-flex w-full justify-center cursor-pointer">
+                    {media.some((item) => item.kind === 'hero') ? 'Replace photo' : 'Add a photo'}
+                    <input type="file" accept="image/*" className="hidden" onChange={(event) => addPhoto(event.target.files?.[0])} />
+                  </label>
+                </div>
+              )}
+              {sheet === 'myanmar' && (
+                <div className="space-y-3">
+                  <LineField
+                    label="Myanmar line"
+                    value={myanmarLine(draft)}
+                    placeholder="မြန်မာလို"
+                    myanmar
+                    onChange={(value) => setDraft((current) => writeMyanmarLine(current, value))}
+                  />
+                  <button type="button" onClick={translateMyanmar} disabled={translating} className="text-sm font-semibold cursor-pointer disabled:opacity-50" style={{ color: 'rgb(var(--purple))' }}>
+                    {translating ? 'Translating…' : 'Translate'}
+                  </button>
+                  {notice && <p className="text-sm text-[rgb(var(--muted))]">{notice}</p>}
+                </div>
+              )}
+              {sheet === 'link' && (
+                <div>
+                  <LineField
+                    label="Page link"
+                    value={slug}
+                    placeholder={slugPlaceholder(eventType)}
+                    onChange={(value) => setSlug(value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  />
+                  {notice && <p className="mt-3 text-sm text-[rgb(var(--muted))]">{notice}</p>}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -757,6 +876,8 @@ function LineField({
   placeholder,
   type = 'text',
   myanmar = false,
+  multiline = false,
+  compact = false,
 }: {
   label: string;
   value: string;
@@ -764,18 +885,37 @@ function LineField({
   placeholder: string;
   type?: string;
   myanmar?: boolean;
+  multiline?: boolean;
+  compact?: boolean;
 }) {
+  const fieldClass = `mt-2 w-full border-b border-black/15 bg-transparent py-3 font-arbitra-display outline-none placeholder:text-black/25 ${
+    multiline || type === 'date' || compact ? 'text-xl' : 'text-3xl'
+  }`;
+  const fieldStyle = myanmar
+    ? { fontFamily: "'Noto Serif Myanmar', 'Padauk', serif", lineHeight: 1.8, fontSize: '1.7rem' }
+    : { lineHeight: multiline ? 1.45 : 1.15 };
   return (
     <label className="block">
       <span className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">{label}</span>
-      <input
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-2 w-full border-b border-black/15 bg-transparent py-3 font-arbitra-display text-3xl outline-none placeholder:text-black/25"
-        style={myanmar ? { fontFamily: "'Noto Serif Myanmar', 'Padauk', serif", lineHeight: 1.8, fontSize: '1.7rem' } : { lineHeight: 1.15 }}
-      />
+      {multiline ? (
+        <textarea
+          value={value}
+          rows={4}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+          className={`${fieldClass} resize-none`}
+          style={fieldStyle}
+        />
+      ) : (
+        <input
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+          className={fieldClass}
+          style={fieldStyle}
+        />
+      )}
     </label>
   );
 }

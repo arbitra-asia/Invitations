@@ -159,6 +159,7 @@ service cloud.firestore {
           'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
           'counters', 'eventType', 'verifiedBadge', 'needsReview', 'reviewReasons',
           'mediaCount', 'customDomain', 'guestAlbum', 'billingState', 'primaryEventAt',
+          'displayFont', 'heroStyle',
           'createdAt', 'updatedAt'
         ]) &&
         (!('eventType' in data) || data.eventType in ['wedding', 'birthday', 'party', 'corporate', 'general']) &&
@@ -186,7 +187,9 @@ service cloud.firestore {
         (!('customDomain' in data) || (data.customDomain is string && data.customDomain.size() <= 120)) &&
         (!('guestAlbum' in data) || data.guestAlbum is bool) &&
         (!('billingState' in data) || data.billingState in ['paywall_gap', 'unpaid', 'paid']) &&
-        (!('primaryEventAt' in data) || data.primaryEventAt is timestamp);
+        (!('primaryEventAt' in data) || data.primaryEventAt is timestamp) &&
+        (!('displayFont' in data) || data.displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant']) &&
+        (!('heroStyle' in data) || data.heroStyle in ['centered', 'split', 'overlay', 'stacked']);
     }
 
     function isValidGuest(data) {
@@ -479,7 +482,8 @@ service cloud.firestore {
               'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
               'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
               'counters', 'eventType', 'mediaCount', 'verifiedBadge', 'needsReview',
-              'reviewReasons', 'customDomain', 'guestAlbum', 'primaryEventAt', 'updatedAt'
+              'reviewReasons', 'customDomain', 'guestAlbum', 'primaryEventAt',
+              'displayFont', 'heroStyle', 'updatedAt'
             ]) &&
             (existing().verifiedBadge != true || coreNamesStable() || (
               incoming().verifiedBadge == false &&
@@ -663,7 +667,8 @@ service cloud.firestore {
       allow create: if isValidId(token) && hasAppCheck() &&
         incoming().keys().hasAll(['slugLabel', 'designId', 'paletteId', 'content', 'events', 'visibleSections', 'expiresAt', 'createdAt']) &&
         incoming().keys().hasOnly([
-          'slugLabel', 'designId', 'paletteId', 'customAccentColor', 'content', 'events',
+          'slugLabel', 'designId', 'paletteId', 'customAccentColor', 'customSurfaceColors',
+          'displayFont', 'heroStyle', 'content', 'events',
           'visibleSections', 'giftAccounts', 'eventType', 'plan', 'coverDataUrl', 'expiresAt', 'createdAt'
         ]) &&
         incoming().slugLabel is string && incoming().slugLabel.size() <= 80 &&
@@ -677,7 +682,10 @@ service cloud.firestore {
         incoming().expiresAt > request.time &&
         incoming().expiresAt < request.time + duration.value(8, 'd') &&
         (!('coverDataUrl' in incoming()) || (incoming().coverDataUrl is string && incoming().coverDataUrl.size() <= 80000)) &&
-        (!('plan' in incoming()) || incoming().plan in ['basic', 'standard', 'premium']);
+        (!('plan' in incoming()) || incoming().plan in ['basic', 'standard', 'premium']) &&
+        (!('customSurfaceColors' in incoming()) || incoming().customSurfaceColors is map) &&
+        (!('displayFont' in incoming()) || incoming().displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant']) &&
+        (!('heroStyle' in incoming()) || incoming().heroStyle in ['centered', 'split', 'overlay', 'stacked']);
       allow update, delete: if false;
     }
 

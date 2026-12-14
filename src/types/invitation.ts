@@ -219,6 +219,10 @@ export interface InvitationDoc {
   paletteId: string;
   customAccentColor: string;
   customSurfaceColors?: CustomSurfaceColors;
+  /** Optional face layered on the chosen edition. */
+  displayFont?: DisplayFontId;
+  /** Optional hero arrangement layered on the chosen edition. */
+  heroStyle?: HeroStyle;
   autoApproveWishes: boolean;
   thankYouMode: boolean;
   visibleSections: VisibleSections;
