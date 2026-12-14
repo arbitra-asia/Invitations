@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import { EventType, InvitationDoc, MediaAsset, VisibleSections } from '../../types/invitation';
-import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, getDisplayFontClass } from '../../utils/plans';
+import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, formatMmk, getDisplayFontClass } from '../../utils/plans';
 import { fitInvitationToPlan, photoCountOf, recommendPlan, signalsFromInvitation } from '../../utils/recommendPlan';
 import {
   DraftStep,
@@ -34,6 +34,8 @@ import { getEditionShowcasePhoto } from '../../data/weddingStockImages';
 import { EditorialPhoto } from '../invitations/EditorialPhoto';
 import { GuestInvitationView } from '../invitations/GuestInvitationView';
 import { FamilyShareSheet } from './FamilyShareSheet';
+import { AppNotice } from '../AppNotice';
+import { sendEmailVerification } from '../../firebase';
 
 interface DraftStudioProps {
   user: User | null;
@@ -184,7 +186,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
   const [ready, setReady] = useState(false);
   const [slug, setSlug] = useState(() => loadDraftJson().slug || '');
   const [shareUrl, setShareUrl] = useState('');
-  const [shareError, setShareError] = useState('');
+  const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [notice, setNotice] = useState('');
@@ -338,7 +340,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
 
   const share = async () => {
     setSharing(true);
-    setShareError('');
+    setDialog(null);
     try {
       const hero = media.find((item) => item.kind === 'hero') || media[0];
       const cover = hero ? await blobToDataUrl(hero.blob) : '';
@@ -349,7 +351,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
       setShareUrl(`${window.location.origin}/p/${token}`);
       recordAnalyticsEvent('preview_shared', recommendation.tier);
     } catch {
-      setShareError('The family link could not be published yet. Your draft is still saved on this phone.');
+      setDialog({
+        title: 'Could not share',
+        message: 'The family link could not be published yet. Your draft is still saved on this phone.',
+      });
     } finally {
       setSharing(false);
     }
@@ -358,11 +363,22 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
   const publish = async () => {
     if (!user) {
       onOpenAuth();
-      setNotice('Sign in to claim the page. Your draft stays on this phone.');
+      setDialog({
+        title: 'Sign in to publish',
+        message: 'Sign in to put this page online. The draft stays on this phone.',
+      });
       return;
     }
     if (!user.emailVerified) {
-      setNotice('Verify your email, then publish. The draft is still saved here.');
+      try {
+        await sendEmailVerification(user);
+      } catch {
+        /* The inbox message may already be waiting. */
+      }
+      setDialog({
+        title: 'Check your email',
+        message: `Open the verification link sent to ${user.email} before publishing. Check spam if it is not in the inbox. The draft stays on this phone.`,
+      });
       return;
     }
     const tier = recommendation.tier;
@@ -388,9 +404,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
       recordAnalyticsEvent('claim_submitted', tier);
       onNavigate(`/dashboard?inv=${result.invitationId}`);
     } catch (error) {
-      setNotice(userFacingError(error, 'Could not publish yet.'));
-      setSheet('link');
-      setStep('ready');
+      setDialog({
+        title: 'Could not publish',
+        message: userFacingError(error, 'Could not publish yet. The draft is still saved on this phone.'),
+      });
     } finally {
       setClaiming(false);
     }
@@ -635,7 +652,6 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                 />
               </div>
             </div>
-            {shareError && <p className="mt-3 px-5 text-sm text-rose-700">{shareError}</p>}
             {shareUrl && (
               <div className="mt-3 px-5">
                 <FamilyShareSheet url={shareUrl} names={previewHeadline(draft)} />
@@ -646,18 +662,23 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
 
         {step === 'confirm' && (
           <section>
-            <h1 className="font-arbitra-display text-4xl tracking-tight">Publish this page</h1>
-            <p className="mt-4 text-base leading-relaxed text-[rgb(var(--muted))]">
-              This page will go live on the {PLAN_DEFINITIONS[recommendation.tier].name} plan. KBZPay and Wave checkout is
-              still in development, so nothing is charged.
+            <h1 className="font-arbitra-display text-4xl tracking-tight">Checkout</h1>
+            <p className="mt-3 text-sm leading-relaxed text-[rgb(var(--muted))]">
+              KBZPay and Wave are not connected yet. The page goes live now, and nothing is charged.
             </p>
-            <p className="mt-6 font-arbitra-display text-2xl tracking-tight">/{liveSlug}</p>
-            {notice && <p className="mt-4 text-sm text-[rgb(var(--muted))]">{notice}</p>}
+            <div className="mt-6 rounded-3xl border border-black/10 bg-white p-5">
+              <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">Recommended plan</p>
+              <p className="mt-2 font-arbitra-display text-3xl tracking-tight">{PLAN_DEFINITIONS[recommendation.tier].name}</p>
+              <p className="mt-3 text-sm text-[rgb(var(--muted))]">
+                List price {formatMmk(PLAN_DEFINITIONS[recommendation.tier].priceMmk)}. Due today {formatMmk(0)}.
+              </p>
+              <p className="mt-4 font-arbitra-display text-xl">/{liveSlug}</p>
+            </div>
             <button
               type="button"
               onClick={publish}
               disabled={claiming}
-              className="landing-btn-primary mt-8 inline-flex w-full justify-center disabled:opacity-50"
+              className="landing-btn-primary mt-6 inline-flex w-full justify-center disabled:opacity-50"
             >
               {claiming ? 'Publishing…' : user ? 'Publish page' : 'Sign in to publish'}
             </button>
@@ -849,6 +870,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
           </div>
         </div>
       )}
+      {dialog && <AppNotice title={dialog.title} message={dialog.message} onClose={() => setDialog(null)} />}
     </div>
   );
 };

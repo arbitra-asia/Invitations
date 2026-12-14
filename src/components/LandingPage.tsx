@@ -159,14 +159,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       onNavigate('/admin');
       return;
     }
-    if (!user) {
-      onNavigate('/create');
-      return;
-    }
-    onNavigate('/dashboard');
+    onNavigate('/create');
   };
 
-  const primaryLabel = !user ? 'Create invitation' : isAdmin ? 'Admin Console' : 'Open Invitation Studio';
+  const primaryLabel = isAdmin && user ? 'Admin Console' : 'Create invitation';
   const stageRadius = getRadiusClass(featuredPalette.borderRadius);
   const stageShadow = getShadowClass(featuredPalette.shadowPreset);
   const stageDisplayFont = getDisplayFontClass(featuredPalette.displayFont);
@@ -280,6 +276,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {label}
               </a>
             ))}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onNavigate('/dashboard');
+                }}
+                className="block font-arbitra-display text-2xl tracking-tight cursor-pointer"
+              >
+                Studio
+              </button>
+            )}
             <button type="button" onClick={primaryAction} className="landing-btn-primary inline-flex w-full justify-center">
               {primaryLabel}
             </button>

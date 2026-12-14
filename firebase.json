@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-invitations-1cfb02b3-8488-4c34-894f-17a67eec8696",
     "rules": "firestore.rules"
   },
   "storage": {

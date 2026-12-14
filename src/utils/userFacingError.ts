@@ -19,7 +19,7 @@ const MESSAGES: Record<string, string> = {
   'auth/user-disabled': 'This account is paused. Contact Arbitra if you need it opened again.',
   'auth/requires-recent-login': 'Sign in again, then retry that action.',
   'auth/internal-error': "Sign-in didn't complete. Try again.",
-  'permission-denied': "You don't have permission to do that.",
+  'permission-denied': 'That could not be saved for this account. Sign in again and retry.',
   unauthenticated: 'Sign in again, then retry.',
   unavailable: "We couldn't reach the server. Check your connection and try again.",
   'not-found': 'That is no longer available.',

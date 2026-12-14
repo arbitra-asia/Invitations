@@ -414,22 +414,22 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center p-6">
         <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
           <img src="/assets/aistudio/arbitra_9869167d.png" alt="Arbitra" className="w-10 h-10 mx-auto object-contain" />
-          <h1 className="text-xl font-bold text-[#0F2B5B]">No Invitation Assigned Yet</h1>
+          <h1 className="text-xl font-bold text-[#0F2B5B]">No invitation yet</h1>
           <p className="text-sm text-slate-600">
-            Signed in as <span className="font-medium text-slate-900">{user.email}</span>. Ask your Arbitra administrator to provision an invitation slug for this email address, or return to the showcase catalogue.
+            Signed in as <span className="font-medium text-slate-900">{user.email}</span>. Create the invitation yourself. It stays on this phone until you publish.
           </p>
           {!user.emailVerified && (
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
-              Your email is not verified yet. Please verify via the link sent to your inbox, then reload.
+            <p className="text-sm text-slate-600">
+              Check your inbox for the verification link before you publish. Look in spam if it is not there.
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => onNavigate('/')}
+              onClick={() => onNavigate('/create')}
               className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-sm font-medium cursor-pointer"
             >
-              View Showcase
+              Create an invitation
             </button>
             <button
               type="button"

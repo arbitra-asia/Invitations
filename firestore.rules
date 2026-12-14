@@ -380,7 +380,16 @@ service cloud.firestore {
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
         )
       );
-      allow update: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidSlug(slug) && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() || (
+          isVerified() &&
+          existing().status == 'reserved' &&
+          incoming().status == 'active' &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.slug == slug &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
+        )
+      );
       allow delete: if isValidSlug(slug) && isVerified() && (
         isAdmin() ||
         (

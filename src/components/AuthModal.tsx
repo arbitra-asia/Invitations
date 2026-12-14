@@ -8,6 +8,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from '../firebase';
+import { AppNotice } from './AppNotice';
 import { userFacingError } from '../utils/userFacingError';
 
 interface AuthModalProps {
@@ -50,12 +51,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       if (mode === 'register') {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await sendEmailVerification(cred.user);
-        setInfo('Account created! Please check your inbox and verify your email before opening Invitation Studio.');
+        setInfo(`Account created. We sent a verification link to ${cred.user.email}. Open it before you publish, and check spam if it is not in the inbox.`);
       } else {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         if (!cred.user.emailVerified) {
           await sendEmailVerification(cred.user);
-          setInfo('Verification email sent. Please verify your email address to unlock Invitation Studio.');
+          setInfo(`This email is not verified yet. We sent another link to ${cred.user.email}. Open it, then sign in again. Check spam if it is not in the inbox.`);
         } else {
           onSuccess();
           onClose();
@@ -132,8 +133,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             />
           </div>
 
-          {error && <p className="text-xs text-rose-600">{error}</p>}
-          {info && <p className="text-xs text-emerald-700">{info}</p>}
+          {error && (
+            <AppNotice
+              title="Couldn't sign in"
+              message={error}
+              onClose={() => setError('')}
+            />
+          )}
+          {info && (
+            <AppNotice
+              title="Check your email"
+              message={info}
+              actionLabel="Got it"
+              onClose={() => {
+                setInfo('');
+                onClose();
+              }}
+            />
+          )}
 
           <button
             type="submit"

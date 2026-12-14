@@ -1326,6 +1326,7 @@ export async function claimDraftInvitation(input: {
   if (!/^[a-z0-9-]{2,80}$/.test(cleanSlug)) {
     throw new Error('Choose a link using lowercase letters, numbers, and hyphens.');
   }
+  const loginEmail = (user.email || '').trim();
   const invitationId = randomId(`inv_${cleanSlug}`);
   const orderId = randomId(`ord_${cleanSlug}`);
   const expires = Timestamp.fromDate(new Date(Date.now() + 180 * 24 * 60 * 60 * 1000));
@@ -1335,6 +1336,9 @@ export async function claimDraftInvitation(input: {
   const cardMedia = input.media
     .filter((item) => ['hero', 'groom', 'bride', 'gallery', 'album'].includes(item.kind))
     .map((item, index) => ({ ...item, mediaId: randomId('med'), sortOrder: index }));
+  if (cardMedia.some((item) => item.dataUrl.length > 235000)) {
+    throw new Error('That photo is too large. Choose a smaller one and try again.');
+  }
 
   try {
     await runTransaction(db, async (tx) => {
@@ -1396,7 +1400,7 @@ export async function claimDraftInvitation(input: {
       });
 
       tx.set(doc(db, 'coupleAccess', invitationId), {
-        email: user.email!.trim().toLowerCase(),
+        email: loginEmail,
         invitationId,
         uid: user.uid,
         role: 'couple',
@@ -1407,7 +1411,7 @@ export async function claimDraftInvitation(input: {
         invitationId,
         slug: cleanSlug,
         coupleName: invitationLabel(input.invitation),
-        loginEmail: user.email!.trim().toLowerCase(),
+        loginEmail,
         plan: input.invitation.plan,
         priceMmk: 0,
         paid: false,
