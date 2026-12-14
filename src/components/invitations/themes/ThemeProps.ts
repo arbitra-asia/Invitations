@@ -12,6 +12,8 @@ export interface ThemeRenderProps {
   matchedGuest: GuestRecord | null;
   publicGuests: GuestRecord[];
   isDemoMode?: boolean;
+  /** Editor preview keeps empty sections as placeholders. The published page omits them. */
+  showEmptyFields?: boolean;
   /** Keep the language switch inside the card when the invite is shown in the editor. */
   embeddedChrome?: boolean;
 }

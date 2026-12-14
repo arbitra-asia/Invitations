@@ -403,6 +403,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
               matchedGuest,
               publicGuests,
               isDemoMode,
+              showEmptyFields: Boolean(previewInvitation),
               embeddedChrome: Boolean(previewInvitation || previewToken),
             })
           ) : (
@@ -418,6 +419,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
               matchedGuest={matchedGuest}
               publicGuests={publicGuests}
               isDemoMode={isDemoMode}
+              showEmptyFields={Boolean(previewInvitation)}
               embeddedChrome={Boolean(previewInvitation || previewToken)}
             />
           )}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 
 export function AppNotice({
   title,
@@ -14,7 +15,12 @@ export function AppNotice({
   if (!message) return null;
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/55 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="app-notice-title">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <motion.div
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+      >
         <h2 id="app-notice-title" className="text-xl font-semibold text-[#0F2B5B]">
           {title}
         </h2>
@@ -22,11 +28,11 @@ export function AppNotice({
         <button
           type="button"
           onClick={onClose}
-          className="mt-6 w-full min-h-[44px] rounded-lg bg-[#0F2B5B] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
+          className="mt-6 w-full min-h-[44px] rounded-lg bg-[#0F2B5B] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer transition-transform duration-200 active:scale-[0.98]"
         >
           {actionLabel}
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -97,8 +97,8 @@ export function LookControls({
                   key={item.id}
                   type="button"
                   onClick={() => setFont(item.id)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-sm cursor-pointer ${getDisplayFontClass(item.id)} ${
-                    font === item.id ? 'bg-[#0F2B5B] text-white' : 'bg-black/5'
+                  className={`shrink-0 rounded-full px-4 py-2 text-sm cursor-pointer transition-transform duration-200 active:scale-95 ${getDisplayFontClass(item.id)} ${
+                    font === item.id ? 'scale-[1.04] bg-[#0F2B5B] text-white' : 'bg-black/5'
                   }`}
                 >
                   {item.label}
@@ -114,8 +114,8 @@ export function LookControls({
                   key={item.id}
                   type="button"
                   onClick={() => onChange({ ...invitation, heroStyle: item.id })}
-                  className={`shrink-0 rounded-full px-4 py-2 text-sm cursor-pointer ${
-                    hero === item.id ? 'bg-[#0F2B5B] text-white' : 'bg-black/5'
+                  className={`shrink-0 rounded-full px-4 py-2 text-sm cursor-pointer transition-transform duration-200 active:scale-95 ${
+                    hero === item.id ? 'scale-[1.04] bg-[#0F2B5B] text-white' : 'bg-black/5'
                   }`}
                 >
                   {item.label}
@@ -151,9 +151,10 @@ function Swatches({
               type="button"
               aria-label={color}
               onClick={() => onChange(color)}
-              className="h-9 w-9 shrink-0 rounded-full cursor-pointer"
+              className="h-9 w-9 shrink-0 rounded-full cursor-pointer transition-transform duration-200"
               style={{
                 background: color,
+                transform: value.toLowerCase() === color.toLowerCase() ? 'scale(1.08)' : undefined,
                 boxShadow: value.toLowerCase() === color.toLowerCase() ? '0 0 0 2px white, 0 0 0 4px #8C54A3' : 'inset 0 0 0 1px rgba(0,0,0,0.12)',
               }}
             />

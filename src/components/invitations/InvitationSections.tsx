@@ -31,6 +31,7 @@ import { startGentleChime, stopGentleChime } from '../../utils/audio';
 import { submitGuestRsvp, submitGuestWish } from '../../services/firestoreService';
 import { STOCK_GALLERY_ITEMS, WEDDING_STOCK_PHOTOS } from '../../data/weddingStockImages';
 import { resolveEventCopy } from '../../utils/eventCopy';
+import { galleryPresentation, hasText, isStockGiftNote, sectionVisible, visibleText } from '../../utils/pageContent';
 import { sectionOrderIndex } from '../../utils/designPresentation';
 import { sanitizeHttpUrl } from '../../utils/safeUrl';
 import { EditorialPhoto } from './EditorialPhoto';
@@ -47,6 +48,7 @@ interface InvitationSectionsProps {
   matchedGuest: GuestRecord | null;
   publicGuests: GuestRecord[];
   isDemoMode?: boolean;
+  showEmptyFields?: boolean;
   displayClass: string;
   bodyClass: string;
 }
@@ -165,6 +167,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   matchedGuest,
   publicGuests,
   isDemoMode = false,
+  showEmptyFields = false,
   displayClass,
   bodyClass,
 }) => {
@@ -180,6 +183,33 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   };
   const plan = PLAN_DEFINITIONS[invitation.plan];
   const vis = invitation.visibleSections;
+  const surface = showEmptyFields ? 'preview' : 'live';
+  const storyBody = visibleText(
+    c.storyText,
+    language === 'my' ? 'ဇာတ်လမ်းကို ဒီနေရာမှာ ရေးပါ။' : 'Your story appears here.',
+    surface
+  );
+  const dressBody = visibleText(
+    c.dressCodeText,
+    language === 'my' ? 'ဝတ်စားဆင်ယင်ပုံကို ဒီနေရာမှာ ရေးပါ။' : 'Dress notes appear here.',
+    surface
+  );
+  const travelBody = visibleText(
+    c.travelText,
+    language === 'my' ? 'လမ်းညွှန်ကို ဒီနေရာမှာ ရေးပါ။' : 'Travel notes appear here.',
+    surface
+  );
+  const giftPlaceholder = language === 'my' ? 'လက်ဆောင်စာသားကို ဒီနေရာမှာ ရေးပါ။' : 'A gift note appears here.';
+  const giftBody = hasText(c.giftNote) && !isStockGiftNote(c.giftNote)
+    ? c.giftNote.trim()
+    : showEmptyFields
+      ? c.giftNote.trim() || giftPlaceholder
+      : null;
+  const thanksBody = visibleText(
+    c.thankYouMessage,
+    language === 'my' ? 'ကျေးဇူးတင်စာကို ဒီနေရာမှာ ရေးပါ။' : 'A thank-you note appears here.',
+    surface
+  );
   const designId: DesignId = invitation.designId;
   const cardSurface = getCardSurfaceStyle(palette);
   const tileSurface = getGlassTileStyle(palette);
@@ -236,6 +266,13 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
     () => media.filter((m) => m.kind === 'gallery').slice(0, plan.photoCap),
     [media, plan.photoCap]
   );
+  const galleryMode = galleryPresentation({
+    enabled: vis.gallery,
+    photoCount: galleryAssets.length,
+    weddingStock: copy.useWeddingStock,
+    demo: isDemoMode,
+    surface,
+  });
   const kbzQr = media.find((m) => m.kind === 'kbzqr');
   const waveQr = media.find((m) => m.kind === 'waveqr');
 
@@ -362,7 +399,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       }
     >
       {/* Thank You Mode Banner */}
-      {invitation.thankYouMode && plan.thankYouMode && (
+      {invitation.thankYouMode && plan.thankYouMode && thanksBody && (
         <section
           className={`border-y py-8 text-center`}
           style={{ borderColor: hexToRgba(palette.accent, 0.18), ...ord('thanks') }}
@@ -370,8 +407,13 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
           <p className="text-xs uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
             {language === 'my' ? 'ကျေးဇူးတင်လွှာ' : 'With Gratitude'}
           </p>
-          <p className={`mt-3 text-base sm:text-lg ${language === 'my' ? 'my-prose' : ''}`}>
-            {c.thankYouMessage}
+          <p
+            className={`mt-3 text-base sm:text-lg ${language === 'my' ? 'my-prose' : ''} ${
+              hasText(c.thankYouMessage) ? '' : 'italic'
+            }`}
+            style={{ color: hasText(c.thankYouMessage) ? undefined : palette.muted }}
+          >
+            {thanksBody}
           </p>
         </section>
       )}
@@ -395,7 +437,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Countdown */}
-      {vis.countdown && (
+      {sectionVisible(vis.countdown, hasText(c.weddingDateLabel), surface) && (
         <section className="text-center pt-2" style={ord('countdown')}>
           <p className="text-xs uppercase tracking-[0.22em]" style={{ color: palette.muted }}>
             {copy.countdownHeading}
@@ -425,7 +467,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Our Story — editorial split, no nested glass frame */}
-      {vis.ourStory && (
+      {sectionVisible(vis.ourStory, hasText(c.storyText), surface) && storyBody && (
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} style={ord('story')} />
           <motion.section
@@ -436,22 +478,29 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             style={ord('story')}
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-7 md:gap-10 items-center">
-              <div className="md:col-span-5 group overflow-hidden rounded-md">
-                <EditorialPhoto
-                  src={copy.useWeddingStock ? WEDDING_STOCK_PHOTOS.ringsStationery : ''}
-                  alt={c.storyTitle}
-                  accent={palette.accent}
-                  fallbackTitle={c.storyTitle}
-                  className="w-full aspect-[4/3]"
-                  imgClassName="w-full h-full object-cover invite-media"
-                />
-              </div>
-              <div className="md:col-span-7 text-center md:text-left space-y-3">
+              {(copy.useWeddingStock && (showEmptyFields || isDemoMode)) && (
+                <div className="md:col-span-5 group overflow-hidden rounded-md">
+                  <EditorialPhoto
+                    src={WEDDING_STOCK_PHOTOS.ringsStationery}
+                    alt={c.storyTitle}
+                    accent={palette.accent}
+                    fallbackTitle={c.storyTitle}
+                    className="w-full aspect-[4/3]"
+                    imgClassName="w-full h-full object-cover invite-media"
+                  />
+                </div>
+              )}
+              <div className={`${copy.useWeddingStock && (showEmptyFields || isDemoMode) ? 'md:col-span-7' : 'md:col-span-12'} text-center md:text-left space-y-3`}>
                 <h2 className={`text-2xl sm:text-3xl font-bold ${displayClass} my-heading`} style={{ color: palette.accent }}>
                   {c.storyTitle}
                 </h2>
-                <p className={`text-base leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
-                  {c.storyText}
+                <p
+                  className={`text-base leading-relaxed ${language === 'my' ? 'my-prose' : ''} ${
+                    hasText(c.storyText) ? '' : 'italic'
+                  }`}
+                  style={{ color: hasText(c.storyText) ? palette.text : palette.muted }}
+                >
+                  {storyBody}
                 </p>
               </div>
             </div>
@@ -510,11 +559,22 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
         <div className="space-y-4">
           {visibleEvents.map((ev, evIdx) => {
-            const sceneSrc = copy.useWeddingStock
-              ? evIdx % 2 === 0
-                ? WEDDING_STOCK_PHOTOS.ceremonyFloral
-                : WEDDING_STOCK_PHOTOS.receptionCandles
-              : '';
+            const sceneSrc =
+              copy.useWeddingStock && (showEmptyFields || isDemoMode)
+                ? evIdx % 2 === 0
+                  ? WEDDING_STOCK_PHOTOS.ceremonyFloral
+                  : WEDDING_STOCK_PHOTOS.receptionCandles
+                : '';
+            const venueLine = visibleText(
+              language === 'my' ? ev.venueMy : ev.venueEn,
+              language === 'my' ? 'နေရာ' : 'Venue',
+              surface
+            );
+            const addressLine = visibleText(
+              language === 'my' ? ev.addressMy : ev.addressEn,
+              language === 'my' ? 'လိပ်စာ' : 'Address',
+              surface
+            );
             return (
               <article
                 key={ev.id}
@@ -527,29 +587,43 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 }}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-12 items-stretch">
-                  <div className="sm:col-span-4 relative min-h-[170px] overflow-hidden">
-                    <EditorialPhoto
-                      src={sceneSrc}
-                      alt={language === 'my' ? ev.venueMy : ev.venueEn}
-                      accent={palette.accent}
-                      fallbackTitle={language === 'my' ? ev.titleMy : ev.titleEn}
-                      className="w-full h-full min-h-[170px]"
-                      imgClassName="w-full h-full object-cover invite-media"
-                    />
-                  </div>
-                  <div className="sm:col-span-8 p-5 sm:p-6 flex flex-col justify-center">
+                  {sceneSrc && (
+                    <div className="sm:col-span-4 relative min-h-[170px] overflow-hidden">
+                      <EditorialPhoto
+                        src={sceneSrc}
+                        alt={language === 'my' ? ev.venueMy : ev.venueEn}
+                        accent={palette.accent}
+                        fallbackTitle={language === 'my' ? ev.titleMy : ev.titleEn}
+                        className="w-full h-full min-h-[170px]"
+                        imgClassName="w-full h-full object-cover invite-media"
+                      />
+                    </div>
+                  )}
+                  <div className={`${sceneSrc ? 'sm:col-span-8' : 'sm:col-span-12'} p-5 sm:p-6 flex flex-col justify-center`}>
                     <h3 className={`text-lg sm:text-xl font-semibold ${displayClass} my-heading`}>
                       {language === 'my' ? ev.titleMy : ev.titleEn}
                     </h3>
                     <p className="mt-2 text-sm font-medium tabular-nums" style={{ color: palette.accent }}>
                       {language === 'my' ? ev.timeLabelMy : ev.timeLabelEn}
                     </p>
-                    <p className="mt-2 text-base font-medium">
-                      {language === 'my' ? ev.venueMy : ev.venueEn}
-                    </p>
-                    <p className={`mt-1 text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-                      {language === 'my' ? ev.addressMy : ev.addressEn}
-                    </p>
+                    {venueLine && (
+                      <p
+                        className={`mt-2 text-base font-medium ${hasText(language === 'my' ? ev.venueMy : ev.venueEn) ? '' : 'italic'}`}
+                        style={{ color: hasText(language === 'my' ? ev.venueMy : ev.venueEn) ? undefined : palette.muted }}
+                      >
+                        {venueLine}
+                      </p>
+                    )}
+                    {addressLine && (
+                      <p
+                        className={`mt-1 text-sm ${language === 'my' ? 'my-prose' : ''} ${
+                          hasText(language === 'my' ? ev.addressMy : ev.addressEn) ? '' : 'italic'
+                        }`}
+                        style={{ color: palette.muted }}
+                      >
+                        {addressLine}
+                      </p>
+                    )}
                     {sanitizeHttpUrl(ev.googleMapsUrl) && (
                       <div className="mt-4">
                         <a
@@ -573,7 +647,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       </motion.section>
 
       {/* Gallery */}
-      {vis.gallery && (
+      {galleryMode !== 'hidden' && (
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} style={ord('gallery')} />
           <motion.section
@@ -586,7 +660,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
               {language === 'my' ? 'အမှတ်တရ ဓာတ်ပုံများ' : 'Captured Moments'}
             </h2>
-            {galleryAssets.length > 0 ? (
+            {galleryMode === 'photos' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {galleryAssets.map((img) => (
                   <figure
@@ -615,7 +689,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   </figure>
                 ))}
               </div>
-            ) : copy.useWeddingStock ? (
+            ) : galleryMode === 'stock' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {STOCK_GALLERY_ITEMS.map((item) => (
                   <figure
@@ -695,7 +769,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Dress Code, Travel & Live Stream */}
-      {(vis.dressCode || vis.travelInfo || vis.liveStream) && (
+      {(dressBody || travelBody || (vis.liveStream && sanitizeHttpUrl(c.liveStreamUrl))) && (
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
@@ -706,24 +780,34 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             className="grid grid-cols-1 md:grid-cols-2 gap-5"
             style={ord('details')}
           >
-            {vis.dressCode && (
+            {dressBody && (
               <div className="border p-6" style={{ ...cardSurface, background: 'transparent', boxShadow: 'none', borderColor: hexToRgba(palette.accent, 0.22) }}>
                 <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {c.dressCodeTitle}
                 </h3>
-                <p className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
-                  {c.dressCodeText}
+                <p
+                  className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''} ${
+                    hasText(c.dressCodeText) ? '' : 'italic'
+                  }`}
+                  style={{ color: hasText(c.dressCodeText) ? palette.text : palette.muted }}
+                >
+                  {dressBody}
                 </p>
               </div>
             )}
 
-            {vis.travelInfo && (
+            {travelBody && (
               <div className="border p-6" style={{ ...cardSurface, background: 'transparent', boxShadow: 'none', borderColor: hexToRgba(palette.accent, 0.22) }}>
                 <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {language === 'my' ? 'ကားရပ်နားရန်နှင့် ဟိုတယ်အချက်အလက်' : 'Parking & Travel Guide'}
                 </h3>
-                <p className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.text }}>
-                  {c.travelText}
+                <p
+                  className={`mt-2 text-sm leading-relaxed ${language === 'my' ? 'my-prose' : ''} ${
+                    hasText(c.travelText) ? '' : 'italic'
+                  }`}
+                  style={{ color: hasText(c.travelText) ? palette.text : palette.muted }}
+                >
+                  {travelBody}
                 </p>
               </div>
             )}
@@ -801,7 +885,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Gifts & KBZPay / Wave QR */}
-      {vis.gifts && (invitation.giftAccounts.length > 0 || kbzQr || waveQr) && (
+      {vis.gifts && (invitation.giftAccounts.length > 0 || kbzQr || waveQr || (showEmptyFields && giftBody)) && (
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
@@ -821,9 +905,16 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             <h2 className={`text-2xl font-bold ${displayClass}`} style={{ color: palette.accent }}>
               {language === 'my' ? 'မင်္ဂလာလက်ဖွဲ့နှင့် ဆုမွန်' : 'Digital Blessing & Gifts'}
             </h2>
-            <p className={`mt-3 text-sm max-w-xl mx-auto ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
-              {c.giftNote}
-            </p>
+            {giftBody && (
+              <p
+                className={`mt-3 text-sm max-w-xl mx-auto ${language === 'my' ? 'my-prose' : ''} ${
+                  hasText(c.giftNote) && !isStockGiftNote(c.giftNote) ? '' : 'italic'
+                }`}
+                style={{ color: palette.muted }}
+              >
+                {giftBody}
+              </p>
+            )}
 
             {(kbzQr || waveQr) && (
               <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto">

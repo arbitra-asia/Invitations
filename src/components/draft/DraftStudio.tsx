@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { User } from 'firebase/auth';
 import { EventType, InvitationDoc, MediaAsset, VisibleSections } from '../../types/invitation';
 import { DESIGN_CATALOG, DESIGN_IDS, PLAN_DEFINITIONS, formatMmk, getDisplayFontClass } from '../../utils/plans';
@@ -470,6 +471,14 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
       </header>
 
       <main className={`mx-auto px-5 pt-24 pb-36 ${step === 'gathering' || step === 'look' ? 'max-w-3xl' : 'max-w-lg'} ${step === 'ready' ? 'max-w-3xl px-0 sm:px-5' : ''}`}>
+        <AnimatePresence mode="wait">
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        >
         {step === 'gathering' && (
           <section>
             <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">Create</p>
@@ -483,7 +492,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                     key={item.type}
                     type="button"
                     onClick={() => chooseOccasion(item.type)}
-                    className="grid grid-cols-[72px_1fr] items-center gap-3 rounded-2xl p-2 text-left cursor-pointer"
+                    className="grid grid-cols-[72px_1fr] items-center gap-3 rounded-2xl p-2 text-left cursor-pointer transition-transform duration-200 active:scale-[0.985]"
                     style={{ background: selected ? 'rgb(var(--soft))' : 'transparent' }}
                   >
                     <EditorialPhoto
@@ -612,10 +621,11 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                         heroStyle: undefined,
                       }))
                     }
-                    className="w-36 shrink-0 rounded-2xl p-3 text-left cursor-pointer"
+                    className="w-36 shrink-0 rounded-2xl p-3 text-left cursor-pointer transition-transform duration-200 active:scale-[0.97]"
                     style={{
                       background: palette.gradientCss,
                       color: palette.text,
+                      transform: active ? 'translateY(-2px)' : undefined,
                       boxShadow: active ? '0 0 0 2px white, 0 0 0 4px #8C54A3' : '0 8px 20px rgba(0,0,0,0.08)',
                     }}
                   >
@@ -625,7 +635,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
               })}
             </div>
             <div
-              className={`mt-5 rounded-3xl px-5 py-6 ${getDisplayFontClass(sampleFont)}`}
+              className={`mt-5 rounded-3xl px-5 py-6 transition-[background,color,box-shadow] duration-300 ${getDisplayFontClass(sampleFont)}`}
               style={{ background: samplePaper, color: sampleInk, boxShadow: `inset 0 4px 0 ${sampleAccent}` }}
             >
               <p className="text-[10px] uppercase tracking-[0.22em]" style={{ color: sampleAccent }}>
@@ -684,6 +694,8 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
             </button>
           </section>
         )}
+        </motion.div>
+        </AnimatePresence>
       </main>
 
       {questionIndex >= 0 && (
@@ -725,7 +737,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
 
       {step === 'ready' && sheet && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/30" onClick={() => setSheet(null)}>
-          <div
+          <motion.div
+            initial={{ y: 28, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
             className="max-h-[78vh] w-full overflow-y-auto rounded-t-3xl bg-white px-5 pb-8 pt-4"
             onClick={(event) => event.stopPropagation()}
           >
@@ -741,7 +756,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                   key={item.id}
                   type="button"
                   onClick={() => setSheet(item.id)}
-                  className={`rounded-full px-3 py-2 text-sm font-semibold cursor-pointer ${
+                  className={`rounded-full px-3 py-2 text-sm font-semibold cursor-pointer transition-transform duration-200 active:scale-95 ${
                     sheet === item.id ? 'bg-[#0F2B5B] text-white' : 'bg-black/5'
                   }`}
                 >
@@ -867,7 +882,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
       {dialog && <AppNotice title={dialog.title} message={dialog.message} onClose={() => setDialog(null)} />}

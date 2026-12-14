@@ -106,7 +106,7 @@ const PROFILES: Record<EventType, EventProfile> = {
     portraitMode: 'single',
     countdown: { en: 'Counting Down To The Celebration', my: 'နေ့ထူးနေ့မြတ်သို့' },
     schedule: { en: 'Celebration Schedule', my: 'ပွဲအစီအစဉ်' },
-    scheduleEyebrow: { en: 'Party timeline', my: 'ပွဲအစီအစဉ်' },
+    scheduleEyebrow: { en: 'Celebration timeline', my: 'ပွဲအစီအစဉ်' },
     ritual: { en: 'Birthday Invitation', my: 'မွေးနေ့ဖိတ်စာ' },
     notes: { en: 'Note for the host (optional)', my: 'မှတ်ချက် (ရှိပါက)' },
   },

@@ -111,6 +111,10 @@
   box-shadow: 0 16px 36px rgb(var(--cyan) / 0.28);
 }
 
+.landing-btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
 .landing-btn-secondary {
   align-items: center;
   min-height: 48px;
@@ -121,7 +125,11 @@
   color: rgb(var(--fg));
   border: 1px solid rgb(var(--line) / 0.16);
   background: rgb(var(--card) / 0.55);
-  transition: border-color 0.25s ease, background 0.25s ease;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.18s ease;
+}
+
+.landing-btn-secondary:active {
+  transform: scale(0.98);
 }
 
 .landing-btn-secondary:hover {
