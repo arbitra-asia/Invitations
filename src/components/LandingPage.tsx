@@ -235,7 +235,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="hidden md:inline-flex text-sm font-semibold text-[rgb(var(--muted))] cursor-pointer"
+                className="text-sm font-semibold text-[rgb(var(--fg))] cursor-pointer"
               >
                 Sign in
               </button>
@@ -288,6 +288,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Studio
               </button>
             )}
+            {!user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenAuth();
+                }}
+                className="block font-arbitra-display text-2xl tracking-tight cursor-pointer"
+              >
+                Sign in
+              </button>
+            )}
             <button type="button" onClick={primaryAction} className="landing-btn-primary inline-flex w-full justify-center">
               {primaryLabel}
             </button>
@@ -330,6 +342,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {primaryLabel}
                   <ArrowRight className="w-4 h-4" />
                 </button>
+                {!user && (
+                  <button type="button" onClick={onOpenAuth} className="landing-btn-secondary inline-flex">
+                    Sign in
+                  </button>
+                )}
                 <a href="#designs" className="landing-btn-secondary inline-flex">
                   Browse demos
                 </a>

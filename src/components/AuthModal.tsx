@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   auth,
@@ -23,7 +23,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [offerSignIn, setOfferSignIn] = useState(false);
   const [info, setInfo] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setMode('signin');
+    setError('');
+    setOfferSignIn(false);
+    setInfo('');
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -36,6 +45,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       onSuccess();
       onClose();
     } catch (err) {
+      setOfferSignIn(false);
       setError(userFacingError(err, 'Google sign-in did not complete. Try again.'));
     } finally {
       setLoading(false);
@@ -46,6 +56,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     e.preventDefault();
     setLoading(true);
     setError('');
+    setOfferSignIn(false);
     setInfo('');
     try {
       if (mode === 'register') {
@@ -63,7 +74,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         }
       }
     } catch (err) {
-      setError(userFacingError(err, mode === 'register' ? 'Could not create the account.' : 'Could not sign in.'));
+      const message = userFacingError(err, mode === 'register' ? 'Could not create the account.' : 'Could not sign in.');
+      setOfferSignIn(mode === 'register' && message.includes('Sign in instead'));
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -88,9 +101,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             className="w-9 h-9 object-contain"
           />
           <div>
-            <h2 className="text-lg font-semibold text-[#0F2B5B]">Sign in to Arbitra</h2>
-            <p className="text-xs text-slate-500">Invitation Studio &amp; Admin Console</p>
+            <h2 className="text-lg font-semibold text-[#0F2B5B]">
+              {mode === 'signin' ? 'Sign in' : 'Create an account'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {mode === 'signin' ? 'For an account you already have' : 'Then check your email, including spam'}
+            </p>
           </div>
+        </div>
+
+        <div className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signin');
+              setError('');
+              setOfferSignIn(false);
+              setInfo('');
+            }}
+            className={`min-h-[40px] rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+              mode === 'signin' ? 'bg-white text-[#0F2B5B] shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('register');
+              setError('');
+              setOfferSignIn(false);
+              setInfo('');
+            }}
+            className={`min-h-[40px] rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+              mode === 'register' ? 'bg-white text-[#0F2B5B] shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            Create account
+          </button>
         </div>
 
         <button
@@ -135,9 +183,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
           {error && (
             <AppNotice
-              title="Couldn't sign in"
+              title={offerSignIn ? 'This email already has an account' : mode === 'register' ? "Couldn't create the account" : "Couldn't sign in"}
               message={error}
-              onClose={() => setError('')}
+              actionLabel={offerSignIn ? 'Sign in' : 'OK'}
+              onClose={() => {
+                if (offerSignIn) setMode('signin');
+                setOfferSignIn(false);
+                setError('');
+              }}
             />
           )}
           {info && (
@@ -157,25 +210,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             disabled={loading}
             className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-300 text-slate-800 text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            {mode === 'signin' ? 'Sign In with Email' : 'Create account'}
+            {mode === 'signin' ? 'Sign in with email' : 'Create account'}
           </button>
         </form>
-
-        <div className="mt-4 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setMode((m) => (m === 'signin' ? 'register' : 'signin'));
-              setError('');
-              setInfo('');
-            }}
-            className="text-xs font-medium text-[#0F2B5B] hover:underline cursor-pointer"
-          >
-            {mode === 'signin'
-              ? 'First time signing in with email? Create password'
-              : 'Already set a password? Sign in'}
-          </button>
-        </div>
       </div>
     </div>
   );

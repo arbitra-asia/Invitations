@@ -364,10 +364,6 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
   const publish = async () => {
     if (!user) {
       onOpenAuth();
-      setDialog({
-        title: 'Sign in to publish',
-        message: 'Sign in to put this page online. The draft stays on this phone.',
-      });
       return;
     }
     if (!user.emailVerified) {
@@ -441,18 +437,25 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
               Arbitra<span style={{ color: 'rgb(var(--purple))' }}>.</span>
             </span>
           </button>
-          {PREVIOUS[step] && (
-            <button
-              type="button"
+          <div className="flex items-center gap-4">
+            {!user && (
+              <button type="button" onClick={onOpenAuth} className="text-sm font-semibold cursor-pointer">
+                Sign in
+              </button>
+            )}
+            {PREVIOUS[step] && (
+              <button
+                type="button"
                 onClick={() => {
-                setSheet(null);
-                setStep(PREVIOUS[step]!);
-              }}
-              className="text-sm font-semibold cursor-pointer"
-            >
-              Back
-            </button>
-          )}
+                  setSheet(null);
+                  setStep(PREVIOUS[step]!);
+                }}
+                className="text-sm font-semibold cursor-pointer"
+              >
+                Back
+              </button>
+            )}
+          </div>
         </div>
         {questionIndex >= 0 && (
           <div className="flex justify-center gap-1.5 pb-2" aria-hidden>
@@ -692,6 +695,11 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
             >
               {claiming ? 'Publishing…' : user ? 'Publish page' : 'Sign in to publish'}
             </button>
+            {!user && (
+              <button type="button" onClick={onOpenAuth} className="mt-3 w-full text-sm font-semibold cursor-pointer">
+                Already have an account? Sign in
+              </button>
+            )}
           </section>
         )}
         </motion.div>
