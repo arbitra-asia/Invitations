@@ -681,6 +681,10 @@ export function formatMmk(amount: number): string {
   return `${amount.toLocaleString('en-US')} MMK`;
 }
 
+/** Single upgrades offered around the event. Prices sit beside the tiers until the paywall is connected. */
+export const PRE_EVENT_PACK_MMK = 25000;
+export const KEEPSAKE_PACK_MMK = 35000;
+
 export function designTemplateToPalette(t: DesignTemplate): DesignPalette {
   const gradientCss = buildGradientCss(t.gradient);
   return {

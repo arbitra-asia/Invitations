@@ -3,6 +3,7 @@ import { Check, Copy, Download } from 'lucide-react';
 import { InvitationDoc } from '../../types/invitation';
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { generateQrPngDataUrl, generateQrSvgString } from '../../utils/media';
+import { messengerShareUrl, shareMessage, viberShareUrl, whatsAppShareUrl } from '../../utils/shareLinks';
 
 interface ShareInviteCardProps {
   invitation: InvitationDoc;
@@ -153,6 +154,20 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-2">
+        <a href={viberShareUrl(shareMessage(headline, inviteUrl, false))} className="min-h-[42px] rounded-xl bg-[#0F2B5B] text-white text-xs font-semibold inline-flex items-center justify-center">
+          Viber
+        </a>
+        <a href={messengerShareUrl(inviteUrl)} target="_blank" rel="noreferrer" className="min-h-[42px] rounded-xl bg-[#0F2B5B] text-white text-xs font-semibold inline-flex items-center justify-center">
+          Messenger
+        </a>
+        <button type="button" onClick={copyLink} className="min-h-[42px] rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+        <a href={whatsAppShareUrl(shareMessage(headline, inviteUrl, false))} target="_blank" rel="noreferrer" className="min-h-[42px] rounded-xl border border-slate-200 text-xs font-semibold text-slate-500 inline-flex items-center justify-center">
+          WhatsApp
+        </a>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button
           type="button"

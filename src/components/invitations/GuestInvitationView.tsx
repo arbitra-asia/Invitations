@@ -9,6 +9,10 @@ import {
   WishEntry,
 } from '../../types/invitation';
 import { DESIGN_CATALOG, DESIGN_IDS, getEffectivePalette } from '../../utils/plans';
+import { applyPlanMask } from '../../utils/planMask';
+import { ensureThemeFonts } from '../../utils/themeFonts';
+import { fetchFamilyPreview } from '../../services/firestoreService';
+import { DraftWatermark } from '../draft/DraftWatermark';
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { DEMO_GUESTS, DEMO_WISHES, getDemoBySlug } from '../../data/demoInvitations';
 import {
@@ -71,22 +75,26 @@ const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
 interface GuestInvitationViewProps {
   slug?: string;
   guestCode?: string;
+  previewToken?: string;
   previewInvitation?: InvitationDoc;
   previewMedia?: MediaAsset[];
   previewDesignId?: string;
   previewDesignTemplates?: DesignTemplate[];
   skipRitual?: boolean;
+  watermark?: boolean;
   onNavigateHome?: () => void;
 }
 
 export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   slug,
   guestCode,
+  previewToken,
   previewInvitation,
   previewMedia,
   previewDesignId,
   previewDesignTemplates = [],
   skipRitual = false,
+  watermark = false,
   onNavigateHome,
 }) => {
   const [invitation, setInvitation] = useState<InvitationDoc | null>(previewInvitation || null);
@@ -102,15 +110,48 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
 
   const [language, setLanguage] = useState<Language>('en');
   const [ritualDone, setRitualDone] = useState(skipRitual);
+  const [showWatermark, setShowWatermark] = useState(watermark);
 
   useEffect(() => {
+    let cancelled = false;
     if (previewInvitation) {
       setInvitation(previewInvitation);
       setMedia(previewMedia || []);
-      setWishes(DEMO_WISHES);
+      setWishes(watermark ? [] : DEMO_WISHES);
       setIsDemoMode(true);
+      setShowWatermark(watermark);
       setLoading(false);
       return;
+    }
+
+    if (previewToken) {
+      fetchFamilyPreview(previewToken).then((preview) => {
+        if (cancelled) return;
+        if (!preview) {
+          setInvitation(null);
+          setStatusReason('not-found');
+          setLoading(false);
+          return;
+        }
+        const cover = preview.coverDataUrl
+          ? [{
+              id: 'cover',
+              kind: 'hero' as const,
+              dataUrl: preview.coverDataUrl,
+              caption: '',
+              sortOrder: 0,
+              ownerUid: '',
+            }]
+          : [];
+        setInvitation(preview.invitation);
+        setMedia(cover);
+        setShowWatermark(true);
+        setIsDemoMode(true);
+        setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (!slug) {
@@ -119,7 +160,6 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
       return;
     }
 
-    let cancelled = false;
     setLoading(true);
     setStatusReason(null);
 
@@ -160,11 +200,12 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
 
       if (resolved.invitation) {
         const inv = resolved.invitation;
-        setInvitation(inv);
         setIsDemoMode(false);
         const bundles = await fetchPublicInvitationBundles(inv.id, guestCode);
         if (cancelled) return;
-        setMedia(bundles.media);
+        const masked = applyPlanMask(inv, bundles.media);
+        setInvitation(masked.invitation);
+        setMedia(masked.media);
         setWishes(bundles.wishes);
         setMatchedGuest(bundles.matchedGuest);
         setPublicGuests(bundles.publicGuests);
@@ -180,7 +221,28 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [slug, guestCode, previewInvitation, previewMedia, previewDesignId]);
+  }, [slug, guestCode, previewInvitation, previewMedia, previewDesignId, previewToken, watermark]);
+
+  useEffect(() => {
+    if (!showWatermark) return;
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement('meta');
+      robots.setAttribute('name', 'robots');
+      document.head.appendChild(robots);
+    }
+    robots.setAttribute('content', 'noindex, nofollow');
+    return () => {
+      robots?.setAttribute('content', 'index, follow');
+    };
+  }, [showWatermark]);
+
+  useEffect(() => {
+    const designId = invitation?.designId;
+    if (!designId || !DESIGN_IDS.includes(designId as BuiltinDesignId)) return;
+    const font = invitation?.displayFont || DESIGN_CATALOG[designId as BuiltinDesignId].palettes[0]?.displayFont;
+    if (font) ensureThemeFonts([font]);
+  }, [invitation?.designId, invitation?.displayFont]);
 
   const effectiveDesignId =
     previewDesignId && previewInvitation
@@ -249,13 +311,16 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     ? [customDesign, ...previewDesignTemplates.filter((d) => d.id !== customDesign.id)]
     : previewDesignTemplates;
 
-  const palette = getEffectivePalette(
-    effectiveDesignId,
-    invitation.paletteId,
-    invitation.customAccentColor,
-    invitation.customSurfaceColors,
-    combinedTemplates
-  );
+  const palette = {
+    ...getEffectivePalette(
+      effectiveDesignId,
+      invitation.paletteId,
+      invitation.customAccentColor,
+      invitation.customSurfaceColors,
+      combinedTemplates
+    ),
+    ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
+  };
 
   const builtinTheme = THEME_MAP[effectiveDesignId as BuiltinDesignId];
   const ritualCopy = resolveEventCopy(invitation, language, {
@@ -338,6 +403,8 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
               matchedGuest,
               publicGuests,
               isDemoMode,
+              showEmptyFields: Boolean(previewInvitation),
+              embeddedChrome: Boolean(previewInvitation || previewToken),
             })
           ) : (
             <DynamicEditorialTheme
@@ -352,9 +419,12 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
               matchedGuest={matchedGuest}
               publicGuests={publicGuests}
               isDemoMode={isDemoMode}
+              showEmptyFields={Boolean(previewInvitation)}
+              embeddedChrome={Boolean(previewInvitation || previewToken)}
             />
           )}
         </Suspense>
+        {showWatermark && <DraftWatermark />}
       </div>
     </div>
   );

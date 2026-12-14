@@ -111,6 +111,10 @@
   box-shadow: 0 16px 36px rgb(var(--cyan) / 0.28);
 }
 
+.landing-btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
 .landing-btn-secondary {
   align-items: center;
   min-height: 48px;
@@ -121,7 +125,11 @@
   color: rgb(var(--fg));
   border: 1px solid rgb(var(--line) / 0.16);
   background: rgb(var(--card) / 0.55);
-  transition: border-color 0.25s ease, background 0.25s ease;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.18s ease;
+}
+
+.landing-btn-secondary:active {
+  transform: scale(0.98);
 }
 
 .landing-btn-secondary:hover {
@@ -220,6 +228,36 @@
 }
 
 /* Burmese script vertical diacritic safety */
+.draft-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.draft-watermark span {
+  position: absolute;
+  left: -35%;
+  top: -15%;
+  width: 170%;
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 4.75rem 2.25rem;
+  transform: rotate(-28deg);
+  font-family: 'Space Grotesk', 'Noto Sans Myanmar', sans-serif;
+}
+
+.draft-watermark em {
+  font-style: normal;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(42, 26, 22, 0.38);
+  white-space: nowrap;
+}
+
 .my-prose {
   font-family: 'Noto Sans Myanmar', 'Noto Serif Myanmar', sans-serif;
   line-height: 1.85;

@@ -155,16 +155,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   const primaryAction = () => {
-    if (!user) {
-      onOpenAuth();
-    } else if (isAdmin) {
+    if (isAdmin && user) {
       onNavigate('/admin');
-    } else {
-      onNavigate('/dashboard');
+      return;
     }
+    onNavigate('/create');
   };
 
-  const primaryLabel = !user ? 'Create invitation' : isAdmin ? 'Admin Console' : 'Open Invitation Studio';
+  const primaryLabel = isAdmin && user ? 'Admin Console' : 'Create invitation';
   const stageRadius = getRadiusClass(featuredPalette.borderRadius);
   const stageShadow = getShadowClass(featuredPalette.shadowPreset);
   const stageDisplayFont = getDisplayFontClass(featuredPalette.displayFont);
@@ -233,6 +231,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {theme === 'light' ? <Sun className="w-3 h-3" /> : <Moon className="w-3 h-3" />}
               </span>
             </button>
+            {!user && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="text-sm font-semibold text-[rgb(var(--fg))] cursor-pointer"
+              >
+                Sign in
+              </button>
+            )}
             <button type="button" onClick={primaryAction} className="landing-btn-primary hidden md:inline-flex items-center">
               {primaryLabel}
               <ArrowRight className="w-4 h-4" />
@@ -269,6 +276,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {label}
               </a>
             ))}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onNavigate('/dashboard');
+                }}
+                className="block font-arbitra-display text-2xl tracking-tight cursor-pointer"
+              >
+                Studio
+              </button>
+            )}
+            {!user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenAuth();
+                }}
+                className="block font-arbitra-display text-2xl tracking-tight cursor-pointer"
+              >
+                Sign in
+              </button>
+            )}
             <button type="button" onClick={primaryAction} className="landing-btn-primary inline-flex w-full justify-center">
               {primaryLabel}
             </button>
@@ -311,6 +342,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {primaryLabel}
                   <ArrowRight className="w-4 h-4" />
                 </button>
+                {!user && (
+                  <button type="button" onClick={onOpenAuth} className="landing-btn-secondary inline-flex">
+                    Sign in
+                  </button>
+                )}
                 <a href="#designs" className="landing-btn-secondary inline-flex">
                   Browse demos
                 </a>

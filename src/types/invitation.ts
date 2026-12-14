@@ -1,5 +1,8 @@
 export type PlanTier = 'basic' | 'standard' | 'premium';
-export type InvitationStatus = 'active' | 'draft' | 'paused';
+export type InvitationStatus = 'active' | 'draft' | 'paused' | 'pending_approval';
+export type BillingState = 'paywall_gap' | 'unpaid' | 'paid';
+export type OrderKind = 'plan' | 'pre_event' | 'keepsake';
+export type AnalyticsEventType = 'draft_started' | 'preview_shared' | 'claim_submitted';
 export type BuiltinDesignId =
   | 'shwe-maroon'
   | 'emerald-champagne'
@@ -216,6 +219,10 @@ export interface InvitationDoc {
   paletteId: string;
   customAccentColor: string;
   customSurfaceColors?: CustomSurfaceColors;
+  /** Optional face layered on the chosen edition. */
+  displayFont?: DisplayFontId;
+  /** Optional hero arrangement layered on the chosen edition. */
+  heroStyle?: HeroStyle;
   autoApproveWishes: boolean;
   thankYouMode: boolean;
   visibleSections: VisibleSections;
@@ -238,6 +245,15 @@ export interface InvitationDoc {
   updatedAt?: string;
   /** Missing values are treated as wedding so existing invitations keep rendering. */
   eventType?: EventType;
+  verifiedBadge?: boolean;
+  needsReview?: boolean;
+  reviewReasons?: string[];
+  mediaCount?: number;
+  customDomain?: string;
+  guestAlbum?: boolean;
+  billingState?: BillingState;
+  /** Primary event instant used for the 48-hour correction window. */
+  primaryEventAt?: string;
 }
 
 export interface GuestRecord {
@@ -280,8 +296,9 @@ export interface WishEntry {
 
 export interface MediaAsset {
   id: string;
-  kind: 'hero' | 'groom' | 'bride' | 'gallery' | 'kbzqr' | 'waveqr';
+  kind: 'hero' | 'groom' | 'bride' | 'gallery' | 'kbzqr' | 'waveqr' | 'album';
   dataUrl: string;
+  storagePath?: string;
   caption: string;
   sortOrder: number;
   ownerUid: string;
@@ -299,6 +316,9 @@ export interface CommercialOrder {
   paid: boolean;
   paymentMethod: string;
   expiresAt: string;
+  kind?: OrderKind;
+  billingState?: BillingState;
+  paymentRef?: string;
   createdAt?: string;
   updatedAt?: string;
 }

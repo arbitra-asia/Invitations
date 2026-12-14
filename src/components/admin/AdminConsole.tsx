@@ -15,7 +15,9 @@ import {
   updateInvitationStatusAndPlan,
 } from '../../services/firestoreService';
 import { ADMIN_EMAIL } from '../../firebase';
+import { userFacingError } from '../../utils/userFacingError';
 import { DesignBuilderTab } from './DesignBuilderTab';
+import { AdminQueue } from './AdminQueue';
 
 interface AdminConsoleProps {
   user: User;
@@ -30,7 +32,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   onEditInvitation,
   onSignOut,
 }) => {
-  const [activeSection, setActiveSection] = useState<'tenants' | 'designs'>('tenants');
+  const [activeSection, setActiveSection] = useState<'queue' | 'tenants' | 'designs'>('queue');
   const [orders, setOrders] = useState<CommercialOrder[]>([]);
   const [invitations, setInvitations] = useState<InvitationDoc[]>([]);
   const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
@@ -113,7 +115,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       setNotice('Invitation provisioned! The host can now sign in with Google or Email to edit their card.');
       await loadData();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to create invitation.');
+      setNotice(userFacingError(err, 'Failed to create invitation.'));
     } finally {
       setCreating(false);
     }
@@ -131,7 +133,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       );
       await loadData();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Demo seeding failed.');
+      setNotice(userFacingError(err, 'Demo seeding failed.'));
     } finally {
       setSeeding(false);
     }
@@ -188,6 +190,15 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             </button>
 
             <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setActiveSection('queue')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeSection === 'queue' ? 'bg-white text-[#0F2B5B] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Queue
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveSection('tenants')}
@@ -254,6 +265,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             onRefreshDesigns={loadDesigns}
             onPreviewLive={(id) => onNavigate(`/shwe-aung-may?design=${id}`)}
           />
+        ) : activeSection === 'queue' ? (
+          <AdminQueue orders={orders} invitations={invitations} onChanged={loadData} />
         ) : (
           <>
 
@@ -436,7 +449,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                                   setNotice(`Deleted /${ord.slug}.`);
                                   await loadData();
                                 } catch (err) {
-                                  setNotice(err instanceof Error ? err.message : 'Delete failed.');
+                                  setNotice(userFacingError(err, 'Delete failed.'));
                                 }
                               }}
                               className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"

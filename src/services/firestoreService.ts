@@ -6,6 +6,7 @@ import {
   getDocs,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -13,8 +14,9 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, storage } from '../firebase';
 import {
   BaseLayoutId,
   BodyFontId,
@@ -47,6 +49,7 @@ import {
 } from '../utils/plans';
 import { DEMO_GUESTS, DEMO_INVITATIONS, DEMO_WISHES } from '../data/demoInvitations';
 import { sampleInvitationFor } from '../data/sampleEvents';
+import { invitationLabel } from '../utils/eventCopy';
 
 function toIso(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -70,6 +73,8 @@ function hydrateInvitation(id: string, data: Record<string, unknown>): Invitatio
     paletteId: String(data.paletteId || 'silk-garnet'),
     customAccentColor: String(data.customAccentColor || ''),
     customSurfaceColors: data.customSurfaceColors as InvitationDoc['customSurfaceColors'],
+    displayFont: data.displayFont as InvitationDoc['displayFont'],
+    heroStyle: data.heroStyle as InvitationDoc['heroStyle'],
     autoApproveWishes: Boolean(data.autoApproveWishes),
     thankYouMode: Boolean(data.thankYouMode),
     visibleSections: {
@@ -86,6 +91,14 @@ function hydrateInvitation(id: string, data: Record<string, unknown>): Invitatio
     createdAt: toIso(data.createdAt),
     updatedAt: toIso(data.updatedAt),
     eventType: (data.eventType as InvitationDoc['eventType']) || 'wedding',
+    verifiedBadge: Boolean(data.verifiedBadge),
+    needsReview: Boolean(data.needsReview),
+    reviewReasons: Array.isArray(data.reviewReasons) ? (data.reviewReasons as string[]) : [],
+    mediaCount: Number(data.mediaCount || 0),
+    customDomain: String(data.customDomain || ''),
+    guestAlbum: Boolean(data.guestAlbum),
+    billingState: data.billingState as InvitationDoc['billingState'],
+    primaryEventAt: data.primaryEventAt ? toIso(data.primaryEventAt) : undefined,
   };
 }
 
@@ -144,7 +157,8 @@ export async function fetchPublicInvitationBundles(invitationId: string, guestCo
       media.push({
         id: d.id,
         kind: m.kind,
-        dataUrl: m.dataUrl,
+        dataUrl: m.dataUrl || '',
+        storagePath: m.storagePath || '',
         caption: m.caption || '',
         sortOrder: Number(m.sortOrder || 0),
         ownerUid: m.ownerUid || '',
@@ -433,7 +447,8 @@ export async function fetchStudioSubcollections(
       media.push({
         id: d.id,
         kind: m.kind,
-        dataUrl: m.dataUrl,
+        dataUrl: m.dataUrl || '',
+        storagePath: m.storagePath || '',
         caption: m.caption || '',
         sortOrder: Number(m.sortOrder || 0),
         ownerUid: m.ownerUid || '',
@@ -472,6 +487,8 @@ export async function saveCoupleInvitation(
       paletteId: invitation.paletteId,
       customAccentColor: invitation.customAccentColor || '',
       ...(invitation.customSurfaceColors ? { customSurfaceColors: invitation.customSurfaceColors } : {}),
+      ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
+      ...(invitation.heroStyle ? { heroStyle: invitation.heroStyle } : {}),
       autoApproveWishes: Boolean(invitation.autoApproveWishes),
       thankYouMode: planRules.thankYouMode ? Boolean(invitation.thankYouMode) : false,
       visibleSections: invitation.visibleSections,
@@ -482,6 +499,18 @@ export async function saveCoupleInvitation(
       videoConfig: invitation.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
       rsvpConfig: invitation.rsvpConfig,
       eventType: invitation.eventType || 'wedding',
+      ...(invitation.verifiedBadge || invitation.needsReview
+        ? {
+            verifiedBadge: Boolean(invitation.verifiedBadge),
+            needsReview: Boolean(invitation.needsReview),
+            reviewReasons: invitation.reviewReasons || [],
+            ...(invitation.events[0]?.dateTimeIso
+              ? { primaryEventAt: Timestamp.fromDate(new Date(invitation.events[0].dateTimeIso)) }
+              : {}),
+          }
+        : {}),
+      ...(invitation.customDomain ? { customDomain: invitation.customDomain } : {}),
+      ...(invitation.guestAlbum ? { guestAlbum: true } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -568,30 +597,51 @@ export async function removeWishEntry(invitationId: string, wishId: string): Pro
 export async function saveMediaAsset(
   invitationId: string,
   ownerUid: string,
-  asset: { kind: MediaAsset['kind']; dataUrl: string; caption: string; sortOrder: number }
+  asset: { kind: MediaAsset['kind']; dataUrl: string; caption: string; sortOrder: number },
+  options?: { flagReview?: boolean }
 ): Promise<MediaAsset> {
   const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const payload = {
+    kind: asset.kind,
+    dataUrl: asset.dataUrl,
+    caption: asset.caption.slice(0, 160),
+    sortOrder: asset.sortOrder,
+    ownerUid: ownerUid || '',
+    createdAt: serverTimestamp(),
+  };
   try {
-    await setDoc(doc(db, 'invitations', invitationId, 'media', mediaId), {
-      kind: asset.kind,
-      dataUrl: asset.dataUrl,
-      caption: asset.caption.slice(0, 160),
-      sortOrder: asset.sortOrder,
-      ownerUid: ownerUid || '',
-      createdAt: serverTimestamp(),
-    });
-    return {
-      id: mediaId,
-      kind: asset.kind,
-      dataUrl: asset.dataUrl,
-      caption: asset.caption,
-      sortOrder: asset.sortOrder,
-      ownerUid,
-      createdAt: new Date().toISOString(),
+    const invRef = doc(db, 'invitations', invitationId);
+    const invSnap = await getDoc(invRef);
+    const currentCount = Number(invSnap.data()?.mediaCount || 0);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
+    const parentPatch: Record<string, unknown> = {
+      mediaCount: currentCount + 1,
+      updatedAt: serverTimestamp(),
     };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `invitations/${invitationId}/media/${mediaId}`);
+    if (options?.flagReview) {
+      parentPatch.needsReview = true;
+      parentPatch.verifiedBadge = false;
+      parentPatch.reviewReasons = ['gift_qr'];
+    }
+    batch.update(invRef, parentPatch);
+    await batch.commit();
+  } catch {
+    try {
+      await setDoc(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `invitations/${invitationId}/media/${mediaId}`);
+    }
   }
+  return {
+    id: mediaId,
+    kind: asset.kind,
+    dataUrl: asset.dataUrl,
+    caption: asset.caption,
+    sortOrder: asset.sortOrder,
+    ownerUid,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 export async function removeMediaAsset(invitationId: string, mediaId: string): Promise<void> {
@@ -620,6 +670,9 @@ export async function fetchAllAdminOrders(): Promise<CommercialOrder[]> {
         paid: Boolean(o.paid),
         paymentMethod: o.paymentMethod || 'KBZPay',
         expiresAt: toIso(o.expiresAt),
+        kind: o.kind || 'plan',
+        billingState: o.billingState,
+        paymentRef: o.paymentRef || '',
         createdAt: toIso(o.createdAt),
         updatedAt: toIso(o.updatedAt),
       };
@@ -1092,5 +1145,355 @@ export async function deleteInvitation(params: {
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `invitations/${cleanId}`);
+  }
+}
+
+export interface FamilyPreview {
+  token: string;
+  invitation: InvitationDoc;
+  coverDataUrl: string;
+  expiresAt: string;
+}
+
+function randomId(prefix: string): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function publishFamilyPreview(
+  invitation: InvitationDoc,
+  coverDataUrl: string
+): Promise<string> {
+  const token = randomId('preview');
+  const expires = Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+  const cover = coverDataUrl.length <= 80000 ? coverDataUrl : '';
+  try {
+    await setDoc(doc(db, 'previews', token), {
+      slugLabel: (invitation.slug || 'draft').slice(0, 80),
+      designId: invitation.designId,
+      paletteId: invitation.paletteId,
+      customAccentColor: invitation.customAccentColor || '',
+      ...(invitation.customSurfaceColors ? { customSurfaceColors: invitation.customSurfaceColors } : {}),
+      ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
+      ...(invitation.heroStyle ? { heroStyle: invitation.heroStyle } : {}),
+      content: invitation.content,
+      events: invitation.events.slice(0, 6),
+      visibleSections: invitation.visibleSections,
+      giftAccounts: invitation.giftAccounts.slice(0, 6),
+      eventType: invitation.eventType || 'wedding',
+      plan: invitation.plan,
+      coverDataUrl: cover,
+      expiresAt: expires,
+      createdAt: serverTimestamp(),
+    });
+    return token;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `previews/${token}`);
+  }
+}
+
+export async function fetchFamilyPreview(token: string): Promise<FamilyPreview | null> {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(token)) return null;
+  try {
+    const snap = await getDoc(doc(db, 'previews', token));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const expiresAt = toIso(data.expiresAt);
+    if (new Date(expiresAt).getTime() < Date.now()) return null;
+    const base = createBlankForPreview();
+    return {
+      token,
+      expiresAt,
+      coverDataUrl: String(data.coverDataUrl || ''),
+      invitation: {
+        ...base,
+        id: token,
+        slug: String(data.slugLabel || 'draft'),
+        status: 'draft',
+        plan: (data.plan as PlanTier) || 'basic',
+        designId: (data.designId as DesignId) || 'shwe-maroon',
+        paletteId: String(data.paletteId || base.paletteId),
+        customAccentColor: String(data.customAccentColor || ''),
+        customSurfaceColors: data.customSurfaceColors as InvitationDoc['customSurfaceColors'],
+        displayFont: data.displayFont as InvitationDoc['displayFont'],
+        heroStyle: data.heroStyle as InvitationDoc['heroStyle'],
+        content: (data.content as InvitationDoc['content']) || base.content,
+        events: (data.events as InvitationDoc['events']) || base.events,
+        visibleSections: {
+          ...base.visibleSections,
+          ...((data.visibleSections as InvitationDoc['visibleSections']) || {}),
+        },
+        giftAccounts: (data.giftAccounts as InvitationDoc['giftAccounts']) || [],
+        eventType: (data.eventType as InvitationDoc['eventType']) || 'wedding',
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function createBlankForPreview(): InvitationDoc {
+  return {
+    id: 'preview',
+    slug: 'draft',
+    ownerUid: '',
+    status: 'draft',
+    plan: 'basic',
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    designId: 'shwe-maroon',
+    paletteId: 'silk-pearl-champagne',
+    customAccentColor: '',
+    autoApproveWishes: false,
+    thankYouMode: false,
+    visibleSections: { ...DEFAULT_VISIBLE_SECTIONS },
+    content: {
+      en: {
+        heroGreeting: '',
+        brideName: '',
+        brideTitle: '',
+        brideBio: '',
+        brideParents: '',
+        groomName: '',
+        groomTitle: '',
+        groomBio: '',
+        groomParents: '',
+        monogramLetters: '',
+        weddingDateLabel: '',
+        lunarDateLabel: '',
+        storyTitle: '',
+        storyText: '',
+        dressCodeTitle: '',
+        dressCodeText: '',
+        travelText: '',
+        faqItems: [],
+        liveStreamLabel: '',
+        liveStreamUrl: '',
+        giftNote: '',
+        thankYouMessage: '',
+      },
+      my: {
+        heroGreeting: '',
+        brideName: '',
+        brideTitle: '',
+        brideBio: '',
+        brideParents: '',
+        groomName: '',
+        groomTitle: '',
+        groomBio: '',
+        groomParents: '',
+        monogramLetters: '',
+        weddingDateLabel: '',
+        lunarDateLabel: '',
+        storyTitle: '',
+        storyText: '',
+        dressCodeTitle: '',
+        dressCodeText: '',
+        travelText: '',
+        faqItems: [],
+        liveStreamLabel: '',
+        liveStreamUrl: '',
+        giftNote: '',
+        thankYouMessage: '',
+      },
+    },
+    events: [],
+    giftAccounts: [],
+    rsvpConfig: { deadlineIso: '', askMeal: false, askNotes: false, maxPartySize: 4 },
+  };
+}
+
+async function uploadMediaBlob(
+  invitationId: string,
+  mediaId: string,
+  dataUrl: string
+): Promise<string> {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  const storageRef = ref(storage, `invitations/${invitationId}/${mediaId}`);
+  await uploadBytes(storageRef, blob, { contentType: blob.type || 'image/webp' });
+  return getDownloadURL(storageRef);
+}
+
+export async function claimDraftInvitation(input: {
+  user: User;
+  invitation: InvitationDoc;
+  media: Array<{ kind: MediaAsset['kind']; dataUrl: string; caption: string }>;
+}): Promise<{ invitationId: string; slug: string }> {
+  const user = input.user;
+  if (!user.email || !user.emailVerified) {
+    throw new Error('Verify your email before claiming this invitation.');
+  }
+  const cleanSlug = input.invitation.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-|-$/g, '');
+  if (!/^[a-z0-9-]{2,80}$/.test(cleanSlug)) {
+    throw new Error('Choose a link using lowercase letters, numbers, and hyphens.');
+  }
+  const loginEmail = (user.email || '').trim();
+  const invitationId = randomId(`inv_${cleanSlug}`);
+  const orderId = randomId(`ord_${cleanSlug}`);
+  const expires = Timestamp.fromDate(new Date(Date.now() + 180 * 24 * 60 * 60 * 1000));
+  const primary = input.invitation.events[0]?.dateTimeIso
+    ? Timestamp.fromDate(new Date(input.invitation.events[0].dateTimeIso))
+    : expires;
+  const cardMedia = input.media
+    .filter((item) => ['hero', 'groom', 'bride', 'gallery', 'album'].includes(item.kind))
+    .map((item, index) => ({ ...item, mediaId: randomId('med'), sortOrder: index }));
+  if (cardMedia.some((item) => item.dataUrl.length > 235000)) {
+    throw new Error('That photo is too large. Choose a smaller one and try again.');
+  }
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const slugRef = doc(db, 'slugs', cleanSlug);
+      const existing = await tx.get(slugRef);
+      if (existing.exists() && existing.data().status === 'active') {
+        throw new Error('That link is already taken. Try another.');
+      }
+      const reservedUntil = existing.exists() ? existing.data().reservedUntil : null;
+      const reservationOpen =
+        !existing.exists() ||
+        (existing.data().status === 'reserved' &&
+          reservedUntil &&
+          typeof reservedUntil.toDate === 'function' &&
+          reservedUntil.toDate().getTime() < Date.now());
+      if (existing.exists() && !reservationOpen && existing.data().status !== 'active') {
+        throw new Error('That link is reserved. Try another, or wait for it to expire.');
+      }
+
+      tx.set(doc(db, 'invitations', invitationId), {
+        slug: cleanSlug,
+        ownerUid: user.uid,
+        status: 'active',
+        plan: input.invitation.plan,
+        expiresAt: expires,
+        designId: input.invitation.designId,
+        paletteId: input.invitation.paletteId,
+        customAccentColor: input.invitation.customAccentColor || '',
+        ...(input.invitation.customSurfaceColors ? { customSurfaceColors: input.invitation.customSurfaceColors } : {}),
+        ...(input.invitation.displayFont ? { displayFont: input.invitation.displayFont } : {}),
+        ...(input.invitation.heroStyle ? { heroStyle: input.invitation.heroStyle } : {}),
+        autoApproveWishes: Boolean(input.invitation.autoApproveWishes),
+        thankYouMode: Boolean(input.invitation.thankYouMode),
+        visibleSections: input.invitation.visibleSections,
+        content: input.invitation.content,
+        events: input.invitation.events,
+        giftAccounts: input.invitation.giftAccounts.slice(0, 6),
+        musicConfig: input.invitation.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
+        videoConfig: input.invitation.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
+        rsvpConfig: input.invitation.rsvpConfig,
+        eventType: input.invitation.eventType || 'wedding',
+        verifiedBadge: false,
+        needsReview: false,
+        reviewReasons: [],
+        mediaCount: cardMedia.length,
+        customDomain: input.invitation.customDomain || '',
+        guestAlbum: Boolean(input.invitation.guestAlbum),
+        billingState: 'paywall_gap',
+        primaryEventAt: primary,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.set(slugRef, {
+        invitationId,
+        status: 'active',
+        expiresAt: expires,
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.set(doc(db, 'coupleAccess', invitationId), {
+        email: loginEmail,
+        invitationId,
+        uid: user.uid,
+        role: 'couple',
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.set(doc(db, 'orders', orderId), {
+        invitationId,
+        slug: cleanSlug,
+        coupleName: invitationLabel(input.invitation),
+        loginEmail,
+        plan: input.invitation.plan,
+        priceMmk: 0,
+        paid: false,
+        paymentMethod: 'paywall_gap',
+        kind: 'plan',
+        billingState: 'paywall_gap',
+        expiresAt: expires,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      cardMedia.forEach((item) => {
+        tx.set(doc(db, 'invitations', invitationId, 'media', item.mediaId), {
+          kind: item.kind,
+          dataUrl: item.dataUrl,
+          caption: item.caption.slice(0, 160),
+          sortOrder: item.sortOrder,
+          ownerUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && !error.message.startsWith('{')) throw error;
+    handleFirestoreError(error, OperationType.WRITE, `invitations/${invitationId}`);
+  }
+
+  for (const item of cardMedia) {
+    try {
+      const url = await uploadMediaBlob(invitationId, item.mediaId, item.dataUrl);
+      await updateDoc(doc(db, 'invitations', invitationId, 'media', item.mediaId), {
+        storagePath: `invitations/${invitationId}/${item.mediaId}`,
+        ...(url.startsWith('https://') ? { dataUrl: url } : {}),
+      });
+    } catch {
+      /* Storage rules may not be deployed yet. The Firestore image still renders. */
+    }
+  }
+
+  return { invitationId, slug: cleanSlug };
+}
+
+export async function setInvitationReview(
+  invitationId: string,
+  review: { verifiedBadge: boolean; needsReview: boolean; reviewReasons: string[] }
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'invitations', invitationId), {
+      verifiedBadge: review.verifiedBadge,
+      needsReview: review.needsReview,
+      reviewReasons: review.reviewReasons,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invitations/${invitationId}`);
+  }
+}
+
+export async function createAddonOrder(input: {
+  invitation: InvitationDoc;
+  loginEmail: string;
+  kind: 'pre_event' | 'keepsake';
+  priceMmk: number;
+}): Promise<void> {
+  const orderId = randomId(`ord_${input.invitation.slug || 'addon'}`);
+  try {
+    await setDoc(doc(db, 'orders', orderId), {
+      invitationId: input.invitation.id,
+      slug: input.invitation.slug,
+      coupleName: invitationLabel(input.invitation),
+      loginEmail: input.loginEmail.trim().toLowerCase(),
+      plan: input.invitation.plan,
+      priceMmk: input.priceMmk,
+      paid: false,
+      paymentMethod: 'paywall_gap',
+      kind: input.kind,
+      billingState: 'paywall_gap',
+      expiresAt: Timestamp.fromDate(new Date(input.invitation.expiresAt)),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
   }
 }

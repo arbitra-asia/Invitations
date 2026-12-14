@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   auth,
@@ -8,6 +8,8 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from '../firebase';
+import { AppNotice } from './AppNotice';
+import { userFacingError } from '../utils/userFacingError';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -21,7 +23,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [offerSignIn, setOfferSignIn] = useState(false);
   const [info, setInfo] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setMode('signin');
+    setError('');
+    setOfferSignIn(false);
+    setInfo('');
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -34,7 +45,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setOfferSignIn(false);
+      setError(userFacingError(err, 'Google sign-in did not complete. Try again.'));
     } finally {
       setLoading(false);
     }
@@ -44,29 +56,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     e.preventDefault();
     setLoading(true);
     setError('');
+    setOfferSignIn(false);
     setInfo('');
     try {
       if (mode === 'register') {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await sendEmailVerification(cred.user);
-        setInfo('Account created! Please check your inbox and verify your email before opening Invitation Studio.');
+        setInfo(`Account created. We sent a verification link to ${cred.user.email}. Open it before you publish, and check spam if it is not in the inbox.`);
       } else {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         if (!cred.user.emailVerified) {
           await sendEmailVerification(cred.user);
-          setInfo('Verification email sent. Please verify your email address to unlock Invitation Studio.');
+          setInfo(`This email is not verified yet. We sent another link to ${cred.user.email}. Open it, then sign in again. Check spam if it is not in the inbox.`);
         } else {
           onSuccess();
           onClose();
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      if (msg.includes('operation-not-allowed')) {
-        setError('Email/Password sign-in is not yet enabled in Firebase Console. Please use Google Sign-In or enable Email/Password under Authentication > Sign-in method.');
-      } else {
-        setError(msg);
-      }
+      const message = userFacingError(err, mode === 'register' ? 'Could not create the account.' : 'Could not sign in.');
+      setOfferSignIn(mode === 'register' && message.includes('Sign in instead'));
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -91,9 +101,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             className="w-9 h-9 object-contain"
           />
           <div>
-            <h2 className="text-lg font-semibold text-[#0F2B5B]">Sign in to Arbitra</h2>
-            <p className="text-xs text-slate-500">Invitation Studio &amp; Admin Console</p>
+            <h2 className="text-lg font-semibold text-[#0F2B5B]">
+              {mode === 'signin' ? 'Sign in' : 'Create an account'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {mode === 'signin' ? 'For an account you already have' : 'Then check your email, including spam'}
+            </p>
           </div>
+        </div>
+
+        <div className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signin');
+              setError('');
+              setOfferSignIn(false);
+              setInfo('');
+            }}
+            className={`min-h-[40px] rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+              mode === 'signin' ? 'bg-white text-[#0F2B5B] shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('register');
+              setError('');
+              setOfferSignIn(false);
+              setInfo('');
+            }}
+            className={`min-h-[40px] rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+              mode === 'register' ? 'bg-white text-[#0F2B5B] shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            Create account
+          </button>
         </div>
 
         <button
@@ -136,33 +181,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             />
           </div>
 
-          {error && <p className="text-xs text-rose-600">{error}</p>}
-          {info && <p className="text-xs text-emerald-700">{info}</p>}
+          {error && (
+            <AppNotice
+              title={offerSignIn ? 'This email already has an account' : mode === 'register' ? "Couldn't create the account" : "Couldn't sign in"}
+              message={error}
+              actionLabel={offerSignIn ? 'Sign in' : 'OK'}
+              onClose={() => {
+                if (offerSignIn) setMode('signin');
+                setOfferSignIn(false);
+                setError('');
+              }}
+            />
+          )}
+          {info && (
+            <AppNotice
+              title="Check your email"
+              message={info}
+              actionLabel="Got it"
+              onClose={() => {
+                setInfo('');
+                onClose();
+              }}
+            />
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-300 text-slate-800 text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            {mode === 'signin' ? 'Sign In with Email' : 'Create account'}
+            {mode === 'signin' ? 'Sign in with email' : 'Create account'}
           </button>
         </form>
-
-        <div className="mt-4 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setMode((m) => (m === 'signin' ? 'register' : 'signin'));
-              setError('');
-              setInfo('');
-            }}
-            className="text-xs font-medium text-[#0F2B5B] hover:underline cursor-pointer"
-          >
-            {mode === 'signin'
-              ? 'First time signing in with email? Create password'
-              : 'Already set a password? Sign in'}
-          </button>
-        </div>
       </div>
     </div>
   );

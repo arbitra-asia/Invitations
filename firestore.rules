@@ -32,6 +32,64 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function hasAppCheck() {
+      return request.app != null;
+    }
+
+    function planPhotoCap(plan) {
+      return plan == 'premium' ? 30 : (plan == 'standard' ? 12 : 3);
+    }
+
+    function planMaxEvents(plan) {
+      return plan == 'premium' ? 6 : (plan == 'standard' ? 3 : 1);
+    }
+
+    function isPlanCompliant(data) {
+      return data.status != 'active' || (
+        data.events.size() <= planMaxEvents(data.plan) &&
+        (!('mediaCount' in data) || data.mediaCount <= planPhotoCap(data.plan)) &&
+        (data.plan != 'basic' || (
+          data.designId == 'shwe-maroon' &&
+          data.thankYouMode == false &&
+          data.visibleSections.wishingWell == false &&
+          data.visibleSections.music == false &&
+          data.visibleSections.video == false &&
+          data.visibleSections.tableLookup == false &&
+          (!('musicConfig' in data) || data.musicConfig.audioUrl == '') &&
+          (!('videoConfig' in data) || data.videoConfig.youtubeOrVideoUrl == '') &&
+          (!('customDomain' in data) || data.customDomain == '') &&
+          (!('guestAlbum' in data) || data.guestAlbum == false)
+        )) &&
+        (data.plan == 'premium' || (
+          (!('customDomain' in data) || data.customDomain == '') &&
+          (!('guestAlbum' in data) || data.guestAlbum == false)
+        ))
+      );
+    }
+
+    function eventShiftOk() {
+      return (
+        'primaryEventAt' in existing() &&
+        'primaryEventAt' in incoming() &&
+        existing().primaryEventAt is timestamp &&
+        incoming().primaryEventAt is timestamp &&
+        incoming().primaryEventAt <= existing().primaryEventAt + duration.value(48, 'h') &&
+        incoming().primaryEventAt >= existing().primaryEventAt - duration.value(48, 'h')
+      ) || (
+        existing().events.size() > 0 &&
+        incoming().events.size() > 0 &&
+        incoming().events[0].dateTimeIso == existing().events[0].dateTimeIso
+      );
+    }
+
+    function coreNamesStable() {
+      return incoming().content.en.brideName == existing().content.en.brideName &&
+        incoming().content.en.groomName == existing().content.en.groomName &&
+        incoming().content.my.brideName == existing().content.my.brideName &&
+        incoming().content.my.groomName == existing().content.my.groomName &&
+        eventShiftOk();
+    }
+
     function isVerified() {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
@@ -71,9 +129,10 @@ service cloud.firestore {
       return data.keys().hasAll(['invitationId', 'status', 'expiresAt', 'updatedAt']) &&
         data.keys().hasOnly(['invitationId', 'status', 'expiresAt', 'updatedAt']) &&
         isValidId(data.invitationId) &&
-        data.status in ['active', 'draft', 'paused'] &&
+        data.status in ['active', 'draft', 'paused', 'pending_approval', 'reserved'] &&
         data.expiresAt is timestamp &&
-        data.updatedAt is timestamp;
+        data.updatedAt is timestamp &&
+        (!('reservedUntil' in data) || data.reservedUntil is timestamp);
     }
 
     function isValidCoupleAccess(data) {
@@ -98,12 +157,15 @@ service cloud.firestore {
           'paletteId', 'customAccentColor', 'customSurfaceColors',
           'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
           'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
-          'counters', 'eventType', 'createdAt', 'updatedAt'
+          'counters', 'eventType', 'verifiedBadge', 'needsReview', 'reviewReasons',
+          'mediaCount', 'customDomain', 'guestAlbum', 'billingState', 'primaryEventAt',
+          'displayFont', 'heroStyle',
+          'createdAt', 'updatedAt'
         ]) &&
         (!('eventType' in data) || data.eventType in ['wedding', 'birthday', 'party', 'corporate', 'general']) &&
         isValidSlug(data.slug) &&
         data.ownerUid is string && data.ownerUid.size() <= 128 &&
-        data.status in ['active', 'draft', 'paused'] &&
+        data.status in ['active', 'draft', 'paused', 'pending_approval'] &&
         data.plan in ['basic', 'standard', 'premium'] &&
         data.expiresAt is timestamp &&
         data.designId is string && isValidId(data.designId) && data.designId.size() <= 80 &&
@@ -117,7 +179,17 @@ service cloud.firestore {
         data.giftAccounts is list && data.giftAccounts.size() <= 6 &&
         data.rsvpConfig is map &&
         data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
+        data.updatedAt is timestamp &&
+        (!('verifiedBadge' in data) || data.verifiedBadge is bool) &&
+        (!('needsReview' in data) || data.needsReview is bool) &&
+        (!('reviewReasons' in data) || (data.reviewReasons is list && data.reviewReasons.size() <= 8)) &&
+        (!('mediaCount' in data) || (data.mediaCount is int && data.mediaCount >= 0 && data.mediaCount <= 30)) &&
+        (!('customDomain' in data) || (data.customDomain is string && data.customDomain.size() <= 120)) &&
+        (!('guestAlbum' in data) || data.guestAlbum is bool) &&
+        (!('billingState' in data) || data.billingState in ['paywall_gap', 'unpaid', 'paid']) &&
+        (!('primaryEventAt' in data) || data.primaryEventAt is timestamp) &&
+        (!('displayFont' in data) || data.displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant']) &&
+        (!('heroStyle' in data) || data.heroStyle in ['centered', 'split', 'overlay', 'stacked']);
     }
 
     function isValidGuest(data) {
@@ -184,9 +256,10 @@ service cloud.firestore {
           'kind', 'dataUrl', 'caption', 'sortOrder', 'ownerUid', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'kind', 'dataUrl', 'caption', 'sortOrder', 'ownerUid', 'createdAt'
+          'kind', 'dataUrl', 'caption', 'sortOrder', 'storagePath', 'ownerUid', 'createdAt'
         ]) &&
-        data.kind in ['hero', 'groom', 'bride', 'gallery', 'kbzqr', 'waveqr'] &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 240)) &&
+        data.kind in ['hero', 'groom', 'bride', 'gallery', 'kbzqr', 'waveqr', 'album'] &&
         data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 240000 &&
         data.caption is string && data.caption.size() <= 160 &&
         data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
@@ -201,8 +274,12 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'invitationId', 'slug', 'coupleName', 'loginEmail', 'plan',
-          'priceMmk', 'paid', 'paymentMethod', 'expiresAt', 'createdAt', 'updatedAt'
+          'priceMmk', 'paid', 'paymentMethod', 'expiresAt', 'kind', 'billingState',
+          'paymentRef', 'createdAt', 'updatedAt'
         ]) &&
+        (!('kind' in data) || data.kind in ['plan', 'pre_event', 'keepsake']) &&
+        (!('billingState' in data) || data.billingState in ['paywall_gap', 'unpaid', 'paid']) &&
+        (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 32)) &&
         isValidId(data.invitationId) &&
         isValidSlug(data.slug) &&
         data.coupleName is string && data.coupleName.size() >= 1 && data.coupleName.size() <= 140 &&
@@ -294,8 +371,25 @@ service cloud.firestore {
     match /slugs/{slug} {
       allow get: if isValidSlug(slug);
       allow list: if false;
-      allow create: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isValidSlug(slug) && isAdmin() && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time;
+      allow create: if isValidSlug(slug) && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() || (
+          isVerified() &&
+          incoming().status == 'active' &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.slug == slug &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
+        )
+      );
+      allow update: if isValidSlug(slug) && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() || (
+          isVerified() &&
+          existing().status == 'reserved' &&
+          incoming().status == 'active' &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.slug == slug &&
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
+        )
+      );
       allow delete: if isValidSlug(slug) && isVerified() && (
         isAdmin() ||
         (
@@ -316,7 +410,15 @@ service cloud.firestore {
         resource.data.uid == request.auth.uid ||
         request.auth.token.email == 'arbitra.co@gmail.com'
       );
-      allow create: if isValidId(invitationId) && isAdmin() && isValidCoupleAccess(incoming()) && incoming().updatedAt == request.time;
+      allow create: if isValidId(invitationId) && isValidCoupleAccess(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() || (
+          isVerified() &&
+          incoming().uid == request.auth.uid &&
+          incoming().email == request.auth.token.email &&
+          incoming().invitationId == invitationId &&
+          getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid == request.auth.uid
+        )
+      );
       allow update: if isValidId(invitationId) && isVerified() && isValidCoupleAccess(incoming()) && (
         (isAdmin() && incoming().updatedAt == request.time) ||
         (
@@ -349,8 +451,18 @@ service cloud.firestore {
         resource.data.ownerUid == request.auth.uid ||
         request.auth.token.email == 'arbitra.co@gmail.com'
       );
-      allow create: if isValidId(invitationId) && isAdmin() && isValidInvitation(incoming()) &&
-        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow create: if isValidId(invitationId) && isValidInvitation(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isVerified() &&
+            isPlanCompliant(incoming()) &&
+            incoming().ownerUid == request.auth.uid &&
+            incoming().status == 'active' &&
+            incoming().billingState == 'paywall_gap' &&
+            incoming().verifiedBadge == false &&
+            incoming().needsReview == false
+          )
+        );
       allow update: if isValidId(invitationId) && isVerified() && isValidInvitation(incoming()) &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
@@ -364,6 +476,7 @@ service cloud.firestore {
           ) ||
           (
             existing().ownerUid == request.auth.uid &&
+            isPlanCompliant(incoming()) &&
             incoming().ownerUid == existing().ownerUid &&
             incoming().slug == existing().slug &&
             incoming().status == existing().status &&
@@ -377,8 +490,16 @@ service cloud.firestore {
               'designId', 'paletteId', 'customAccentColor', 'customSurfaceColors',
               'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
               'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
-              'counters', 'eventType', 'updatedAt'
-            ])
+              'counters', 'eventType', 'mediaCount', 'verifiedBadge', 'needsReview',
+              'reviewReasons', 'customDomain', 'guestAlbum', 'primaryEventAt',
+              'displayFont', 'heroStyle', 'updatedAt'
+            ]) &&
+            (existing().verifiedBadge != true || coreNamesStable() || (
+              incoming().verifiedBadge == false &&
+              incoming().needsReview == true &&
+              incoming().status == existing().status
+            )) &&
+            (incoming().verifiedBadge != true || existing().verifiedBadge == true)
           )
         );
       allow delete: if isValidId(invitationId) && isVerified() && (
@@ -422,6 +543,7 @@ service cloud.firestore {
           request.auth.token.email == 'arbitra.co@gmail.com'
         );
         allow create: if isValidId(invitationId) && isValidId(rsvpId) &&
+          hasAppCheck() &&
           isValidRsvp(incoming()) &&
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
@@ -447,6 +569,7 @@ service cloud.firestore {
           ))
         );
         allow create: if isValidId(invitationId) && isValidId(wishId) &&
+          hasAppCheck() &&
           isValidWish(incoming()) &&
           incoming().createdAt == request.time && (
             isAdmin() || (
@@ -478,23 +601,58 @@ service cloud.firestore {
         allow create: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
           isValidMedia(incoming()) &&
           incoming().createdAt == request.time &&
-          (isAdmin() || isInvitationOwner(invitationId));
+          incoming().sortOrder < planPhotoCap(getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.plan) &&
+          (incoming().kind != 'album' || getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.plan == 'premium') &&
+          (
+            !(incoming().kind in ['kbzqr', 'waveqr']) ||
+            getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.verifiedBadge != true ||
+            (
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.needsReview == true &&
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.verifiedBadge == false
+            )
+          ) &&
+          (
+            isAdmin() ||
+            getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid == request.auth.uid
+          );
         allow update: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
           isValidMedia(incoming()) &&
           incoming().createdAt == existing().createdAt &&
           incoming().ownerUid == existing().ownerUid &&
           (isAdmin() || isInvitationOwner(invitationId)) &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'dataUrl', 'caption', 'sortOrder']);
+          (
+            !(existing().kind in ['kbzqr', 'waveqr']) ||
+            get(/databases/$(database)/documents/invitations/$(invitationId)).data.verifiedBadge != true ||
+            (
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.needsReview == true &&
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.verifiedBadge == false &&
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'active'
+            )
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'dataUrl', 'caption', 'sortOrder', 'storagePath']);
         allow delete: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
           (isAdmin() || isInvitationOwner(invitationId));
       }
     }
 
     match /orders/{orderId} {
-      allow get: if isValidId(orderId) && isAdmin();
-      allow list: if isVerified() && request.auth.token.email == 'arbitra.co@gmail.com';
-      allow create: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
-        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isVerified() && existing().loginEmail == request.auth.token.email)
+      );
+      allow list: if isVerified() && (
+        request.auth.token.email == 'arbitra.co@gmail.com' ||
+        resource.data.loginEmail == request.auth.token.email
+      );
+      allow create: if isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isVerified() &&
+            incoming().paid == false &&
+            incoming().billingState == 'paywall_gap' &&
+            incoming().loginEmail == request.auth.token.email &&
+            getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid
+          )
+        );
       allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(orderId) && isAdmin();
@@ -510,6 +668,50 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(designId) && isAdmin();
+    }
+
+    match /previews/{token} {
+      allow get: if isValidId(token) && resource.data.expiresAt is timestamp && resource.data.expiresAt > request.time;
+      allow list: if false;
+      allow create: if isValidId(token) && hasAppCheck() &&
+        incoming().keys().hasAll(['slugLabel', 'designId', 'paletteId', 'content', 'events', 'visibleSections', 'expiresAt', 'createdAt']) &&
+        incoming().keys().hasOnly([
+          'slugLabel', 'designId', 'paletteId', 'customAccentColor', 'customSurfaceColors',
+          'displayFont', 'heroStyle', 'content', 'events',
+          'visibleSections', 'giftAccounts', 'eventType', 'plan', 'coverDataUrl', 'expiresAt', 'createdAt'
+        ]) &&
+        incoming().slugLabel is string && incoming().slugLabel.size() <= 80 &&
+        incoming().designId is string && incoming().designId.size() <= 80 &&
+        incoming().paletteId is string && incoming().paletteId.size() <= 64 &&
+        incoming().content is map &&
+        incoming().events is list && incoming().events.size() <= 6 &&
+        incoming().visibleSections is map &&
+        incoming().createdAt == request.time &&
+        incoming().expiresAt is timestamp &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt < request.time + duration.value(8, 'd') &&
+        (!('coverDataUrl' in incoming()) || (incoming().coverDataUrl is string && incoming().coverDataUrl.size() <= 80000)) &&
+        (!('plan' in incoming()) || incoming().plan in ['basic', 'standard', 'premium']) &&
+        (!('customSurfaceColors' in incoming()) || incoming().customSurfaceColors is map) &&
+        (!('displayFont' in incoming()) || incoming().displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant']) &&
+        (!('heroStyle' in incoming()) || incoming().heroStyle in ['centered', 'split', 'overlay', 'stacked']);
+      allow update, delete: if false;
+    }
+
+    match /analyticsEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if hasAppCheck() &&
+        incoming().keys().hasAll(['type', 'createdAt']) &&
+        incoming().keys().hasOnly(['type', 'plan', 'createdAt']) &&
+        incoming().type in ['draft_started', 'preview_shared', 'claim_submitted'] &&
+        incoming().createdAt == request.time &&
+        (!('plan' in incoming()) || incoming().plan in ['basic', 'standard', 'premium']);
+      allow update, delete: if false;
+    }
+
+    // Payment references stay closed until the paywall is connected.
+    match /paymentRefs/{ref} {
+      allow read, write: if false;
     }
   }
 }

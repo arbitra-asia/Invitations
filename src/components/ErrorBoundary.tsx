@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { userFacingError } from '../utils/userFacingError';
 
 interface Props {
   children: ReactNode;
@@ -28,15 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      let friendly = this.state.errorMessage;
-      try {
-        const parsed = JSON.parse(this.state.errorMessage);
-        if (parsed?.error) {
-          friendly = `${parsed.error} (${parsed.operationType || 'operation'} on ${parsed.path || 'database'})`;
-        }
-      } catch {
-        // plain error message
-      }
+      const friendly = userFacingError(new Error(this.state.errorMessage), 'Reload the page and try again.');
 
       return (
         <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center p-6">

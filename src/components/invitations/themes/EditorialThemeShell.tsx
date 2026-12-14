@@ -10,6 +10,7 @@ import {
 } from '../../../utils/plans';
 import { WEDDING_STOCK_PHOTOS, getEditionShowcasePhoto } from '../../../data/weddingStockImages';
 import { resolveEventCopy } from '../../../utils/eventCopy';
+import { allowEditionPhotos, hasText, visibleText } from '../../../utils/pageContent';
 import {
   densityPadding,
   motionDuration,
@@ -27,7 +28,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   layout,
   ...props
 }) => {
-  const { invitation, palette, language, onLanguageChange, media } = props;
+  const { invitation, palette, language, onLanguageChange, media, showEmptyFields = false, isDemoMode = false } = props;
   const tokens = palette.presentation;
   const copy = resolveEventCopy(invitation, language, {
     titles: tokens?.titles,
@@ -40,15 +41,19 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
 
   const editionLeadPhoto = getEditionShowcasePhoto(invitation.designId).src;
   const stockHero = layout === 'editorial' ? WEDDING_STOCK_PHOTOS.coupleHero : editionLeadPhoto;
-  const heroPhotoSrc = uploadedHero || (copy.useWeddingStock ? stockHero : '');
-  const groomPhotoSrc = uploadedGroom || (copy.useWeddingStock ? WEDDING_STOCK_PHOTOS.groomPortrait : '');
-  const bridePhotoSrc = uploadedBride || (copy.useWeddingStock ? WEDDING_STOCK_PHOTOS.bridePortrait : '');
+  const surface = showEmptyFields ? 'preview' : 'live';
+  const editionPhotos = allowEditionPhotos(surface, isDemoMode);
+  const heroPhotoSrc = uploadedHero || (editionPhotos && copy.useWeddingStock ? stockHero : '');
+  const groomPhotoSrc = uploadedGroom || (editionPhotos && copy.useWeddingStock ? WEDDING_STOCK_PHOTOS.groomPortrait : '');
+  const bridePhotoSrc = uploadedBride || (editionPhotos && copy.useWeddingStock ? WEDDING_STOCK_PHOTOS.bridePortrait : '');
+  const dateText = visibleText(copy.dateLabel, language === 'my' ? 'ရက်စွဲ' : 'The date', surface);
 
   const displayClass = getDisplayFontClass(palette.displayFont);
   const bodyClass = getBodyFontClass(palette.bodyFont);
   const backdropStyle = getAmbientBackdropStyle(palette);
   const secondary = palette.accentSecondary || palette.accent;
-  const heroStyle = tokens?.heroStyle ?? (layout === 'botanical' || layout === 'evening' ? 'split' : 'overlay');
+  const heroStyle =
+    invitation.heroStyle || tokens?.heroStyle || (layout === 'botanical' || layout === 'evening' ? 'split' : 'overlay');
   const isSplitHero = heroStyle === 'split';
   const duration = tokens ? motionDuration(tokens.motionLevel, 0.72) : 0.72;
   const heroPad = tokens
@@ -111,6 +116,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             onLanguageChange={onLanguageChange}
             invitation={invitation}
             palette={palette}
+            embedded={Boolean(props.embeddedChrome)}
           />
 
           <header className="relative z-10">
@@ -216,12 +222,16 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <p
-                      className="text-xs sm:text-sm font-medium uppercase tracking-[0.22em]"
-                      style={{ color: palette.accent }}
-                    >
-                      {copy.dateLabel}
-                    </p>
+                    {dateText && (
+                      <p
+                        className={`text-xs sm:text-sm font-medium uppercase tracking-[0.22em] ${
+                          hasText(copy.dateLabel) ? '' : 'normal-case tracking-normal italic'
+                        }`}
+                        style={{ color: hasText(copy.dateLabel) ? palette.accent : palette.muted }}
+                      >
+                        {dateText}
+                      </p>
+                    )}
                     {invitation.visibleSections.lunarDate && c.lunarDateLabel && (
                       <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
                         {c.lunarDateLabel}
@@ -347,7 +357,7 @@ function PortraitColumn({
   secondary: string;
   delay: number;
 }) {
-  if (!name && !host) return null;
+  if (!photo || (!name && !host)) return null;
   return (
     <motion.article
       initial={{ opacity: 0, y: 14 }}

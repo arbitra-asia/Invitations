@@ -1,4 +1,6 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { getStorage } from 'firebase/storage';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -38,7 +40,20 @@ function createFirestoreClient(): Firestore {
 
 export const db = createFirestoreClient();
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
+
+const appCheckSiteKey =
+  import.meta.env.VITE_APPCHECK_RECAPTCHA_SITE_KEY || firebaseConfig.recaptchaSiteKey || '';
+if (typeof window !== 'undefined' && import.meta.env.VITE_APPCHECK_DEBUG === 'true') {
+  (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+}
+if (typeof window !== 'undefined' && appCheckSiteKey) {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(appCheckSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
 
 export const ADMIN_EMAIL = 'arbitra.co@gmail.com';
 
