@@ -17,7 +17,7 @@ export const MonogramCrest: React.FC<{
   palette: DesignPalette;
   size?: number;
 }> = ({ letters, palette, size = 96 }) => {
-  const displayLetters = letters?.trim() || 'A & M';
+  const displayLetters = letters?.trim() || '•';
   const secondary = palette.accentSecondary || palette.accent;
   const displayFont = getDisplayFontClass(palette.displayFont);
 

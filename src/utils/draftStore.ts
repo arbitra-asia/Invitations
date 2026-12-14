@@ -2,8 +2,13 @@ import type { InvitationDoc, MediaAsset } from '../types/invitation';
 import { createBlankDraft } from './blankDraft';
 
 const LS_KEY = 'arbitra-draft-v1';
+const STEP_KEY = 'arbitra-draft-step';
 const DB_NAME = 'arbitra-draft';
 const STORE = 'media';
+
+export type DraftStep = 'gathering' | 'who' | 'when' | 'look' | 'ready' | 'confirm';
+
+const STEPS: DraftStep[] = ['gathering', 'who', 'when', 'look', 'ready', 'confirm'];
 
 export interface LocalMedia {
   id: string;
@@ -36,6 +41,28 @@ export function loadDraftJson(): InvitationDoc {
     return { ...createBlankDraft(), ...parsed, id: 'local-draft', status: 'draft' };
   } catch {
     return createBlankDraft();
+  }
+}
+
+export function loadDraftStep(draft: InvitationDoc): DraftStep {
+  try {
+    const raw = localStorage.getItem(STEP_KEY);
+    if (raw && STEPS.includes(raw as DraftStep)) return raw as DraftStep;
+  } catch {
+    /* ignore */
+  }
+  const en = draft.content.en;
+  if (en.groomName || en.brideName || en.primaryNames || en.eventTitle || en.hostNames || en.weddingDateLabel) {
+    return 'ready';
+  }
+  return 'gathering';
+}
+
+export function saveDraftStep(step: DraftStep): void {
+  try {
+    localStorage.setItem(STEP_KEY, step);
+  } catch {
+    /* ignore */
   }
 }
 
@@ -75,6 +102,7 @@ export async function saveDraftMedia(media: LocalMedia[]): Promise<void> {
 
 export async function clearDraftStore(): Promise<void> {
   localStorage.removeItem(LS_KEY);
+  localStorage.removeItem(STEP_KEY);
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {

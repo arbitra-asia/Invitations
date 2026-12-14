@@ -167,17 +167,18 @@ export function resolveEventCopy(
   const eventTitle = (c.eventTitle || '').trim();
   const host = (c.hostNames || '').trim();
 
+  const ritual = pick(language, profile.ritual);
   let headline = '';
   let subheadline = '';
   if (profile.mode === 'pair') {
-    headline = secondary ? `${primary} & ${secondary}` : primary;
+    headline = secondary ? `${primary} & ${secondary}` : primary || ritual;
     subheadline = '';
   } else if (profile.mode === 'single') {
-    headline = eventTitle || primary;
+    headline = eventTitle || primary || ritual;
     subheadline = eventTitle ? primary : host;
   } else {
-    headline = eventTitle || primary || 'You are invited';
-    subheadline = host || primary;
+    headline = eventTitle || primary || ritual;
+    subheadline = host || (eventTitle ? primary : '');
   }
 
   const countdownHeading =
@@ -335,6 +336,27 @@ export function emptyLocalized(partial: Partial<LocalizedContent>): LocalizedCon
     thankYouMessage: '',
     ...partial,
   };
+}
+
+/** Initials for the crest. Empty stays empty so the card does not invent a couple mark. */
+export function monogramFor(eventType: EventType, primary: string, secondary: string, title: string): string {
+  const initial = (value: string) => {
+    const match = value.trim().match(/[A-Za-z0-9]/);
+    return match ? match[0].toUpperCase() : '';
+  };
+  if (eventType === 'wedding') {
+    const first = initial(primary);
+    const second = initial(secondary);
+    if (first && second) return `${first} & ${second}`;
+    return first || second;
+  }
+  if (eventType === 'birthday') return initial(primary);
+  return initial(title) || initial(primary);
+}
+
+/** Headline used on orders and share text. Empty cards use the occasion line, never a sample couple. */
+export function invitationLabel(invitation: InvitationDoc): string {
+  return resolveEventCopy(invitation, 'en').headline.trim().slice(0, 140) || 'Invitation';
 }
 
 /** Mirror flexible fields onto groom/bride so older readers still show a name. */

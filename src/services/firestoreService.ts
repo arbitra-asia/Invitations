@@ -49,6 +49,7 @@ import {
 } from '../utils/plans';
 import { DEMO_GUESTS, DEMO_INVITATIONS, DEMO_WISHES } from '../data/demoInvitations';
 import { sampleInvitationFor } from '../data/sampleEvents';
+import { invitationLabel } from '../utils/eventCopy';
 
 function toIso(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -1392,7 +1393,7 @@ export async function claimDraftInvitation(input: {
       tx.set(doc(db, 'orders', orderId), {
         invitationId,
         slug: cleanSlug,
-        coupleName: `${input.invitation.content.en.groomName} & ${input.invitation.content.en.brideName}`.slice(0, 140),
+        coupleName: invitationLabel(input.invitation),
         loginEmail: user.email!.trim().toLowerCase(),
         plan: input.invitation.plan,
         priceMmk: 0,
@@ -1463,7 +1464,7 @@ export async function createAddonOrder(input: {
     await setDoc(doc(db, 'orders', orderId), {
       invitationId: input.invitation.id,
       slug: input.invitation.slug,
-      coupleName: `${input.invitation.content.en.groomName} & ${input.invitation.content.en.brideName}`.slice(0, 140),
+      coupleName: invitationLabel(input.invitation),
       loginEmail: input.loginEmail.trim().toLowerCase(),
       plan: input.invitation.plan,
       priceMmk: input.priceMmk,

@@ -348,7 +348,7 @@ function PortraitColumn({
   secondary: string;
   delay: number;
 }) {
-  if (!name && !host) return null;
+  if (!photo || (!name && !host)) return null;
   return (
     <motion.article
       initial={{ opacity: 0, y: 14 }}
