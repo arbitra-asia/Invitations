@@ -300,7 +300,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const verifiedUser = Boolean(user && (user.emailVerified || isAdmin));
 
   const primaryAction = () => {
-    if (isAdmin && user) {
+    if (!user) {
+      onNavigate('/create');
+      return;
+    }
+    if (isAdmin) {
       onNavigate('/admin');
       return;
     }
@@ -982,7 +986,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       highlight ? 'landing-btn-primary' : 'landing-btn-secondary'
                     }`}
                   >
-                    {user ? 'Open Studio' : 'Start free draft'}
+                    {user ? primaryLabel : 'Start free draft'}
                   </button>
                 </div>
               );

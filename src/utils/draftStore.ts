@@ -58,6 +58,16 @@ export function loadDraftStep(draft: InvitationDoc): DraftStep {
   return 'gathering';
 }
 
+/**
+ * The question screens are for a guest starting a card.
+ * A signed-in host belongs in the studio, unless they chose "Create an invitation"
+ * or they are on checkout finishing a draft they already built.
+ */
+export function shouldLeaveOnboarding(signedIn: boolean, step: DraftStep, explicitNew: boolean): boolean {
+  if (!signedIn || explicitNew) return false;
+  return step !== 'confirm';
+}
+
 export function saveDraftStep(step: DraftStep): void {
   try {
     localStorage.setItem(STEP_KEY, step);

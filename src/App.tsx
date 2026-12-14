@@ -117,7 +117,11 @@ export default function App() {
       />
     );
   } else if (pathname === '/create') {
-    content = (
+    content = !authReady ? (
+      <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center text-sm text-slate-600">
+        Checking session...
+      </div>
+    ) : (
       <DraftStudio
         user={user}
         isAdmin={isAdmin}

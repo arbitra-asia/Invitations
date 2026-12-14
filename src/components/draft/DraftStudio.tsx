@@ -19,6 +19,7 @@ import {
   loadDraftJson,
   loadDraftMedia,
   loadDraftStep,
+  shouldLeaveOnboarding,
   LocalMedia,
   saveDraftJson,
   saveDraftMedia,
@@ -263,6 +264,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
 
   const [draft, setDraft] = useState<InvitationDoc>(initialState.draft);
   const [step, setStep] = useState<DraftStep>(initialState.step);
+  const leaveOnboarding = shouldLeaveOnboarding(Boolean(user), step, startNew);
   const [selectedType, setSelectedType] = useState<EventType | null>(initialState.selectedType);
   const [media, setMedia] = useState<LocalMedia[]>([]);
   const [ready, setReady] = useState(false);
@@ -373,6 +375,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
     setNotice('');
     setMobileSheetOpen(false);
   }, [step]);
+
+  useEffect(() => {
+    if (leaveOnboarding) onNavigate('/dashboard');
+  }, [leaveOnboarding, onNavigate]);
 
   useEffect(() => {
     if (step !== 'when') return;
@@ -1007,6 +1013,14 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
       )}
     </div>
   );
+
+  if (leaveOnboarding) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
+        Opening your studio…
+      </div>
+    );
+  }
 
   return (
     <div className="landing-shell relative min-h-screen font-arbitra-body" data-theme="light">
