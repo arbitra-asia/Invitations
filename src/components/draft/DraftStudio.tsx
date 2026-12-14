@@ -28,6 +28,7 @@ import { ensureThemeFonts } from '../../utils/themeFonts';
 import { recordAnalyticsEvent } from '../../utils/analytics';
 import { claimDraftInvitation, publishFamilyPreview } from '../../services/firestoreService';
 import { eventTypeOf, monogramFor, resolveEventCopy, studioFieldLabels, withMirroredNames } from '../../utils/eventCopy';
+import { userFacingError } from '../../utils/userFacingError';
 import { LookControls } from './LookControls';
 import { getEditionShowcasePhoto } from '../../data/weddingStockImages';
 import { EditorialPhoto } from '../invitations/EditorialPhoto';
@@ -387,7 +388,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({ user, onNavigate, onOp
       recordAnalyticsEvent('claim_submitted', tier);
       onNavigate(`/dashboard?inv=${result.invitationId}`);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not publish yet.');
+      setNotice(userFacingError(error, 'Could not publish yet.'));
       setSheet('link');
       setStep('ready');
     } finally {

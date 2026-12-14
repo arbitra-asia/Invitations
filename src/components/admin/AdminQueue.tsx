@@ -3,6 +3,7 @@ import type { CommercialOrder, InvitationDoc } from '../../types/invitation';
 import { formatMmk } from '../../utils/plans';
 import { fetchAnalyticsCounts } from '../../utils/analytics';
 import { setInvitationReview } from '../../services/firestoreService';
+import { userFacingError } from '../../utils/userFacingError';
 
 interface AdminQueueProps {
   orders: CommercialOrder[];
@@ -48,7 +49,7 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({ orders, invitations, onC
       setNotice(verified ? `Verified ${invitation.slug}. The page stays online.` : `Flagged ${invitation.slug}. The page stays online.`);
       onChanged();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not update the review.');
+      setNotice(userFacingError(error, 'Could not update the review.'));
     }
   };
 

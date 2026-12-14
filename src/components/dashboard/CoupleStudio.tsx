@@ -49,6 +49,7 @@ import {
   studioFieldLabels,
   withMirroredNames,
 } from '../../utils/eventCopy';
+import { userFacingError } from '../../utils/userFacingError';
 import {
   addGuestsBatch,
   deleteGuestRecord,
@@ -232,7 +233,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       setSaveNotice('Changes saved to live invitation.');
       window.setTimeout(() => setSaveNotice(''), 3500);
     } catch (err) {
-      setSaveNotice(err instanceof Error ? err.message : 'Failed to save changes.');
+      setSaveNotice(userFacingError(err, 'Failed to save changes.'));
     } finally {
       setSaving(false);
     }
@@ -288,7 +289,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       }
       setMedia((prev) => [...prev, saved]);
     } catch (err) {
-      setSaveNotice(err instanceof Error ? err.message : 'Photo compression failed.');
+      setSaveNotice(userFacingError(err, 'Photo compression failed.'));
     }
   };
 
@@ -327,7 +328,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         onNavigate('/');
       }
     } catch (err) {
-      setSaveNotice(err instanceof Error ? err.message : 'Could not delete invitation.');
+      setSaveNotice(userFacingError(err, 'Could not delete invitation.'));
     } finally {
       setDeletingInvite(false);
     }

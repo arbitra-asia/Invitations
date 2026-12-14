@@ -15,6 +15,7 @@ import {
   updateInvitationStatusAndPlan,
 } from '../../services/firestoreService';
 import { ADMIN_EMAIL } from '../../firebase';
+import { userFacingError } from '../../utils/userFacingError';
 import { DesignBuilderTab } from './DesignBuilderTab';
 import { AdminQueue } from './AdminQueue';
 
@@ -114,7 +115,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       setNotice('Invitation provisioned! The host can now sign in with Google or Email to edit their card.');
       await loadData();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to create invitation.');
+      setNotice(userFacingError(err, 'Failed to create invitation.'));
     } finally {
       setCreating(false);
     }
@@ -132,7 +133,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       );
       await loadData();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Demo seeding failed.');
+      setNotice(userFacingError(err, 'Demo seeding failed.'));
     } finally {
       setSeeding(false);
     }
@@ -448,7 +449,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                                   setNotice(`Deleted /${ord.slug}.`);
                                   await loadData();
                                 } catch (err) {
-                                  setNotice(err instanceof Error ? err.message : 'Delete failed.');
+                                  setNotice(userFacingError(err, 'Delete failed.'));
                                 }
                               }}
                               className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"

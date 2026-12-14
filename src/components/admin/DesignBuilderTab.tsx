@@ -11,6 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
+import { userFacingError } from '../../utils/userFacingError';
 import {
   BaseLayoutId,
   BodyFontId,
@@ -215,7 +216,7 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
           : `Saved draft "${next.nameEn}" to Firestore.`
       );
     } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : 'Failed to save design template.');
+      setStatusNotice(userFacingError(err, 'Failed to save design template.'));
     } finally {
       setSaving(false);
     }

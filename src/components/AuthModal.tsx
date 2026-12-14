@@ -8,6 +8,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from '../firebase';
+import { userFacingError } from '../utils/userFacingError';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setError(userFacingError(err, 'Google sign-in did not complete. Try again.'));
     } finally {
       setLoading(false);
     }
@@ -61,12 +62,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      if (msg.includes('operation-not-allowed')) {
-        setError('Email/Password sign-in is not yet enabled in Firebase Console. Please use Google Sign-In or enable Email/Password under Authentication > Sign-in method.');
-      } else {
-        setError(msg);
-      }
+      setError(userFacingError(err, mode === 'register' ? 'Could not create the account.' : 'Could not sign in.'));
     } finally {
       setLoading(false);
     }
