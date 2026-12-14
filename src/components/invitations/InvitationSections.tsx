@@ -56,7 +56,8 @@ export const InvitationTopUtilityBar: React.FC<{
   onLanguageChange: (lang: Language) => void;
   invitation: InvitationDoc;
   palette: DesignPalette;
-}> = ({ language, onLanguageChange, invitation, palette }) => {
+  embedded?: boolean;
+}> = ({ language, onLanguageChange, invitation, palette, embedded = false }) => {
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const plan = PLAN_DEFINITIONS[invitation.plan];
@@ -91,7 +92,13 @@ export const InvitationTopUtilityBar: React.FC<{
   };
 
   return (
-    <div className="fixed top-12 right-3 sm:top-14 sm:right-4 z-50 no-print">
+    <div
+      className={
+        embedded
+          ? 'absolute top-4 right-4 z-30 rounded-full bg-white/85 px-1 shadow-sm no-print'
+          : 'fixed top-4 right-3 z-50 no-print'
+      }
+    >
       <div className="flex items-center gap-1.5 sm:gap-2">
         {showMusic && (
           <button

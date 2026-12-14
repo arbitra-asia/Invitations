@@ -8,6 +8,7 @@ import { AuthModal } from './components/AuthModal';
 import { CoupleStudio } from './components/dashboard/CoupleStudio';
 import { AdminConsole } from './components/admin/AdminConsole';
 import { GuestInvitationView } from './components/invitations/GuestInvitationView';
+import { DraftStudio } from './components/draft/DraftStudio';
 
 function parseLocation(): { pathname: string; guestCode: string; invId: string; designOverride: string } {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -79,6 +80,22 @@ export default function App() {
         onOpenAuth={() => setAuthModalOpen(true)}
         onNavigate={navigate}
         onSignOut={handleSignOut}
+      />
+    );
+  } else if (pathname === '/create') {
+    content = (
+      <DraftStudio
+        user={user}
+        onNavigate={navigate}
+        onOpenAuth={() => setAuthModalOpen(true)}
+      />
+    );
+  } else if (pathname.startsWith('/p/')) {
+    const token = pathname.slice(3);
+    content = (
+      <GuestInvitationView
+        previewToken={token}
+        onNavigateHome={() => navigate('/')}
       />
     );
   } else if (pathname === '/dashboard') {

@@ -12,4 +12,6 @@ export interface ThemeRenderProps {
   matchedGuest: GuestRecord | null;
   publicGuests: GuestRecord[];
   isDemoMode?: boolean;
+  /** Keep the language switch inside the card when the invite is shown in the editor. */
+  embeddedChrome?: boolean;
 }

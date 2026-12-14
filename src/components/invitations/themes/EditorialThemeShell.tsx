@@ -111,6 +111,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             onLanguageChange={onLanguageChange}
             invitation={invitation}
             palette={palette}
+            embedded={Boolean(props.embeddedChrome)}
           />
 
           <header className="relative z-10">

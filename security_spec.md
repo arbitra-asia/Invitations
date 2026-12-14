@@ -24,3 +24,13 @@
 10. **Denial-of-Wallet Media Bloat**: Couple attempts `create` on `/invitations/{id}/media/m1` with a 500,000-byte `dataUrl` -> **DENIED**.
 11. **Backdated Timestamp Spoofing**: Guest attempts `create` on `/invitations/{id}/rsvps/r1` with `createdAt` in the past instead of `request.time` -> **DENIED**.
 12. **Cross-Tenant Hijack**: Couple A attempts `update` on Couple B's `/invitations/{coupleBId}` -> **DENIED**.
+13. **Anonymous Storage Write**: Unauthenticated `create` on `invitations/{id}/{file}` -> **DENIED**.
+14. **Gallery Over Plan Cap**: Basic-plan media `create` with `sortOrder >= 3` -> **DENIED**.
+15. **Couple Sets Paid**: Owner `create` on `/orders/{id}` with `paid: true` -> **DENIED**.
+16. **Couple Sets Verified Badge**: Owner `update` setting `verifiedBadge` from false to true -> **DENIED**.
+17. **Active Slug Takeover**: Non-admin `create` on an existing active `/slugs/{slug}` -> **DENIED** (create only; active docs are not overwritten by couples).
+18. **Unapproved Wish Read**: Public `get` of a wish with `approved == false` -> **DENIED**.
+19. **Paywall Reference Collection**: Any read or write on `/paymentRefs/{ref}` -> **DENIED** until payment is connected.
+
+## 3. Paywall gap
+Self-serve claim publishes `status: active` with `billingState: paywall_gap` and `paid: false`. The page is not held for payment. KBZPay and Wave collection is intentionally not implemented. `/paymentRefs` stays closed. App Check is required on public RSVP, wish, preview, and analytics creates once rules are deployed; register `VITE_APPCHECK_RECAPTCHA_SITE_KEY` before enforcing those rules in production.

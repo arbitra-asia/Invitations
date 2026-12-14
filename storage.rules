@@ -1,0 +1,27 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /invitations/{invitationId}/{mediaId} {
+      function invitation() {
+        return firestore.get(/databases/ai-studio-invitations-1cfb02b3-8488-4c34-894f-17a67eec8696/documents/invitations/$(invitationId));
+      }
+
+      allow read: if invitation().data.status == 'active' ||
+        (request.auth != null && invitation().data.ownerUid == request.auth.uid);
+
+      allow create, update: if request.auth != null &&
+        request.auth.token.email_verified == true &&
+        invitation().data.ownerUid == request.auth.uid &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null &&
+        request.auth.token.email_verified == true &&
+        invitation().data.ownerUid == request.auth.uid;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

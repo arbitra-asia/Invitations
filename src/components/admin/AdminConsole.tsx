@@ -16,6 +16,7 @@ import {
 } from '../../services/firestoreService';
 import { ADMIN_EMAIL } from '../../firebase';
 import { DesignBuilderTab } from './DesignBuilderTab';
+import { AdminQueue } from './AdminQueue';
 
 interface AdminConsoleProps {
   user: User;
@@ -30,7 +31,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   onEditInvitation,
   onSignOut,
 }) => {
-  const [activeSection, setActiveSection] = useState<'tenants' | 'designs'>('tenants');
+  const [activeSection, setActiveSection] = useState<'queue' | 'tenants' | 'designs'>('queue');
   const [orders, setOrders] = useState<CommercialOrder[]>([]);
   const [invitations, setInvitations] = useState<InvitationDoc[]>([]);
   const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
@@ -190,6 +191,15 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
               <button
                 type="button"
+                onClick={() => setActiveSection('queue')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeSection === 'queue' ? 'bg-white text-[#0F2B5B] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Queue
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveSection('tenants')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   activeSection === 'tenants' ? 'bg-white text-[#0F2B5B] shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -254,6 +264,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             onRefreshDesigns={loadDesigns}
             onPreviewLive={(id) => onNavigate(`/shwe-aung-may?design=${id}`)}
           />
+        ) : activeSection === 'queue' ? (
+          <AdminQueue orders={orders} invitations={invitations} onChanged={loadData} />
         ) : (
           <>
 

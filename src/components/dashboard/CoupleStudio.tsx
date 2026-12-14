@@ -63,6 +63,7 @@ import {
   updateWishApproval,
 } from '../../services/firestoreService';
 import { GuestInvitationView } from '../invitations/GuestInvitationView';
+import { LifecyclePrompts } from '../studio/LifecyclePrompts';
 
 type StudioTab = 'overview' | 'edit' | 'design' | 'guests' | 'wishes';
 
@@ -114,6 +115,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [previewMode, setPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [deletingInvite, setDeletingInvite] = useState(false);
+  const [correctingNames, setCorrectingNames] = useState(false);
 
   // Overview filters
   const [rsvpSearch, setRsvpSearch] = useState('');
@@ -203,8 +205,30 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     setSaving(true);
     setSaveNotice('');
     try {
-      await saveCoupleInvitation(draft, customDesigns);
-      setInvitations((prev) => prev.map((i) => (i.id === draft.id ? draft : i)));
+      const saved = invitations.find((item) => item.id === draft.id);
+      const namesChanged = Boolean(
+        saved &&
+          (saved.content.en.brideName !== draft.content.en.brideName ||
+            saved.content.en.groomName !== draft.content.en.groomName ||
+            saved.content.my.brideName !== draft.content.my.brideName ||
+            saved.content.my.groomName !== draft.content.my.groomName)
+      );
+      const previousDate = saved?.events[0]?.dateTimeIso ? new Date(saved.events[0].dateTimeIso).getTime() : 0;
+      const nextDate = draft.events[0]?.dateTimeIso ? new Date(draft.events[0].dateTimeIso).getTime() : 0;
+      const dateShifted = previousDate > 0 && Math.abs(nextDate - previousDate) > 48 * 60 * 60 * 1000;
+      const nextDraft =
+        saved?.verifiedBadge && (namesChanged || dateShifted)
+          ? {
+              ...draft,
+              verifiedBadge: false,
+              needsReview: true,
+              reviewReasons: [namesChanged ? 'names' : 'event_date'],
+            }
+          : draft;
+      await saveCoupleInvitation(nextDraft, customDesigns);
+      setDraft(nextDraft);
+      setCorrectingNames(false);
+      setInvitations((prev) => prev.map((i) => (i.id === nextDraft.id ? nextDraft : i)));
       setSaveNotice('Changes saved to live invitation.');
       window.setTimeout(() => setSaveNotice(''), 3500);
     } catch (err) {
@@ -242,12 +266,26 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     }
     try {
       const dataUrl = await compressImageToWebP(file);
-      const saved = await saveMediaAsset(draft.id, draft.ownerUid || user.uid, {
-        kind,
-        dataUrl,
-        caption: '',
-        sortOrder: media.length,
-      });
+      const flagReview = Boolean(draft.verifiedBadge) && (kind === 'kbzqr' || kind === 'waveqr');
+      const saved = await saveMediaAsset(
+        draft.id,
+        draft.ownerUid || user.uid,
+        {
+          kind,
+          dataUrl,
+          caption: '',
+          sortOrder: media.length,
+        },
+        { flagReview }
+      );
+      if (flagReview) {
+        setDraft((current) =>
+          current
+            ? { ...current, verifiedBadge: false, needsReview: true, reviewReasons: ['gift_qr'] }
+            : current
+        );
+        setSaveNotice('Gift QR queued for a quiet review. The page stays online.');
+      }
       setMedia((prev) => [...prev, saved]);
     } catch (err) {
       setSaveNotice(err instanceof Error ? err.message : 'Photo compression failed.');
@@ -408,6 +446,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const liveInviteUrl = `${window.location.origin}/${draft.slug}`;
   const officialInviteUrl = `https://invitations.arbitra.asia/${draft.slug}`;
   const fieldLabels = studioFieldLabels(eventTypeOf(draft));
+  const namesLocked = Boolean(draft.verifiedBadge) && !correctingNames;
   const headlineEn = resolveEventCopy(draft, 'en');
   const headlineMy = resolveEventCopy(draft, 'my');
 
@@ -548,10 +587,33 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         </div>
       )}
 
+      {draft.verifiedBadge && (
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3">
+            <p className="text-sm text-emerald-800">Verified & Polished. Names stay locked unless you submit a correction. The page stays online.</p>
+            <button
+              type="button"
+              onClick={() => setCorrectingNames(true)}
+              className="min-h-[40px] rounded-full border border-emerald-300 px-3 text-xs font-semibold text-emerald-800 cursor-pointer"
+            >
+              Submit correction
+            </button>
+          </div>
+        </div>
+      )}
+      {draft.needsReview && !draft.verifiedBadge && (
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 no-print">
+          <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            A quiet review is queued. Guests can still open the page.
+          </p>
+        </div>
+      )}
+
       <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6 no-print">
         {/* TAB 1: OVERVIEW & RSVPS */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
+            <LifecyclePrompts invitation={draft} loginEmail={user.email || ''} />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 { label: 'Attending', value: stats.attendingCount },
@@ -777,6 +839,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         <input
                           type="text"
                           value={draft.content.en.primaryNames || draft.content.en.groomName}
+                          disabled={namesLocked}
                           onChange={(e) =>
                             setDraft({
                               ...draft,
@@ -794,6 +857,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         <input
                           type="text"
                           value={draft.content.my.primaryNames || draft.content.my.groomName}
+                          disabled={namesLocked}
                           onChange={(e) =>
                             setDraft({
                               ...draft,
@@ -885,6 +949,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         <input
                           type="text"
                           value={draft.content.en.secondaryNames || draft.content.en.brideName}
+                          disabled={namesLocked}
                           onChange={(e) =>
                             setDraft({
                               ...draft,
@@ -902,6 +967,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         <input
                           type="text"
                           value={draft.content.my.secondaryNames || draft.content.my.brideName}
+                          disabled={namesLocked}
                           onChange={(e) =>
                             setDraft({
                               ...draft,

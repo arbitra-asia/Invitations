@@ -155,13 +155,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   const primaryAction = () => {
-    if (!user) {
-      onOpenAuth();
-    } else if (isAdmin) {
+    if (isAdmin && user) {
       onNavigate('/admin');
-    } else {
-      onNavigate('/dashboard');
+      return;
     }
+    if (!user) {
+      onNavigate('/create');
+      return;
+    }
+    onNavigate('/dashboard');
   };
 
   const primaryLabel = !user ? 'Create invitation' : isAdmin ? 'Admin Console' : 'Open Invitation Studio';
@@ -233,6 +235,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {theme === 'light' ? <Sun className="w-3 h-3" /> : <Moon className="w-3 h-3" />}
               </span>
             </button>
+            {!user && (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="hidden md:inline-flex text-sm font-semibold text-[rgb(var(--muted))] cursor-pointer"
+              >
+                Sign in
+              </button>
+            )}
             <button type="button" onClick={primaryAction} className="landing-btn-primary hidden md:inline-flex items-center">
               {primaryLabel}
               <ArrowRight className="w-4 h-4" />
