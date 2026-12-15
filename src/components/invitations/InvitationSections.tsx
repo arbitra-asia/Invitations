@@ -134,7 +134,7 @@ export const InvitationTopUtilityBar: React.FC<{
     <div
       className={
         embedded
-          ? 'absolute top-4 right-4 z-30 rounded-lg px-1.5 py-1 shadow-sm no-print backdrop-blur-sm'
+          ? 'absolute z-30 rounded-lg px-1.5 py-1 shadow-sm no-print backdrop-blur-sm right-4 top-[max(1rem,env(safe-area-inset-top))]'
           : 'fixed z-50 no-print right-3 top-[max(1rem,env(safe-area-inset-top))]'
       }
       style={

@@ -188,16 +188,19 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                           ? 'order-1 max-w-md'
                           : isCenteredHero
                             ? 'order-2 max-w-[11rem] sm:max-w-[13rem]'
-                            : 'order-2 max-w-[9.5rem] sm:max-w-[11.5rem]'
+                            : 'order-2 max-w-[11rem] sm:max-w-[13rem]'
                     }`}
                   >
                     <div
-                      className="absolute inset-0 translate-x-2 translate-y-2 border"
-                      style={{ borderColor: hexToRgba(secondary, 0.55) }}
+                      className="absolute -inset-1 translate-x-1.5 translate-y-1.5"
+                      style={{
+                        border: `1px solid ${hexToRgba(secondary, 0.4)}`,
+                        background: `linear-gradient(135deg, ${hexToRgba(secondary, 0.12)}, transparent 55%)`,
+                      }}
                       aria-hidden="true"
                     />
                     <div
-                      className={`relative overflow-hidden border ${isStackedHero ? 'aspect-[16/10]' : 'aspect-[4/5]'}`}
+                      className={`relative overflow-hidden border shadow-[0_18px_36px_-22px_rgba(42,38,35,0.35)] ${isStackedHero ? 'aspect-[16/10]' : 'aspect-[3/4]'}`}
                       style={{ borderColor: hexToRgba(secondary, 0.55) }}
                     >
                       <EditorialPhoto
@@ -229,9 +232,10 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                       letters={copy.monogram}
                       designId={invitation.designId}
                       palette={palette}
-                      size={58}
+                      size={76}
                     />
                   </div>
+                  <div className="foil-rule mx-auto w-28 sm:w-36" aria-hidden="true" />
 
                   <p
                     data-burmese={burmeseAttr(c.heroGreeting, language === 'my')}

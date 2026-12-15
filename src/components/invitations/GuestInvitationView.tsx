@@ -404,15 +404,17 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
       )}
 
       <div className="relative">
-        {/* Decorative Myanmar Kanote / Custom SVG Border Layer */}
-        <KanotePatternBorder
-          mode={palette.kanoteBorderMode}
-          patternId={palette.kanotePatternId}
-          accent={palette.accent}
-          secondary={palette.accentSecondary}
-          customSvg={palette.customSvg}
-          className="z-20 pointer-events-none"
-        />
+        {/* Defer Kanote motion until the opening veil finishes */}
+        {ritualDone && (
+          <KanotePatternBorder
+            mode={palette.kanoteBorderMode}
+            patternId={palette.kanotePatternId}
+            accent={palette.accent}
+            secondary={palette.accentSecondary}
+            customSvg={palette.customSvg}
+            className="z-20 pointer-events-none"
+          />
+        )}
 
         <Suspense
           fallback={<SilkSkeletonLoader bg={palette.gradientCss || palette.bg} label="Loading stationery layout..." />}

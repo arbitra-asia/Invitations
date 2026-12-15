@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { KanoteBorderMode, SanitizedSvgData, SanitizedSvgElement } from '../../types/invitation';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { getKanotePatternPaths, SvgPathPrimitive } from '../../utils/kanotePatterns';
 
 interface KanotePatternBorderProps {
@@ -100,6 +101,7 @@ export const KanotePatternBorder: React.FC<KanotePatternBorderProps> = ({
   customSvg,
   className = '',
 }) => {
+  const reduceMotion = usePrefersReducedMotion();
   if (mode === 'none') return null;
 
   const sec = secondary || accent;
@@ -119,9 +121,9 @@ export const KanotePatternBorder: React.FC<KanotePatternBorderProps> = ({
       {showCrests && (
         <>
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
+            initial={reduceMotion ? false : { opacity: 0, y: -6 }}
             animate={{ opacity: 0.9, y: 0 }}
-            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
             className="absolute top-2 inset-x-0 flex justify-center px-6"
           >
             <svg viewBox={spec.crestViewBox} className="w-72 sm:w-96 h-12 overflow-visible">
@@ -132,9 +134,9 @@ export const KanotePatternBorder: React.FC<KanotePatternBorderProps> = ({
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, y: 6 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 0.85, y: 0 }}
-            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
             className="absolute bottom-2 inset-x-0 flex justify-center px-6 -scale-y-100"
           >
             <svg viewBox={spec.crestViewBox} className="w-72 sm:w-96 h-12 overflow-visible">
@@ -150,9 +152,11 @@ export const KanotePatternBorder: React.FC<KanotePatternBorderProps> = ({
         cornerPositions.map((pos, idx) => (
           <motion.div
             key={pos}
-            initial={{ opacity: 0, scale: 0.92 }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 0.9, scale: 1 }}
-            transition={{ duration: 0.85, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
+            transition={
+              reduceMotion ? { duration: 0 } : { duration: 0.85, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }
+            }
             className={`absolute ${pos} w-20 h-20 sm:w-28 sm:h-28`}
           >
             {mode === 'custom-svg' && customSvg ? (

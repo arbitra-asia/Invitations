@@ -31,7 +31,6 @@ export const DEFAULT_SECTION_ORDER = [
   'video',
   'details',
   'faq',
-  'table',
   'gifts',
   'wishes',
   'rsvp',

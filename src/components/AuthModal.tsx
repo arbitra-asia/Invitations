@@ -11,6 +11,7 @@ import {
 } from '../firebase';
 import { userFacingError } from '../utils/userFacingError';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 const IN_APP_UA = /FBAN|FBAV|FB_IAB|Messenger|Viber|Telegram|Line\/|Instagram|MicroMessenger|\bwv\b/i;
 
@@ -30,6 +31,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [offerSignIn, setOfferSignIn] = useState(false);
   const [info, setInfo] = useState('');
   const trapRef = useFocusTrap(isOpen);
+  const reduceMotion = usePrefersReducedMotion();
   const [awaitingVerify, setAwaitingVerify] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
@@ -181,7 +183,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-[#1C1826]/65 backdrop-blur-sm flex items-center justify-center p-4"
+      className={`fixed inset-0 z-[90] bg-[#1C1826]/65 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] ${
+        reduceMotion ? '' : 'backdrop-blur-sm'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
@@ -197,7 +201,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           onClick={onClose}
           disabled={loading}
           aria-label="Close sign in"
-          className="absolute top-4 right-4 w-10 h-10 rounded-lg flex items-center justify-center text-[#5A5468] hover:bg-black/5 hover:text-[#1C1826] cursor-pointer"
+          className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] sm:top-4 w-10 h-10 rounded-lg flex items-center justify-center text-[#5A5468] hover:bg-black/5 hover:text-[#1C1826] cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>

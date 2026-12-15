@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { DesignId, Language } from '../../types/invitation';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import {
   DesignPalette,
   getAmbientBackdropStyle,
@@ -73,6 +74,7 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   const [opening, setOpening] = useState(false);
   const completedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
+  const reduceMotion = usePrefersReducedMotion();
 
   const finish = () => {
     if (completedRef.current) return;
@@ -82,13 +84,12 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   };
 
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (mq.matches) finish();
+    if (reduceMotion) finish();
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reduceMotion]);
 
   const startOpen = () => {
     if (opening) {
@@ -205,8 +206,12 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
           <motion.span
             className="inline-flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.28em]"
             style={{ color: palette.muted }}
-            animate={opening ? undefined : { opacity: [0.55, 1, 0.55] }}
-            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            animate={opening || reduceMotion ? undefined : { opacity: [0.55, 1, 0.55] }}
+            transition={
+              opening || reduceMotion
+                ? undefined
+                : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
+            }
           >
             <span className="h-px w-7" style={{ background: hexToRgba(palette.accent, 0.4) }} />
             {tapLabel}
