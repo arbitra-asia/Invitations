@@ -50,6 +50,7 @@ import {
 import { eventTypeOf, monogramFor, resolveEventCopy, studioFieldLabels, withMirroredNames } from '../../utils/eventCopy';
 import { userFacingError } from '../../utils/userFacingError';
 import { LookControls } from './LookControls';
+import { CardCanvasEditor } from '../studio/CardCanvasEditor';
 import { PaywallGap } from './PaywallGap';
 import { CELEBRATION_SHOWCASE_PHOTOS } from '../../data/weddingStockImages';
 import { EditorialPhoto } from '../invitations/EditorialPhoto';
@@ -1570,6 +1571,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
 
                     <div className="mt-6 rounded-2xl border border-black/8 bg-white p-5">
                       <LookControls invitation={draft} onChange={setDraft} />
+                    </div>
+
+                    <div className="mt-6 rounded-2xl border border-black/8 bg-white p-5">
+                      <CardCanvasEditor invitation={draft} onChange={setDraft} compact />
                     </div>
                   </div>
 

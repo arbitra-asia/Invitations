@@ -70,6 +70,7 @@ import { GuestInvitationView } from '../invitations/GuestInvitationView';
 import { LifecyclePrompts } from '../studio/LifecyclePrompts';
 import { ConfirmModal } from '../ConfirmModal';
 import { LookControls } from '../draft/LookControls';
+import { CardCanvasEditor } from '../studio/CardCanvasEditor';
 import { getRetentionSummary, POST_EVENT_RETENTION_DAYS } from '../../utils/retention';
 
 type StudioTab = 'overview' | 'edit' | 'design' | 'guests' | 'wishes';
@@ -2176,12 +2177,20 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                 <h2 className="text-base font-semibold text-[#0F2B5B]">Typography &amp; Cover Arrangement</h2>
                 <LookControls invitation={draft} onChange={setDraft} part="type" />
               </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 p-6">
+                <CardCanvasEditor
+                  invitation={draft}
+                  onChange={setDraft}
+                  customDesigns={customDesigns}
+                />
+              </div>
             </div>
 
             <div className="lg:col-span-5">
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-[72vh] overflow-y-auto">
                 <GuestInvitationView
-                  key={`${draft.designId}-${draft.paletteId}-${draft.customAccentColor || 'accent'}`}
+                  key={`${draft.designId}-${draft.paletteId}-${draft.customAccentColor || 'accent'}-${draft.cardPlacements?.length || 0}`}
                   previewInvitation={draft}
                   previewDesignId={draft.designId}
                   previewMedia={media}

@@ -26,6 +26,8 @@ import { openCookiePreferencesDialog } from '../../legal/CookieConsentBanner';
 import { CardLayerStack } from '../depth/CardLayerStack';
 import { PageAtmosphere } from '../depth/PageAtmosphere';
 import { getDesign } from '../../../designs/registry';
+import { CardPlacementOverlay } from '../../studio/CardPlacementOverlay';
+import { normalizeCardPlacements, placementHasTextKey } from '../../../utils/cardPlacements';
 
 interface EditorialThemeShellProps extends ThemeRenderProps {
   layout: BaseLayoutId;
@@ -84,6 +86,15 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   const portraitMode = copy.portraitMode;
   const dark = isHexDark(palette.surface);
   const hasCustomPaper = Boolean(invitation.customSurfaceColors?.bg || invitation.customSurfaceColors?.surface);
+  // Guest honors saved placements only — theme defaults seed the editor, not live cards.
+  const cardPlacements = normalizeCardPlacements(invitation.cardPlacements);
+  const savedPlacements = cardPlacements.length > 0;
+  const hasFreeformHero =
+    savedPlacements &&
+    cardPlacements.some((p) => p.kind === 'monogram' || p.kind === 'text' || p.kind === 'calendar');
+  const hideFlowMonogram = hasFreeformHero && placementHasTextKey(cardPlacements, 'monogram');
+  const hideFlowNames = hasFreeformHero && placementHasTextKey(cardPlacements, 'names');
+  const hideFlowDate = hasFreeformHero && placementHasTextKey(cardPlacements, 'date');
   const studioBg = dark
     ? `radial-gradient(circle at 18% 12%, ${hexToRgba('#fff', 0.06)} 0%, transparent 46%), ${palette.bg}`
     : hasCustomPaper
@@ -151,6 +162,16 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             style={{ borderColor: hexToRgba(secondary, dark ? 0.18 : 0.22) }}
             aria-hidden="true"
           />
+
+          {/* Freeform placements (florals / monogram / names / date / calendar chip) */}
+          {savedPlacements && cardPlacements.length > 0 && (
+            <CardPlacementOverlay
+              placements={cardPlacements}
+              invitation={invitation}
+              palette={palette}
+              language={language}
+            />
+          )}
 
           <InvitationTopUtilityBar
             language={language}
@@ -237,50 +258,63 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                         : 'order-1 max-w-xl mx-auto'
                   }`}
                 >
-                  <div className={`flex ${isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'}`}>
-                    <MonogramCrest
-                      letters={copy.monogram}
-                      designId={invitation.designId}
-                      palette={palette}
-                      size={76}
-                    />
-                  </div>
-                  <div className="foil-rule mx-auto w-28 sm:w-36" aria-hidden="true" />
+                  {!hideFlowMonogram && (
+                    <>
+                      <div className={`flex ${isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'}`}>
+                        <MonogramCrest
+                          letters={copy.monogram}
+                          designId={invitation.designId}
+                          palette={palette}
+                          size={76}
+                        />
+                      </div>
+                      <div className="foil-rule mx-auto w-28 sm:w-36" aria-hidden="true" />
+                    </>
+                  )}
 
-                  <p
-                    data-burmese={burmeseAttr(c.heroGreeting, language === 'my')}
-                    className={`text-[10px] uppercase tracking-[0.28em] ${
-                      language === 'my' || containsBurmese(c.heroGreeting) ? 'my-prose normal-case tracking-normal' : ''
-                    }`}
-                    style={{ color: palette.muted }}
-                  >
-                    {c.heroGreeting}
-                  </p>
+                  {!(hasFreeformHero && placementHasTextKey(cardPlacements, 'greeting')) && (
+                    <p
+                      data-burmese={burmeseAttr(c.heroGreeting, language === 'my')}
+                      className={`text-[10px] uppercase tracking-[0.28em] ${
+                        language === 'my' || containsBurmese(c.heroGreeting) ? 'my-prose normal-case tracking-normal' : ''
+                      }`}
+                      style={{ color: palette.muted }}
+                    >
+                      {c.heroGreeting}
+                    </p>
+                  )}
 
-                  <h1
-                    data-burmese={burmeseAttr(copy.headline, language === 'my')}
-                    className={`text-[2.15rem] sm:text-4xl lg:text-5xl font-light leading-[1.08] tracking-tight text-balance my-heading ${displayClass} ${
-                      language === 'my' || containsBurmese(copy.headline) ? 'tracking-normal' : ''
-                    }`}
-                    style={{ color: palette.text }}
-                  >
-                    {copy.mode === 'pair' && copy.secondaryName ? (
-                      <>
-                        <span className="block">{copy.primaryName}</span>
-                        <span
-                          className="block font-editorial-italic font-normal text-[0.72em] my-1"
-                          style={{ color: secondary }}
-                        >
-                          &amp;
-                        </span>
-                        <span className="block">{copy.secondaryName}</span>
-                      </>
-                    ) : (
-                      copy.headline
-                    )}
-                  </h1>
+                  {!hideFlowNames && (
+                    <h1
+                      data-burmese={burmeseAttr(copy.headline, language === 'my')}
+                      className={`text-[2.15rem] sm:text-4xl lg:text-5xl font-light leading-[1.08] tracking-tight text-balance my-heading ${displayClass} ${
+                        language === 'my' || containsBurmese(copy.headline) ? 'tracking-normal' : ''
+                      }`}
+                      style={{ color: palette.text }}
+                    >
+                      {copy.mode === 'pair' && copy.secondaryName ? (
+                        <>
+                          <span className="block">{copy.primaryName}</span>
+                          <span
+                            className="block font-editorial-italic font-normal text-[0.72em] my-1"
+                            style={{ color: secondary }}
+                          >
+                            &amp;
+                          </span>
+                          <span className="block">{copy.secondaryName}</span>
+                        </>
+                      ) : (
+                        copy.headline
+                      )}
+                    </h1>
+                  )}
 
-                  {copy.mode !== 'pair' && copy.subheadline && (
+                  {/* Spacer so CTAs stay below freeform hero overlays */}
+                  {hasFreeformHero && (hideFlowMonogram || hideFlowNames || hideFlowDate) && (
+                    <div className="min-h-[11rem] sm:min-h-[13rem]" aria-hidden="true" />
+                  )}
+
+                  {copy.mode !== 'pair' && copy.subheadline && !hideFlowNames && (
                     <p
                       data-burmese={burmeseAttr(copy.subheadline, language === 'my')}
                       className={`text-sm ${language === 'my' || containsBurmese(copy.subheadline) ? 'my-prose' : ''}`}
@@ -290,19 +324,21 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                     </p>
                   )}
 
-                  <div
-                    className={`flex items-center gap-3 ${
-                      isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <span className="h-px w-10 sm:w-14" style={{ background: hexToRgba(secondary, 0.65) }} />
-                    <span className="block h-1 w-1 rotate-45" style={{ background: palette.accent }} />
-                    <span className="h-px w-10 sm:w-14" style={{ background: hexToRgba(secondary, 0.65) }} />
-                  </div>
+                  {!hideFlowNames && (
+                    <div
+                      className={`flex items-center gap-3 ${
+                        isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <span className="h-px w-10 sm:w-14" style={{ background: hexToRgba(secondary, 0.65) }} />
+                      <span className="block h-1 w-1 rotate-45" style={{ background: palette.accent }} />
+                      <span className="h-px w-10 sm:w-14" style={{ background: hexToRgba(secondary, 0.65) }} />
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
-                    {dateText && (
+                    {dateText && !hideFlowDate && (
                       <p
                         data-burmese={burmeseAttr(dateText, language === 'my')}
                         className={`text-xs sm:text-sm font-medium uppercase tracking-[0.22em] ${
