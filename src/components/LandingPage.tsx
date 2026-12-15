@@ -22,6 +22,7 @@ import { fetchPublishedDesigns } from '../services/firestoreService';
 import { EditorialPhoto } from './invitations/EditorialPhoto';
 import { ShowcaseCardDecorations } from './invitations/Ornaments';
 import { openCookiePreferencesDialog } from './legal/CookieConsentBanner';
+import { ensureThemeFonts } from '../utils/themeFonts';
 
 interface LandingPageProps {
   user: User | null;
@@ -222,6 +223,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
+    ensureThemeFonts(['cormorant', 'dm-sans']);
     try {
       const saved = localStorage.getItem(THEME_KEY);
       if (saved === 'dark' || saved === 'light') setTheme(saved);

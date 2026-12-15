@@ -284,6 +284,8 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
   const [activeSheetTab, setActiveSheetTab] = useState<Sheet>('words');
   const [downgraded, setDowngraded] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'KBZPay' | 'WavePay'>('KBZPay');
+  const [paymentRef, setPaymentRef] = useState('');
   const [existingStudioCount, setExistingStudioCount] = useState(0);
   const handledStartNewRef = useRef(false);
 
@@ -504,12 +506,20 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
       setNotice('Enter English names or an event title first.');
       return;
     }
+    if (!user) {
+      setNotice('Sign in first to use automatic translation, or type the Burmese text directly.');
+      return;
+    }
     setTranslating(true);
     setNotice('');
     try {
+      const idToken = await user.getIdToken();
       const response = await fetch('/api/translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({ sourceLang: 'en', targetLang: 'my', text: source.trim() }),
       });
       const body = await response.json().catch(() => ({}));
@@ -558,10 +568,21 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
     setDialog(null);
     try {
       const hero = media.find((item) => item.kind === 'hero') || media[0];
-      const cover = hero ? await blobToDataUrl(hero.blob) : '';
+      let cover = hero ? await blobToDataUrl(hero.blob) : '';
+      if (cover.length > 80000 && hero) {
+        try {
+          cover = await compressImageToWebP(
+            new File([hero.blob], 'cover.webp', { type: hero.blob.type || 'image/webp' }),
+            55 * 1024
+          );
+        } catch {
+          cover = '';
+        }
+      }
+      if (cover.length > 80000) cover = '';
       const token = await publishFamilyPreview(
         withPreviewFallbacks({ ...draft, slug: liveSlug }),
-        cover.slice(0, 80000)
+        cover
       );
       setShareUrl(`${window.location.origin}/p/${token}`);
       recordAnalyticsEvent('preview_shared', selectedTier);
@@ -613,6 +634,8 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
         user: publishingUser,
         invitation: { ...fitted, slug: liveSlug },
         media: uploaded,
+        paymentMethod,
+        paymentRef,
       });
       await clearDraftStore();
       recordAnalyticsEvent('claim_submitted', tier);
@@ -1673,6 +1696,10 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
                   downgraded={downgraded}
                   onDowngrade={() => setDowngraded(true)}
                   onKeepRecommended={() => setDowngraded(false)}
+                  paymentMethod={paymentMethod}
+                  onPaymentMethodChange={setPaymentMethod}
+                  paymentRef={paymentRef}
+                  onPaymentRefChange={setPaymentRef}
                 />
 
                 <div className="rounded-2xl border border-black/10 bg-[#FAF8FC] p-4 sm:p-5 space-y-3">
@@ -1749,7 +1776,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
                     disabled={!acceptedTerms || claiming || slugStatus === 'taken' || slugStatus === 'invalid'}
                     className="landing-btn-primary inline-flex w-full justify-center cursor-pointer disabled:opacity-50"
                   >
-                    {claiming ? 'Publishing…' : user ? 'Publish page' : 'Sign in to publish'}
+                    {claiming ? 'Submitting…' : user ? 'Submit & save invitation' : 'Sign in to submit'}
                   </button>
                   {!user && (
                     <button

@@ -14,9 +14,9 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType, storage } from '../firebase';
+import { ADMIN_EMAIL, auth, db, getAppCheckToken, handleFirestoreError, OperationType, storage } from '../firebase';
 import {
   BaseLayoutId,
   BodyFontId,
@@ -251,22 +251,35 @@ export async function submitGuestRsvp(
     guestCode: string;
   }
 ): Promise<string> {
-  const rsvpId = `rsvp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const path = `invitations/${invitationId}/rsvps/${rsvpId}`;
+  const path = `invitations/${invitationId}/rsvps`;
   try {
-    await setDoc(doc(db, 'invitations', invitationId, 'rsvps', rsvpId), {
-      guestName: payload.guestName.trim().slice(0, 120),
-      phone: payload.phone.trim().slice(0, 40),
-      attending: Boolean(payload.attending),
-      seats: Math.max(0, Math.min(20, Math.round(payload.seats))),
-      mealChoice: payload.mealChoice.trim().slice(0, 80),
-      notes: payload.notes.trim().slice(0, 500),
-      guestCode: payload.guestCode.trim().slice(0, 64),
-      ownerUid: ownerUid || '',
-      createdAt: serverTimestamp(),
+    const appCheck = await getAppCheckToken();
+    const response = await fetch('/api/public', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(appCheck ? { 'X-Firebase-AppCheck': appCheck } : {}),
+      },
+      body: JSON.stringify({
+        action: 'rsvp',
+        invitationId,
+        ownerUid: ownerUid || '',
+        guestName: payload.guestName.trim().slice(0, 120),
+        phone: payload.phone.trim().slice(0, 40),
+        attending: Boolean(payload.attending),
+        seats: Math.max(0, Math.min(20, Math.round(payload.seats))),
+        mealChoice: payload.mealChoice.trim().slice(0, 80),
+        notes: payload.notes.trim().slice(0, 500),
+        guestCode: payload.guestCode.trim().slice(0, 64),
+      }),
     });
-    return rsvpId;
+    const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
+    if (!response.ok || !body.id) {
+      throw new Error(body.error || 'Unable to submit RSVP.');
+    }
+    return body.id;
   } catch (error) {
+    if (error instanceof Error && !error.message.startsWith('{')) throw error;
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -281,19 +294,31 @@ export async function submitGuestWish(
     message: string;
   }
 ): Promise<WishEntry> {
-  const wishId = `wish_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const path = `invitations/${invitationId}/wishes/${wishId}`;
+  const path = `invitations/${invitationId}/wishes`;
   try {
-    await setDoc(doc(db, 'invitations', invitationId, 'wishes', wishId), {
-      guestName: payload.guestName.trim().slice(0, 100),
-      relationship: payload.relationship.trim().slice(0, 80),
-      message: payload.message.trim().slice(0, 600),
-      approved: Boolean(autoApprove),
-      ownerUid: ownerUid || '',
-      createdAt: serverTimestamp(),
+    const appCheck = await getAppCheckToken();
+    const response = await fetch('/api/public', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(appCheck ? { 'X-Firebase-AppCheck': appCheck } : {}),
+      },
+      body: JSON.stringify({
+        action: 'wish',
+        invitationId,
+        ownerUid: ownerUid || '',
+        approved: Boolean(autoApprove),
+        guestName: payload.guestName.trim().slice(0, 100),
+        relationship: payload.relationship.trim().slice(0, 80),
+        message: payload.message.trim().slice(0, 600),
+      }),
     });
+    const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
+    if (!response.ok || !body.id) {
+      throw new Error(body.error || 'Could not send blessing.');
+    }
     return {
-      id: wishId,
+      id: body.id,
       guestName: payload.guestName.trim(),
       relationship: payload.relationship.trim(),
       message: payload.message.trim(),
@@ -302,6 +327,7 @@ export async function submitGuestWish(
       createdAt: new Date().toISOString(),
     };
   } catch (error) {
+    if (error instanceof Error && !error.message.startsWith('{')) throw error;
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -365,6 +391,17 @@ export async function findCoupleInvitations(user: User, isAdminUser: boolean): P
   }
 
   return Array.from(results.values());
+}
+
+export async function fetchInvitationById(invitationId: string): Promise<InvitationDoc | null> {
+  if (!invitationId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'invitations', invitationId));
+    if (!snap.exists()) return null;
+    return hydrateInvitation(snap.id, snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `invitations/${invitationId}`);
+  }
 }
 
 export async function fetchStudioSubcollections(
@@ -569,13 +606,15 @@ export async function addGuestsBatch(
   const created: GuestRecord[] = [];
   const batch = writeBatch(db);
 
-  entries.forEach((entry, idx) => {
-    const baseCode = entry.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 28) || 'guest';
-    const guestCode = `${baseCode}-${Math.random().toString(36).slice(2, 6)}${idx}`;
+  entries.forEach((entry) => {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    let suffix = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      suffix += alphabet[bytes[i] % alphabet.length];
+    }
+    const guestCode = `g_${suffix}`;
     const ref = doc(db, 'invitations', invitationId, 'guests', guestCode);
     batch.set(ref, {
       guestCode,
@@ -637,6 +676,17 @@ export async function removeWishEntry(invitationId: string, wishId: string): Pro
   }
 }
 
+const SINGLE_SLOT_MEDIA_KINDS = new Set<MediaAsset['kind']>(['hero', 'groom', 'bride', 'kbzqr', 'waveqr']);
+
+async function deleteStoragePathSafe(storagePath?: string): Promise<void> {
+  if (!storagePath) return;
+  try {
+    await deleteObject(ref(storage, storagePath));
+  } catch {
+    /* Object may already be absent or stored inline. */
+  }
+}
+
 export async function saveMediaAsset(
   invitationId: string,
   ownerUid: string,
@@ -645,26 +695,78 @@ export async function saveMediaAsset(
 ): Promise<MediaAsset> {
   const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const isCardPhoto = ['hero', 'groom', 'bride', 'gallery', 'album'].includes(asset.kind);
+  const isSingleSlot = SINGLE_SLOT_MEDIA_KINDS.has(asset.kind);
+
+  let existingSameKindDocs: Array<{ id: string; storagePath: string }> = [];
+  if (isSingleSlot) {
+    try {
+      const existingSnap = await getDocs(
+        query(collection(db, 'invitations', invitationId, 'media'), where('kind', '==', asset.kind))
+      );
+      existingSameKindDocs = existingSnap.docs.map((d) => ({
+        id: d.id,
+        storagePath: String(d.data().storagePath || ''),
+      }));
+    } catch {
+      existingSameKindDocs = [];
+    }
+  }
+
+  const invRef = doc(db, 'invitations', invitationId);
+  let preAdjustedCount: number | null = null;
+  if (isCardPhoto && isSingleSlot && existingSameKindDocs.length > 0 && asset.dataUrl.startsWith('data:')) {
+    try {
+      const invSnap = await getDoc(invRef);
+      const currentCount = Number(invSnap.data()?.mediaCount || 0);
+      const plan = (invSnap.data()?.plan as PlanTier) || 'basic';
+      const cap = PLAN_DEFINITIONS[plan]?.photoCap ?? 3;
+      if (currentCount >= cap) {
+        const reducedCount = Math.max(0, currentCount - existingSameKindDocs.length);
+        await updateDoc(invRef, { mediaCount: reducedCount, updatedAt: serverTimestamp() });
+        preAdjustedCount = reducedCount;
+      }
+    } catch {
+      /* Continue with Storage upload fallback if needed. */
+    }
+  }
+
+  let resolvedUrl = asset.dataUrl;
+  let storagePath: string | undefined;
+  if (asset.dataUrl.startsWith('data:')) {
+    try {
+      const cdnUrl = await uploadMediaBlob(invitationId, mediaId, asset.dataUrl);
+      if (cdnUrl.startsWith('https://')) {
+        resolvedUrl = cdnUrl;
+        storagePath = `invitations/${invitationId}/${mediaId}`;
+      }
+    } catch {
+      /* Fall back to compressed inline WebP if Storage upload fails. */
+    }
+  }
   const payload = {
     kind: asset.kind,
-    dataUrl: asset.dataUrl,
+    dataUrl: resolvedUrl,
+    ...(storagePath ? { storagePath } : {}),
     caption: asset.caption.slice(0, 160),
     sortOrder: asset.sortOrder,
     ownerUid: ownerUid || '',
     createdAt: serverTimestamp(),
   };
   try {
-    const invRef = doc(db, 'invitations', invitationId);
-    if (isCardPhoto || options?.flagReview) {
+    if (isCardPhoto || isSingleSlot || options?.flagReview) {
       const invSnap = await getDoc(invRef);
-      const currentCount = Number(invSnap.data()?.mediaCount || 0);
+      const currentCount = preAdjustedCount !== null ? preAdjustedCount : Number(invSnap.data()?.mediaCount || 0);
+      const removedCardSlots = preAdjustedCount !== null ? 0 : isCardPhoto ? existingSameKindDocs.length : 0;
       const batch = writeBatch(db);
+      existingSameKindDocs.forEach((oldDoc) => {
+        batch.delete(doc(db, 'invitations', invitationId, 'media', oldDoc.id));
+      });
       batch.set(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
       const parentPatch: Record<string, unknown> = {
         updatedAt: serverTimestamp(),
       };
       if (isCardPhoto) {
-        parentPatch.mediaCount = currentCount + 1;
+        parentPatch.mediaCount = Math.max(0, currentCount - removedCardSlots) + 1;
       }
       if (options?.flagReview) {
         parentPatch.needsReview = true;
@@ -676,13 +778,17 @@ export async function saveMediaAsset(
     } else {
       await setDoc(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
     }
+    if (existingSameKindDocs.length > 0) {
+      await Promise.allSettled(existingSameKindDocs.map((oldDoc) => deleteStoragePathSafe(oldDoc.storagePath)));
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `invitations/${invitationId}/media/${mediaId}`);
   }
   return {
     id: mediaId,
     kind: asset.kind,
-    dataUrl: asset.dataUrl,
+    dataUrl: resolvedUrl,
+    ...(storagePath ? { storagePath } : {}),
     caption: asset.caption,
     sortOrder: asset.sortOrder,
     ownerUid,
@@ -693,9 +799,19 @@ export async function saveMediaAsset(
 export async function removeMediaAsset(
   invitationId: string,
   mediaId: string,
-  decrementCardCount = false
+  decrementCardCount = false,
+  storagePath?: string
 ): Promise<void> {
   try {
+    let targetStoragePath = storagePath || '';
+    if (!targetStoragePath) {
+      try {
+        const mediaSnap = await getDoc(doc(db, 'invitations', invitationId, 'media', mediaId));
+        targetStoragePath = String(mediaSnap.data()?.storagePath || '');
+      } catch {
+        targetStoragePath = '';
+      }
+    }
     if (decrementCardCount) {
       const invRef = doc(db, 'invitations', invitationId);
       const invSnap = await getDoc(invRef);
@@ -707,9 +823,12 @@ export async function removeMediaAsset(
         updatedAt: serverTimestamp(),
       });
       await batch.commit();
-      return;
+    } else {
+      await deleteDoc(doc(db, 'invitations', invitationId, 'media', mediaId));
     }
-    await deleteDoc(doc(db, 'invitations', invitationId, 'media', mediaId));
+    if (targetStoragePath) {
+      await deleteStoragePathSafe(targetStoragePath);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `invitations/${invitationId}/media/${mediaId}`);
   }
@@ -878,8 +997,38 @@ export async function toggleOrderPaidStatus(orderId: string, paid: boolean): Pro
   try {
     await updateDoc(doc(db, 'orders', orderId), {
       paid,
+      billingState: paid ? 'paid' : 'unpaid',
       updatedAt: serverTimestamp(),
     });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+  }
+}
+
+export async function verifyOrderAndActivateInvitation(
+  orderId: string,
+  invitationId: string,
+  slug: string
+): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'orders', orderId), {
+    paid: true,
+    billingState: 'paid',
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'invitations', invitationId), {
+    status: 'active',
+    billingState: 'paid',
+    updatedAt: serverTimestamp(),
+  });
+  if (slug) {
+    batch.update(doc(db, 'slugs', slug), {
+      status: 'active',
+      updatedAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
   }
@@ -1201,6 +1350,14 @@ async function deleteInvitationSubcollection(
 ): Promise<void> {
   const snap = await getDocs(collection(db, 'invitations', invitationId, subcollection));
   const docs = snap.docs;
+  if (subcollection === 'media') {
+    await Promise.allSettled(
+      docs.map((d) => {
+        const path = String(d.data().storagePath || `invitations/${invitationId}/${d.id}`);
+        return deleteStoragePathSafe(path);
+      })
+    );
+  }
   for (let i = 0; i < docs.length; i += 400) {
     const batch = writeBatch(db);
     docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
@@ -1208,7 +1365,7 @@ async function deleteInvitationSubcollection(
   }
 }
 
-/** Permanently remove an invitation, its slug, access mapping, and subcollections. */
+/** Permanently remove an invitation, its slug, access mapping, storage blobs, pending orders, and subcollections. */
 export async function deleteInvitation(params: {
   invitationId: string;
   slug: string;
@@ -1222,6 +1379,37 @@ export async function deleteInvitation(params: {
   }
 
   try {
+    const userEmail = (auth.currentUser?.email || '').trim().toLowerCase();
+    const isAdminCaller = userEmail === ADMIN_EMAIL;
+    const orderIdsToDelete = new Set<string>(orderId ? [orderId] : []);
+    try {
+      const ordersQuery = isAdminCaller
+        ? query(collection(db, 'orders'), where('invitationId', '==', cleanId))
+        : userEmail
+          ? query(
+              collection(db, 'orders'),
+              where('invitationId', '==', cleanId),
+              where('loginEmail', '==', userEmail)
+            )
+          : null;
+      if (ordersQuery) {
+        const orderSnap = await getDocs(ordersQuery);
+        orderSnap.docs.forEach((d) => {
+          if (isAdminCaller || d.data().paid === false) {
+            orderIdsToDelete.add(d.id);
+          }
+        });
+      }
+    } catch {
+      /* Proceed cleanly if no readable matching orders exist. */
+    }
+
+    if (orderIdsToDelete.size > 0) {
+      const orderBatch = writeBatch(db);
+      orderIdsToDelete.forEach((id) => orderBatch.delete(doc(db, 'orders', id)));
+      await orderBatch.commit().catch(() => undefined);
+    }
+
     await Promise.all([
       deleteInvitationSubcollection(cleanId, 'guests'),
       deleteInvitationSubcollection(cleanId, 'rsvps'),
@@ -1233,9 +1421,6 @@ export async function deleteInvitation(params: {
     batch.delete(doc(db, 'invitations', cleanId));
     batch.delete(doc(db, 'slugs', cleanSlug));
     batch.delete(doc(db, 'coupleAccess', cleanId));
-    if (orderId) {
-      batch.delete(doc(db, 'orders', orderId));
-    }
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `invitations/${cleanId}`);
@@ -1276,31 +1461,41 @@ export async function publishFamilyPreview(
   invitation: InvitationDoc,
   coverDataUrl: string
 ): Promise<string> {
-  const token = randomId('preview');
-  const expires = Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
   const cover = coverDataUrl.length <= 80000 ? coverDataUrl : '';
   try {
-    await setDoc(doc(db, 'previews', token), {
-      slugLabel: (invitation.slug || 'draft').slice(0, 80),
-      designId: invitation.designId,
-      paletteId: invitation.paletteId,
-      customAccentColor: invitation.customAccentColor || '',
-      ...(invitation.customSurfaceColors ? { customSurfaceColors: invitation.customSurfaceColors } : {}),
-      ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
-      ...(invitation.heroStyle ? { heroStyle: invitation.heroStyle } : {}),
-      content: invitation.content,
-      events: invitation.events.slice(0, 6),
-      visibleSections: invitation.visibleSections,
-      giftAccounts: invitation.giftAccounts.slice(0, 6),
-      eventType: invitation.eventType || 'wedding',
-      plan: invitation.plan,
-      coverDataUrl: cover,
-      expiresAt: expires,
-      createdAt: serverTimestamp(),
+    const appCheck = await getAppCheckToken();
+    const response = await fetch('/api/public', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(appCheck ? { 'X-Firebase-AppCheck': appCheck } : {}),
+      },
+      body: JSON.stringify({
+        action: 'preview',
+        slugLabel: (invitation.slug || 'draft').slice(0, 80),
+        designId: invitation.designId,
+        paletteId: invitation.paletteId,
+        customAccentColor: invitation.customAccentColor || '',
+        ...(invitation.customSurfaceColors ? { customSurfaceColors: invitation.customSurfaceColors } : {}),
+        ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
+        ...(invitation.heroStyle ? { heroStyle: invitation.heroStyle } : {}),
+        content: invitation.content,
+        events: invitation.events.slice(0, 6),
+        visibleSections: invitation.visibleSections,
+        giftAccounts: invitation.giftAccounts.slice(0, 6),
+        eventType: invitation.eventType || 'wedding',
+        plan: invitation.plan,
+        coverDataUrl: cover,
+      }),
     });
-    return token;
+    const body = (await response.json().catch(() => ({}))) as { token?: string; error?: string };
+    if (!response.ok || !body.token) {
+      throw new Error(body.error || 'Could not publish family preview.');
+    }
+    return body.token;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `previews/${token}`);
+    if (error instanceof Error && !error.message.startsWith('{')) throw error;
+    handleFirestoreError(error, OperationType.CREATE, 'previews');
   }
 }
 
@@ -1430,6 +1625,8 @@ export async function claimDraftInvitation(input: {
   user: User;
   invitation: InvitationDoc;
   media: Array<{ kind: MediaAsset['kind']; dataUrl: string; caption: string }>;
+  paymentMethod?: string;
+  paymentRef?: string;
 }): Promise<{ invitationId: string; slug: string }> {
   const user = input.user;
   if (!user.email || !user.emailVerified) {
@@ -1445,6 +1642,9 @@ export async function claimDraftInvitation(input: {
   const loginEmail = (user.email || '').trim().toLowerCase();
   const invitationId = randomId(`inv_${cleanSlug}`);
   const orderId = randomId(`ord_${cleanSlug}`);
+  const planPriceMmk = PLAN_DEFINITIONS[input.invitation.plan].priceMmk;
+  const cleanMethod = input.paymentMethod === 'WavePay' ? 'WavePay' : 'KBZPay';
+  const cleanRef = (input.paymentRef || '').trim().slice(0, 32);
   const expires = Timestamp.fromDate(
     computePostEventExpiryDate(input.invitation.events, Date.now(), { ensureMinDaysFromNow: true })
   );
@@ -1486,7 +1686,7 @@ export async function claimDraftInvitation(input: {
       tx.set(doc(db, 'invitations', invitationId), {
         slug: cleanSlug,
         ownerUid: user.uid,
-        status: 'active',
+        status: 'pending_approval',
         plan: input.invitation.plan,
         expiresAt: expires,
         designId: input.invitation.designId,
@@ -1511,7 +1711,7 @@ export async function claimDraftInvitation(input: {
         mediaCount: cardMedia.length,
         customDomain: input.invitation.customDomain || '',
         guestAlbum: Boolean(input.invitation.guestAlbum),
-        billingState: 'paywall_gap',
+        billingState: 'unpaid',
         primaryEventAt: primary,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1519,7 +1719,7 @@ export async function claimDraftInvitation(input: {
 
       tx.set(slugRef, {
         invitationId,
-        status: 'active',
+        status: 'pending_approval',
         expiresAt: expires,
         updatedAt: serverTimestamp(),
       });
@@ -1538,11 +1738,12 @@ export async function claimDraftInvitation(input: {
         coupleName: invitationLabel(input.invitation),
         loginEmail,
         plan: input.invitation.plan,
-        priceMmk: 0,
+        priceMmk: planPriceMmk,
         paid: false,
-        paymentMethod: 'paywall_gap',
+        paymentMethod: cleanMethod,
+        ...(cleanRef ? { paymentRef: cleanRef } : {}),
         kind: 'plan',
-        billingState: 'paywall_gap',
+        billingState: 'unpaid',
         expiresAt: expires,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

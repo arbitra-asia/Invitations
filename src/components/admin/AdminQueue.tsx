@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { CommercialOrder, InvitationDoc } from '../../types/invitation';
 import { formatMmk } from '../../utils/plans';
 import { fetchAnalyticsCounts } from '../../utils/analytics';
-import { setInvitationReview } from '../../services/firestoreService';
+import { setInvitationReview, verifyOrderAndActivateInvitation } from '../../services/firestoreService';
 import { userFacingError } from '../../utils/userFacingError';
 
 interface AdminQueueProps {
@@ -14,6 +14,7 @@ interface AdminQueueProps {
 export const AdminQueue: React.FC<AdminQueueProps> = ({ orders, invitations, onChanged }) => {
   const [counts, setCounts] = useState({ draft_started: 0, preview_shared: 0, claim_submitted: 0 });
   const [notice, setNotice] = useState('');
+  const [verifyingOrderId, setVerifyingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAnalyticsCounts()
@@ -37,7 +38,26 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({ orders, invitations, onC
     () => invitations.filter((invitation) => invitation.needsReview),
     [invitations]
   );
-  const gapRows = orders.filter((order) => order.billingState === 'paywall_gap' && (order.kind || 'plan') === 'plan');
+  const gapRows = orders.filter(
+    (order) =>
+      !order.paid &&
+      (order.billingState === 'unpaid' || order.billingState === 'paywall_gap') &&
+      (order.kind || 'plan') === 'plan'
+  );
+
+  const verifyPayment = async (order: CommercialOrder) => {
+    setVerifyingOrderId(order.id);
+    setNotice('');
+    try {
+      await verifyOrderAndActivateInvitation(order.id, order.invitationId, order.slug);
+      setNotice(`Verified payment for /${order.slug}. Public link is now active.`);
+      onChanged();
+    } catch (error) {
+      setNotice(userFacingError(error, 'Could not verify payment right now.'));
+    } finally {
+      setVerifyingOrderId(null);
+    }
+  };
 
   const review = async (invitation: InvitationDoc, verified: boolean) => {
     try {
@@ -69,23 +89,34 @@ export const AdminQueue: React.FC<AdminQueueProps> = ({ orders, invitations, onC
         ))}
       </div>
       <p className="text-sm text-slate-500">
-        Draft-to-paid is {conversion}% while the paywall is disconnected. Claims still publish the page.
+        Draft-to-paid conversion is {conversion}%. Self-serve claims remain pending until payment is verified below.
       </p>
       {notice && <p className="text-sm text-[#0F2B5B]">{notice}</p>}
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-[#0F2B5B]">Payment gap</h2>
+        <h2 className="text-base font-semibold text-[#0F2B5B]">Pending payment verification</h2>
         {gapRows.length === 0 && <p className="text-sm text-slate-500">No self-serve pages are waiting on payment.</p>}
         {gapRows.map((order) => (
           <article key={order.id} className="rounded-2xl border border-dashed border-[#8C54A3]/40 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-semibold text-[#0F2B5B]">/{order.slug}</p>
-                <p className="text-sm text-slate-500">{order.coupleName}</p>
+                <p className="text-sm text-slate-500">
+                  {order.coupleName} · {order.loginEmail}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  {order.plan} · {formatMmk(order.priceMmk)} · {order.paymentMethod}
+                  {order.paymentRef ? ` · Ref: ${order.paymentRef}` : ''}
+                </p>
               </div>
-              <p className="text-sm text-slate-500">
-                {order.plan} · {formatMmk(order.priceMmk)} · not charged
-              </p>
+              <button
+                type="button"
+                disabled={verifyingOrderId === order.id}
+                onClick={() => verifyPayment(order)}
+                className="min-h-[40px] rounded-full bg-[#0F2B5B] px-4 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                {verifyingOrderId === order.id ? 'Activating…' : 'Verify Payment & Publish'}
+              </button>
             </div>
           </article>
         ))}

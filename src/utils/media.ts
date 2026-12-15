@@ -1,7 +1,26 @@
 import QRCode from 'qrcode';
 import { WeddingEvent } from '../types/invitation';
+import { parseYangonDateTime } from './retention';
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+]);
+const MAX_RAW_IMAGE_BYTES = 15 * 1024 * 1024;
 
 export async function compressImageToWebP(file: File, maxBytes = 140 * 1024): Promise<string> {
+  const mime = (file.type || '').toLowerCase();
+  const hasAllowedExt = /\.(jpe?g|png|webp|heic|heif|avif)$/i.test(file.name || '');
+  if (!ALLOWED_IMAGE_TYPES.has(mime) && !(mime === '' && hasAllowedExt)) {
+    throw new Error('Unsupported image format. Please choose a JPG, PNG, or WebP photo.');
+  }
+  if (file.size <= 0 || file.size > MAX_RAW_IMAGE_BYTES) {
+    throw new Error('Image file is too large (15 MB maximum).');
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read file'));
@@ -51,14 +70,40 @@ export async function compressImageToWebP(file: File, maxBytes = 140 * 1024): Pr
 }
 
 function formatIcsDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) {
-    return '20261220T033000Z';
+  const d = parseYangonDateTime(iso);
+  if (!d) {
+    return '20261220T023000Z';
   }
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
-export function downloadEventsIcs(coupleLabel: string, events: WeddingEvent[]): void {
+export function isInAppWebView(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /FBAN|FBAV|Messenger|Viber|Line|Telegram|Instagram|wv\)/i.test(navigator.userAgent || '');
+}
+
+export function buildServerIcsUrl(coupleLabel: string, events: WeddingEvent[], slug?: string): string {
+  const compact = events.slice(0, 4).map((ev) => ({
+    t: (ev.titleEn || ev.titleMy || '').slice(0, 60),
+    s: ev.dateTimeIso || '',
+    v: (ev.venueEn || ev.venueMy || '').slice(0, 80),
+    a: (ev.addressEn || ev.addressMy || '').slice(0, 100),
+  }));
+  const params = new URLSearchParams({
+    slug: slug || coupleLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'event',
+    title: coupleLabel.slice(0, 100),
+    events: JSON.stringify(compact),
+  });
+  return `/api/ics?${params.toString()}`;
+}
+
+export function downloadEventsIcs(coupleLabel: string, events: WeddingEvent[], slug?: string): void {
+  const serverUrl = buildServerIcsUrl(coupleLabel, events, slug);
+  if (isInAppWebView()) {
+    window.location.assign(serverUrl);
+    return;
+  }
+
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -67,8 +112,8 @@ export function downloadEventsIcs(coupleLabel: string, events: WeddingEvent[]): 
   ];
 
   events.forEach((ev, idx) => {
-    const start = new Date(ev.dateTimeIso);
-    const end = new Date((Number.isNaN(start.getTime()) ? Date.now() : start.getTime()) + 2 * 60 * 60 * 1000);
+    const start = parseYangonDateTime(ev.dateTimeIso);
+    const end = new Date((start ? start.getTime() : Date.now()) + 2 * 60 * 60 * 1000);
     lines.push(
       'BEGIN:VEVENT',
       `UID:arbitra-${idx}-${Date.now()}@invitations.arbitra.asia`,
@@ -83,15 +128,19 @@ export function downloadEventsIcs(coupleLabel: string, events: WeddingEvent[]): 
   });
 
   lines.push('END:VCALENDAR');
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${coupleLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-wedding.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  try {
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(slug || coupleLabel).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-event.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    window.location.assign(serverUrl);
+  }
 }
 
 export function downloadCsv(filename: string, headers: string[], rows: (string | number | boolean)[][]): void {

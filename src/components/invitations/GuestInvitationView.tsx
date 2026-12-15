@@ -107,6 +107,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   const [matchedGuest, setMatchedGuest] = useState<GuestRecord | null>(null);
   const [publicGuests, setPublicGuests] = useState<GuestRecord[]>([]);
   const [customDesign, setCustomDesign] = useState<DesignTemplate | null>(null);
+  const [customDesignStatus, setCustomDesignStatus] = useState<'idle' | 'loading' | 'ready' | 'missing'>('idle');
 
   const [language, setLanguage] = useState<Language>('en');
   const [ritualDone, setRitualDone] = useState(skipRitual);
@@ -239,10 +240,14 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
 
   useEffect(() => {
     const designId = invitation?.designId;
-    if (!designId || !DESIGN_IDS.includes(designId as BuiltinDesignId)) return;
-    const font = invitation?.displayFont || DESIGN_CATALOG[designId as BuiltinDesignId].palettes[0]?.displayFont;
-    if (font) ensureThemeFonts([font]);
-  }, [invitation?.designId, invitation?.displayFont]);
+    const isBuiltin = Boolean(designId && DESIGN_IDS.includes(designId as BuiltinDesignId));
+    const builtinPalette = isBuiltin
+      ? DESIGN_CATALOG[designId as BuiltinDesignId].palettes[0]
+      : undefined;
+    const displayFont = invitation?.displayFont || customDesign?.displayFont || builtinPalette?.displayFont;
+    const bodyFont = customDesign?.bodyFont || builtinPalette?.bodyFont || 'dm-sans';
+    ensureThemeFonts([displayFont || '', bodyFont].filter(Boolean));
+  }, [invitation?.designId, invitation?.displayFont, customDesign?.displayFont, customDesign?.bodyFont]);
 
   const effectiveDesignId =
     previewDesignId && previewInvitation
@@ -254,24 +259,39 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     const inPreview = previewDesignTemplates.find((d) => d.id === effectiveDesignId);
     if (inPreview) {
       setCustomDesign(inPreview);
+      setCustomDesignStatus('ready');
       return;
     }
     if (DESIGN_IDS.includes(effectiveDesignId as BuiltinDesignId)) {
       setCustomDesign(null);
+      setCustomDesignStatus('idle');
       return;
     }
     let cancelled = false;
-    fetchDesignById(effectiveDesignId).then((tpl) => {
-      if (!cancelled) {
-        setCustomDesign(tpl);
-      }
-    });
+    setCustomDesignStatus('loading');
+    fetchDesignById(effectiveDesignId)
+      .then((tpl) => {
+        if (cancelled) return;
+        if (tpl) {
+          setCustomDesign(tpl);
+          setCustomDesignStatus('ready');
+        } else {
+          setCustomDesign(null);
+          setCustomDesignStatus('missing');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCustomDesign(null);
+          setCustomDesignStatus('missing');
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [effectiveDesignId, previewDesignTemplates]);
 
-  if (loading) {
+  if (loading || customDesignStatus === 'loading') {
     return <SilkSkeletonLoader />;
   }
 
@@ -311,10 +331,11 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     ? [customDesign, ...previewDesignTemplates.filter((d) => d.id !== customDesign.id)]
     : previewDesignTemplates;
 
+  const resolvedDesignId = customDesignStatus === 'missing' ? 'shwe-maroon' : effectiveDesignId;
   const palette = {
     ...getEffectivePalette(
-      effectiveDesignId,
-      invitation.paletteId,
+      resolvedDesignId,
+      customDesignStatus === 'missing' ? 'silk-garnet' : invitation.paletteId,
       invitation.customAccentColor,
       invitation.customSurfaceColors,
       combinedTemplates
@@ -322,7 +343,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
   };
 
-  const builtinTheme = THEME_MAP[effectiveDesignId as BuiltinDesignId];
+  const builtinTheme = THEME_MAP[resolvedDesignId as BuiltinDesignId];
   const ritualCopy = resolveEventCopy(invitation, language, {
     titles: palette.presentation?.titles,
     monogramMode: palette.presentation?.monogramMode,
@@ -330,9 +351,14 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
 
   return (
     <div className="relative min-h-screen">
+      {customDesignStatus === 'missing' && (
+        <div className="relative z-30 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-950 no-print">
+          Custom edition template <span className="font-mono">{effectiveDesignId}</span> is unavailable — showing fallback stationery.
+        </div>
+      )}
       {!ritualDone && (
         <OpeningRitual
-          designId={effectiveDesignId}
+          designId={resolvedDesignId}
           palette={palette}
           monogram={ritualCopy.monogram}
           coupleNames={ritualCopy.headline}

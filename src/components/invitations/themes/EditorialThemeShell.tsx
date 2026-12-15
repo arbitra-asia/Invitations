@@ -15,6 +15,7 @@ import {
   densityPadding,
   motionDuration,
 } from '../../../utils/designPresentation';
+import { burmeseAttr, containsBurmese } from '../../../utils/myanmarText';
 import { ThemeRenderProps } from './ThemeProps';
 import { InvitationSections, InvitationTopUtilityBar } from '../InvitationSections';
 import { EditorialPhoto } from '../EditorialPhoto';
@@ -94,6 +95,8 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
 
       <div className="relative z-10 mx-auto max-w-[46rem] sm:max-w-3xl px-3 sm:px-5 py-5 sm:py-10">
         <div
+          lang={language}
+          data-burmese={language === 'my' ? 'true' : undefined}
           className="stationery-sheet relative overflow-hidden"
           style={{
             background: palette.surface,
@@ -180,8 +183,9 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   </div>
 
                   <p
+                    data-burmese={burmeseAttr(c.heroGreeting, language === 'my')}
                     className={`text-[10px] uppercase tracking-[0.28em] ${
-                      language === 'my' ? 'my-prose normal-case tracking-[0.08em]' : ''
+                      language === 'my' || containsBurmese(c.heroGreeting) ? 'my-prose normal-case tracking-normal' : ''
                     }`}
                     style={{ color: palette.muted }}
                   >
@@ -189,7 +193,10 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   </p>
 
                   <h1
-                    className={`text-[2.15rem] sm:text-4xl lg:text-5xl font-light leading-[1.08] tracking-tight text-balance my-heading ${displayClass}`}
+                    data-burmese={burmeseAttr(copy.headline, language === 'my')}
+                    className={`text-[2.15rem] sm:text-4xl lg:text-5xl font-light leading-[1.08] tracking-tight text-balance my-heading ${displayClass} ${
+                      language === 'my' || containsBurmese(copy.headline) ? 'tracking-normal' : ''
+                    }`}
                     style={{ color: palette.text }}
                   >
                     {copy.mode === 'pair' && copy.secondaryName ? (
@@ -209,7 +216,11 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   </h1>
 
                   {copy.mode !== 'pair' && copy.subheadline && (
-                    <p className={`text-sm ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                    <p
+                      data-burmese={burmeseAttr(copy.subheadline, language === 'my')}
+                      className={`text-sm ${language === 'my' || containsBurmese(copy.subheadline) ? 'my-prose' : ''}`}
+                      style={{ color: palette.muted }}
+                    >
                       {copy.subheadline}
                     </p>
                   )}
@@ -228,16 +239,21 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   <div className="space-y-1.5">
                     {dateText && (
                       <p
+                        data-burmese={burmeseAttr(dateText, language === 'my')}
                         className={`text-xs sm:text-sm font-medium uppercase tracking-[0.22em] ${
-                          hasText(copy.dateLabel) ? '' : 'normal-case tracking-normal italic'
-                        }`}
+                          language === 'my' || containsBurmese(dateText) ? 'my-prose normal-case tracking-normal' : ''
+                        } ${hasText(copy.dateLabel) ? '' : 'normal-case tracking-normal italic'}`}
                         style={{ color: hasText(copy.dateLabel) ? palette.accent : palette.muted }}
                       >
                         {dateText}
                       </p>
                     )}
                     {invitation.visibleSections.lunarDate && c.lunarDateLabel && (
-                      <p className={`text-xs ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.muted }}>
+                      <p
+                        data-burmese={burmeseAttr(c.lunarDateLabel, language === 'my')}
+                        className={`text-xs ${language === 'my' || containsBurmese(c.lunarDateLabel) ? 'my-prose' : ''}`}
+                        style={{ color: palette.muted }}
+                      >
                         {c.lunarDateLabel}
                       </p>
                     )}
@@ -419,17 +435,30 @@ function PortraitColumn({
             {host}
           </p>
         )}
-        <h2 className={`text-xl font-light my-heading ${displayClass}`} style={{ color: palette.text }}>
+        <h2
+          data-burmese={burmeseAttr(name, language === 'my')}
+          className={`text-xl font-light my-heading ${displayClass} ${
+            language === 'my' || containsBurmese(name) ? 'tracking-normal' : ''
+          }`}
+          style={{ color: palette.text }}
+        >
           {name}
         </h2>
         {role && (
-          <p className="text-[11px] uppercase tracking-[0.16em]" style={{ color: palette.accent }}>
+          <p
+            data-burmese={burmeseAttr(role, language === 'my')}
+            className={`text-[11px] uppercase tracking-[0.16em] ${
+              language === 'my' || containsBurmese(role) ? 'my-prose normal-case tracking-normal' : ''
+            }`}
+            style={{ color: palette.accent }}
+          >
             {role}
           </p>
         )}
         {bio && (
           <p
-            className={`text-xs leading-relaxed pt-1 max-w-xs mx-auto ${language === 'my' ? 'my-prose' : ''}`}
+            data-burmese={burmeseAttr(bio, language === 'my')}
+            className={`text-xs leading-relaxed pt-1 max-w-xs mx-auto ${language === 'my' || containsBurmese(bio) ? 'my-prose' : ''}`}
             style={{ color: palette.muted }}
           >
             {bio}

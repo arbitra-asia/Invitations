@@ -1,6 +1,6 @@
 import type { EventType, InvitationDoc, LocalizedContent } from '../types/invitation';
 import { defaultSectionsFor, eventTypeOf, invitationLabel } from './eventCopy';
-import { computePostEventExpiryIso, isReservedSlug } from './retention';
+import { computePostEventExpiryIso, isReservedSlug, yangonDateKey, YANGON_OFFSET } from './retention';
 
 const WEEKDAYS_MY = ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'];
 const MONTHS_MY = [
@@ -85,14 +85,14 @@ function emptyCopy(language: 'en' | 'my'): LocalizedContent {
 }
 
 export function createBlankDraft(): InvitationDoc {
-  const soon = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
-  soon.setHours(9, 0, 0, 0);
+  const now = Date.now();
+  const eventDay = yangonDateKey(now + 90 * 24 * 60 * 60 * 1000);
   const initialEvents = [
     {
       id: 'ev-1',
       titleEn: SCHEDULES.wedding.en,
       titleMy: SCHEDULES.wedding.my,
-      dateTimeIso: soon.toISOString(),
+      dateTimeIso: `${eventDay}T09:00:00${YANGON_OFFSET}`,
       timeLabelEn: '9:00 AM',
       timeLabelMy: 'နံနက် ၉:၀၀',
       venueEn: '',
@@ -125,7 +125,7 @@ export function createBlankDraft(): InvitationDoc {
     musicConfig: { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
     videoConfig: { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
     rsvpConfig: {
-      deadlineIso: new Date(soon.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      deadlineIso: yangonDateKey(now + 83 * 24 * 60 * 60 * 1000),
       askMeal: false,
       askNotes: true,
       maxPartySize: 4,
@@ -170,15 +170,17 @@ export function applyOccasion(invitation: InvitationDoc, eventType: EventType): 
 export function formatDateLines(isoDate: string): { en: string; my: string } {
   const [year, month, day] = isoDate.split('-').map(Number);
   if (!year || !month || !day) return { en: '', my: '' };
-  const date = new Date(year, month - 1, day);
+  const date = new Date(`${isoDate}T12:00:00${YANGON_OFFSET}`);
   if (Number.isNaN(date.getTime())) return { en: '', my: '' };
   const en = date.toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'Asia/Yangon',
   });
-  const my = `${year} ခုနှစ်၊ ${MONTHS_MY[month - 1]}လ ${day} ရက် (${WEEKDAYS_MY[date.getDay()]}နေ့)`;
+  const yangonDay = new Date(date.getTime() + 390 * 60 * 1000).getUTCDay();
+  const my = `${year} ခုနှစ်၊ ${MONTHS_MY[month - 1]}လ ${day} ရက် (${WEEKDAYS_MY[yangonDay]}နေ့)`;
   return { en, my };
 }
 
@@ -195,7 +197,7 @@ export function applyWhen(
   const nextEvents = invitation.events.map((event, index) => {
     if (index !== 0) return event;
     const venueMy = !event.venueMy.trim() || event.venueMy === event.venueEn ? venue : event.venueMy;
-    const dateTimeIso = isoDate ? `${isoDate}T09:00:00` : event.dateTimeIso;
+    const dateTimeIso = isoDate ? `${isoDate}T09:00:00${YANGON_OFFSET}` : event.dateTimeIso;
     const addressEn = details?.address !== undefined ? details.address : event.addressEn;
     const addressMy =
       details?.address !== undefined

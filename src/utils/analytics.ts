@@ -1,5 +1,5 @@
-import { addDoc, collection, getDocs, limit, query, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { db, getAppCheckToken } from '../firebase';
 import type { AnalyticsEventType, PlanTier } from '../types/invitation';
 
 const SESSION_PREFIX = 'arbitra-analytics-';
@@ -10,14 +10,22 @@ export async function recordAnalyticsEvent(
 ): Promise<void> {
   try {
     if (sessionStorage.getItem(SESSION_PREFIX + type) === '1' && type === 'draft_started') return;
-    await addDoc(collection(db, 'analyticsEvents'), {
-      type,
-      ...(plan ? { plan } : {}),
-      createdAt: serverTimestamp(),
+    const appCheck = await getAppCheckToken();
+    const res = await fetch('/api/public', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(appCheck ? { 'X-Firebase-AppCheck': appCheck } : {}),
+      },
+      body: JSON.stringify({
+        action: 'analytics',
+        type,
+        ...(plan ? { plan } : {}),
+      }),
     });
-    if (type === 'draft_started') sessionStorage.setItem(SESSION_PREFIX + type, '1');
+    if (res.ok && type === 'draft_started') sessionStorage.setItem(SESSION_PREFIX + type, '1');
   } catch {
-    /* App Check or rules may not be deployed yet. The draft still works. */
+    /* Analytics are best-effort; the draft still works. */
   }
 }
 

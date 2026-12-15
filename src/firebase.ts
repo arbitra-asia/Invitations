@@ -1,5 +1,10 @@
 import { initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import {
+  type AppCheck,
+  getToken as getAppCheckSdkToken,
+  initializeAppCheck,
+  ReCaptchaV3Provider,
+} from 'firebase/app-check';
 import { getStorage } from 'firebase/storage';
 import {
   getAuth,
@@ -22,7 +27,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 
 const firestoreSettings = {
-  experimentalForceLongPolling: true,
+  experimentalAutoDetectLongPolling: true,
   ignoreUndefinedProperties: true,
 } as const;
 
@@ -45,14 +50,31 @@ export const googleProvider = new GoogleAuthProvider();
 
 const appCheckSiteKey =
   import.meta.env.VITE_APPCHECK_RECAPTCHA_SITE_KEY || firebaseConfig.recaptchaSiteKey || '';
+export const isAppCheckConfigured = Boolean(appCheckSiteKey);
+let appCheckInstance: AppCheck | null = null;
+
 if (typeof window !== 'undefined' && import.meta.env.VITE_APPCHECK_DEBUG === 'true') {
   (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
 }
-if (typeof window !== 'undefined' && appCheckSiteKey) {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(appCheckSiteKey),
-    isTokenAutoRefreshEnabled: true,
-  });
+if (typeof window !== 'undefined') {
+  if (appCheckSiteKey) {
+    appCheckInstance = initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } else {
+    console.warn('Firebase App Check site key is not configured (VITE_APPCHECK_RECAPTCHA_SITE_KEY).');
+  }
+}
+
+export async function getAppCheckToken(): Promise<string> {
+  if (!appCheckInstance) return '';
+  try {
+    const result = await getAppCheckSdkToken(appCheckInstance, false);
+    return result.token || '';
+  } catch {
+    return '';
+  }
 }
 
 export const ADMIN_EMAIL = 'arbitra.co@gmail.com';

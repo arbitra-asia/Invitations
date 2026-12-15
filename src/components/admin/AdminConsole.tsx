@@ -8,6 +8,7 @@ import {
   extendOrderExpiry,
   fetchAllAdminDesigns,
   fetchAllAdminOrders,
+  fetchInvitationById,
   findCoupleInvitations,
   provisionCoupleTenant,
   purgeExpiredInvitations,
@@ -20,7 +21,7 @@ import { userFacingError } from '../../utils/userFacingError';
 import { DesignBuilderTab } from './DesignBuilderTab';
 import { AdminQueue } from './AdminQueue';
 import { ConfirmModal } from '../ConfirmModal';
-import { getRetentionSummary, isTimestampExpired } from '../../utils/retention';
+import { getRetentionSummary, isTimestampExpired, yangonDateKey, yangonEndOfDayMs } from '../../utils/retention';
 
 interface AdminConsoleProps {
   user: User;
@@ -52,10 +53,9 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   const [priceMmk, setPriceMmk] = useState<number>(PLAN_DEFINITIONS.standard.priceMmk);
   const [designId, setDesignId] = useState<DesignId>('shwe-maroon');
   const [eventType, setEventType] = useState<EventType>('wedding');
-  const [expiresDate, setExpiresDate] = useState(() => {
-    const d = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 10);
-  });
+  const [expiresDate, setExpiresDate] = useState(() =>
+    yangonDateKey(Date.now() + 180 * 24 * 60 * 60 * 1000)
+  );
   const [creating, setCreating] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [purgingExpired, setPurgingExpired] = useState(false);
@@ -104,13 +104,14 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
     setNotice('');
     try {
       const customTemplate = customDesigns.find((d) => d.id === designId);
+      const expiresMs = yangonEndOfDayMs(expiresDate);
       await provisionCoupleTenant({
         slug,
         loginEmail,
         coupleName,
         plan,
         priceMmk,
-        expiresAtIso: new Date(expiresDate).toISOString(),
+        expiresAtIso: expiresMs ? new Date(expiresMs).toISOString() : new Date(expiresDate).toISOString(),
         designId,
         customDesignTemplate: customTemplate,
         eventType,
@@ -147,23 +148,33 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   };
 
   const handleDuplicate = async (ord: CommercialOrder) => {
-    const sourceInv = invitations.find((i) => i.id === ord.invitationId);
-    if (!sourceInv) return;
-    const nextSlug = `${ord.slug}-copy-${Math.random().toString(36).slice(2, 5)}`;
-    const customTemplate = customDesigns.find((d) => d.id === sourceInv.designId);
-    await provisionCoupleTenant({
-      slug: nextSlug,
-      loginEmail: ord.loginEmail,
-      coupleName: `${ord.coupleName} (Copy)`,
-      plan: ord.plan,
-      priceMmk: ord.priceMmk,
-      expiresAtIso: ord.expiresAt,
-      designId: sourceInv.designId,
-      customDesignTemplate: customTemplate,
-      templateSource: sourceInv,
-    });
-    setNotice(`Duplicated /${ord.slug} to /${nextSlug}`);
-    await loadData();
+    setNotice('');
+    try {
+      const sourceInv =
+        invitations.find((i) => i.id === ord.invitationId) ||
+        (await fetchInvitationById(ord.invitationId));
+      if (!sourceInv) {
+        setNotice(`Could not find source invitation for /${ord.slug} to duplicate.`);
+        return;
+      }
+      const nextSlug = `${ord.slug}-copy-${Math.random().toString(36).slice(2, 5)}`;
+      const customTemplate = customDesigns.find((d) => d.id === sourceInv.designId);
+      await provisionCoupleTenant({
+        slug: nextSlug,
+        loginEmail: ord.loginEmail,
+        coupleName: `${ord.coupleName} (Copy)`,
+        plan: ord.plan,
+        priceMmk: ord.priceMmk,
+        expiresAtIso: ord.expiresAt,
+        designId: sourceInv.designId,
+        customDesignTemplate: customTemplate,
+        templateSource: sourceInv,
+      });
+      setNotice(`Duplicated /${ord.slug} to /${nextSlug}`);
+      await loadData();
+    } catch (err) {
+      setNotice(userFacingError(err, `Failed to duplicate /${ord.slug}.`));
+    }
   };
 
   const filteredOrders = useMemo(() => {

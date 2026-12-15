@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Check, Copy, ExternalLink, X } from 'lucide-react';
 import {
   auth,
   createUserWithEmailAndPassword,
@@ -10,6 +10,8 @@ import {
   signOut,
 } from '../firebase';
 import { userFacingError } from '../utils/userFacingError';
+
+const IN_APP_UA = /FBAN|FBAV|FB_IAB|Messenger|Viber|Telegram|Line\/|Instagram|MicroMessenger|\bwv\b/i;
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -27,6 +29,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [offerSignIn, setOfferSignIn] = useState(false);
   const [info, setInfo] = useState('');
   const [awaitingVerify, setAwaitingVerify] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const isInAppBrowser = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    return IN_APP_UA.test(navigator.userAgent || '');
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -69,8 +77,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       setOfferSignIn(false);
       const rawCode =
         err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+      const rawMsg = err instanceof Error ? err.message : '';
       if (rawCode === 'auth/popup-blocked') {
         setError('Google sign-in pop-up was blocked by the browser. Allow pop-ups for this site or use Email & Password below.');
+      } else if (rawCode === 'auth/operation-not-supported-in-this-environment' || /disallowed_useragent/i.test(rawMsg)) {
+        setError('Google sign-in is blocked inside this in-app browser. Copy the link to open in Chrome/Safari or use Email & Password.');
       } else {
         setError(userFacingError(err, 'Google sign-in did not complete. Try again or use Email & Password below.'));
       }
@@ -233,20 +244,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleGoogle}
-          className="w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#1C1826] text-white text-sm font-semibold hover:bg-[#2F293F] transition-colors cursor-pointer disabled:opacity-50"
-        >
-          Continue with Google
-        </button>
+        {isInAppBrowser && (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-950 space-y-2">
+            <div className="flex items-start gap-2">
+              <ExternalLink className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+              <p className="leading-relaxed">
+                You are inside an in-app browser where Google sign-in is blocked. Use <strong>Email &amp; Password</strong> below, or open this link in Chrome or Safari.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+                setCopiedUrl(true);
+                window.setTimeout(() => setCopiedUrl(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-amber-950 cursor-pointer"
+            >
+              {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedUrl ? 'Link copied — open in Chrome or Safari' : 'Copy link to open in browser'}</span>
+            </button>
+          </div>
+        )}
 
-        <div className="my-5 flex items-center gap-3 text-xs text-[#5A5468]">
-          <span className="h-px flex-1 bg-black/10" />
-          <span>or Email &amp; Password</span>
-          <span className="h-px flex-1 bg-black/10" />
-        </div>
+        {!isInAppBrowser && (
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleGoogle}
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#1C1826] text-white text-sm font-semibold hover:bg-[#2F293F] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Continue with Google
+            </button>
+
+            <div className="my-5 flex items-center gap-3 text-xs text-[#5A5468]">
+              <span className="h-px flex-1 bg-black/10" />
+              <span>or Email &amp; Password</span>
+              <span className="h-px flex-1 bg-black/10" />
+            </div>
+          </>
+        )}
 
         <form onSubmit={handleEmailAuth} className="space-y-3.5">
           <div>
@@ -340,7 +378,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           <button
             type="submit"
             disabled={loading}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-black/15 bg-[#FAF8FC] text-[#1C1826] text-sm font-semibold hover:border-[#8C54A3]/45 transition-colors cursor-pointer disabled:opacity-50"
+            className={
+              isInAppBrowser
+                ? 'w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#1C1826] text-white text-sm font-semibold hover:bg-[#2F293F] transition-colors cursor-pointer disabled:opacity-50'
+                : 'w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-black/15 bg-[#FAF8FC] text-[#1C1826] text-sm font-semibold hover:border-[#8C54A3]/45 transition-colors cursor-pointer disabled:opacity-50'
+            }
           >
             {loading ? 'Please wait…' : mode === 'signin' ? 'Sign in with email' : 'Create account'}
           </button>

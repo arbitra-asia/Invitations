@@ -34,6 +34,7 @@ import { resolveEventCopy } from '../../utils/eventCopy';
 import { galleryPresentation, hasText, isStockGiftNote, sectionVisible, visibleText } from '../../utils/pageContent';
 import { sectionOrderIndex } from '../../utils/designPresentation';
 import { sanitizeHttpUrl } from '../../utils/safeUrl';
+import { parseYangonDateTime, yangonEndOfDayMs } from '../../utils/retention';
 import { EditorialPhoto } from './EditorialPhoto';
 import { SectionOrnamentDivider } from './Ornaments';
 
@@ -80,9 +81,13 @@ export const InvitationTopUtilityBar: React.FC<{
       if (audioRef.current) audioRef.current.pause();
       setPlaying(false);
     } else {
-      if (invitation.musicConfig?.mode === 'url' && invitation.musicConfig.audioUrl) {
-        if (!audioRef.current) {
-          audioRef.current = new Audio(invitation.musicConfig.audioUrl);
+      const safeAudioUrl =
+        invitation.musicConfig?.mode === 'url'
+          ? sanitizeHttpUrl(invitation.musicConfig.audioUrl)
+          : '';
+      if (safeAudioUrl) {
+        if (!audioRef.current || audioRef.current.src !== safeAudioUrl) {
+          audioRef.current = new Audio(safeAudioUrl);
           audioRef.current.loop = true;
         }
         audioRef.current.play().catch(() => startGentleChime());
@@ -220,27 +225,59 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   const tileSurface = getGlassTileStyle(palette);
 
   // Countdown timer
-  const targetTimestamp = useMemo(() => {
-    const firstEvent = invitation.events[0]?.dateTimeIso;
-    const t = firstEvent ? new Date(firstEvent).getTime() : Date.now() + 30 * 86400000;
-    return Number.isNaN(t) ? Date.now() + 30 * 86400000 : t;
+  const eventTimestamps = useMemo(() => {
+    return (invitation.events || [])
+      .map((ev) => parseYangonDateTime(ev?.dateTimeIso)?.getTime() ?? null)
+      .filter((ms): ms is number => ms !== null)
+      .sort((a, b) => a - b);
   }, [invitation.events]);
 
-  const [countdown, setCountdown] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
+  const [countdownState, setCountdownState] = useState<{
+    phase: 'none' | 'upcoming' | 'in_progress' | 'concluded';
+    days: number;
+    hours: number;
+    mins: number;
+    secs: number;
+  }>({ phase: 'none', days: 0, hours: 0, mins: 0, secs: 0 });
+
   useEffect(() => {
+    if (eventTimestamps.length === 0) {
+      setCountdownState({ phase: 'none', days: 0, hours: 0, mins: 0, secs: 0 });
+      return;
+    }
+    const firstMs = eventTimestamps[0];
+    const lastMs = eventTimestamps[eventTimestamps.length - 1];
+    const concludedAtMs = lastMs + 6 * 3600000;
+
     const update = () => {
-      const diff = Math.max(0, targetTimestamp - Date.now());
-      setCountdown({
-        days: Math.floor(diff / 86400000),
-        hours: Math.floor((diff / 3600000) % 24),
-        mins: Math.floor((diff / 60000) % 60),
-        secs: Math.floor((diff / 1000) % 60),
-      });
+      const now = Date.now();
+      const nextUpcomingMs = eventTimestamps.find((ms) => ms > now);
+      if (now < firstMs) {
+        const diff = firstMs - now;
+        setCountdownState({
+          phase: 'upcoming',
+          days: Math.floor(diff / 86400000),
+          hours: Math.floor((diff / 3600000) % 24),
+          mins: Math.floor((diff / 60000) % 60),
+          secs: Math.floor((diff / 1000) % 60),
+        });
+      } else if (now <= concludedAtMs) {
+        const diff = nextUpcomingMs ? nextUpcomingMs - now : 0;
+        setCountdownState({
+          phase: 'in_progress',
+          days: Math.floor(diff / 86400000),
+          hours: Math.floor((diff / 3600000) % 24),
+          mins: Math.floor((diff / 60000) % 60),
+          secs: Math.floor((diff / 1000) % 60),
+        });
+      } else {
+        setCountdownState({ phase: 'concluded', days: 0, hours: 0, mins: 0, secs: 0 });
+      }
     };
     update();
     const id = window.setInterval(update, 1000);
     return () => window.clearInterval(id);
-  }, [targetTimestamp]);
+  }, [eventTimestamps]);
 
   // Event group filter
   const [showAllEvents, setShowAllEvents] = useState(false);
@@ -347,22 +384,46 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   };
 
   // RSVP state
+  const rsvpStorageKey = `arbitra-rsvp-${invitation.id}-${matchedGuest?.guestCode || 'open'}`;
+  const storedRsvp = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem(rsvpStorageKey);
+      return raw ? (JSON.parse(raw) as { guestName?: string; phone?: string; attending?: boolean; seats?: number; mealChoice?: string; notes?: string }) : null;
+    } catch {
+      return null;
+    }
+  }, [rsvpStorageKey]);
+  const hasMatchedResponse = Boolean(matchedGuest && matchedGuest.rsvpStatus !== 'pending');
   const maxParty = matchedGuest?.maxSeats || invitation.rsvpConfig.maxPartySize || 5;
-  const [rsvpName, setRsvpName] = useState(matchedGuest?.name || '');
-  const [rsvpPhone, setRsvpPhone] = useState('');
-  const [rsvpAttending, setRsvpAttending] = useState(true);
-  const [rsvpSeats, setRsvpSeats] = useState(Math.min(2, maxParty));
-  const [rsvpMeal, setRsvpMeal] = useState('Standard');
-  const [rsvpNotes, setRsvpNotes] = useState('');
+  const [rsvpName, setRsvpName] = useState(storedRsvp?.guestName || matchedGuest?.name || '');
+  const [rsvpPhone, setRsvpPhone] = useState(storedRsvp?.phone || '');
+  const [rsvpAttending, setRsvpAttending] = useState(
+    storedRsvp?.attending !== undefined
+      ? Boolean(storedRsvp.attending)
+      : matchedGuest?.rsvpStatus === 'declined'
+        ? false
+        : true
+  );
+  const [rsvpSeats, setRsvpSeats] = useState(
+    storedRsvp?.seats ? Math.min(maxParty, Math.max(1, storedRsvp.seats)) : Math.min(2, maxParty)
+  );
+  const [rsvpMeal, setRsvpMeal] = useState(storedRsvp?.mealChoice || 'Standard');
+  const [rsvpNotes, setRsvpNotes] = useState(storedRsvp?.notes || '');
   const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
-  const [rsvpSuccess, setRsvpSuccess] = useState(false);
+  const [rsvpSuccess, setRsvpSuccess] = useState(Boolean(storedRsvp || hasMatchedResponse));
   const [rsvpError, setRsvpError] = useState('');
 
+  useEffect(() => {
+    if (matchedGuest && matchedGuest.rsvpStatus !== 'pending' && !storedRsvp) {
+      setRsvpSuccess(true);
+      setRsvpAttending(matchedGuest.rsvpStatus !== 'declined');
+      if (matchedGuest.name && !rsvpName) setRsvpName(matchedGuest.name);
+    }
+  }, [matchedGuest, rsvpName, storedRsvp]);
+
   const deadlinePassed = useMemo(() => {
-    if (!invitation.rsvpConfig.deadlineIso) return false;
-    const d = new Date(invitation.rsvpConfig.deadlineIso);
-    if (Number.isNaN(d.getTime())) return false;
-    return Date.now() > d.getTime() + 86400000;
+    const endMs = yangonEndOfDayMs(invitation.rsvpConfig.deadlineIso);
+    return endMs !== null && Date.now() > endMs;
   }, [invitation.rsvpConfig.deadlineIso]);
 
   const handleRsvpSubmit = async (e: React.FormEvent) => {
@@ -374,16 +435,22 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
     setRsvpSubmitting(true);
     setRsvpError('');
     try {
+      const payload = {
+        guestName: rsvpName,
+        phone: rsvpPhone,
+        attending: rsvpAttending,
+        seats: rsvpAttending ? rsvpSeats : 0,
+        mealChoice: invitation.rsvpConfig.askMeal ? rsvpMeal : '',
+        notes: invitation.rsvpConfig.askNotes ? rsvpNotes : '',
+        guestCode: matchedGuest?.guestCode || '',
+      };
       if (!isDemoMode) {
-        await submitGuestRsvp(invitation.id, invitation.ownerUid, {
-          guestName: rsvpName,
-          phone: rsvpPhone,
-          attending: rsvpAttending,
-          seats: rsvpAttending ? rsvpSeats : 0,
-          mealChoice: invitation.rsvpConfig.askMeal ? rsvpMeal : '',
-          notes: invitation.rsvpConfig.askNotes ? rsvpNotes : '',
-          guestCode: matchedGuest?.guestCode || '',
-        });
+        await submitGuestRsvp(invitation.id, invitation.ownerUid, payload);
+      }
+      try {
+        window.localStorage.setItem(rsvpStorageKey, JSON.stringify(payload));
+      } catch {
+        // Ignore storage quota errors
       }
       setRsvpSuccess(true);
     } catch {
@@ -442,32 +509,49 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       )}
 
       {/* Countdown */}
-      {sectionVisible(vis.countdown, hasText(c.weddingDateLabel), surface) && (
+      {countdownState.phase !== 'none' && sectionVisible(vis.countdown, eventTimestamps.length > 0, surface) && (
         <section className="text-center pt-2" style={ord('countdown')}>
           <p className="text-xs uppercase tracking-[0.22em]" style={{ color: palette.muted }}>
             {copy.countdownHeading}
           </p>
-          <div className="mt-5 grid grid-cols-4 gap-2.5 sm:gap-3 max-w-md mx-auto">
-            {[
-              { val: countdown.days, label: language === 'my' ? 'ရက်' : 'Days' },
-              { val: countdown.hours, label: language === 'my' ? 'နာရီ' : 'Hours' },
-              { val: countdown.mins, label: language === 'my' ? 'မိနစ်' : 'Mins' },
-              { val: countdown.secs, label: language === 'my' ? 'စက္ကန့်' : 'Secs' },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="invite-tile border py-4 px-2 rounded-md"
-                style={tileSurface}
-              >
-                <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: palette.accent }}>
-                  {String(item.val).padStart(2, '0')}
+          {countdownState.phase === 'upcoming' ? (
+            <div className="mt-5 grid grid-cols-4 gap-2.5 sm:gap-3 max-w-md mx-auto">
+              {[
+                { val: countdownState.days, label: language === 'my' ? 'ရက်' : 'Days' },
+                { val: countdownState.hours, label: language === 'my' ? 'နာရီ' : 'Hours' },
+                { val: countdownState.mins, label: language === 'my' ? 'မိနစ်' : 'Mins' },
+                { val: countdownState.secs, label: language === 'my' ? 'စက္ကန့်' : 'Secs' },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="invite-tile border py-4 px-2 rounded-md"
+                  style={tileSurface}
+                >
+                  <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: palette.accent }}>
+                    {String(item.val).padStart(2, '0')}
+                  </div>
+                  <div className="mt-1 text-[11px] uppercase tracking-wider" style={{ color: palette.muted }}>
+                    {item.label}
+                  </div>
                 </div>
-                <div className="mt-1 text-[11px] uppercase tracking-wider" style={{ color: palette.muted }}>
-                  {item.label}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              className="mt-5 max-w-md mx-auto invite-tile border py-4 px-5 rounded-md"
+              style={tileSurface}
+            >
+              <p className={`text-base sm:text-lg font-semibold ${language === 'my' ? 'my-prose' : ''}`} style={{ color: palette.accent }}>
+                {countdownState.phase === 'in_progress'
+                  ? language === 'my'
+                    ? 'အခမ်းအနား ကျင်းပနေပါသည်'
+                    : 'Celebration in Progress'
+                  : language === 'my'
+                    ? 'အခမ်းအနား အောင်မြင်စွာ ပြီးဆုံးခဲ့ပါပြီ'
+                    : 'Celebration Concluded'}
+              </p>
+            </div>
+          )}
         </section>
       )}
 
@@ -548,7 +632,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             )}
             <button
               type="button"
-              onClick={() => downloadEventsIcs(resolveEventCopy(invitation, 'en').headline, visibleEvents)}
+              onClick={() => downloadEventsIcs(resolveEventCopy(invitation, 'en').headline, visibleEvents, invitation.slug)}
               className="min-h-[40px] px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer border transition-opacity hover:opacity-80"
               style={{
                 borderColor: hexToRgba(palette.accent, 0.4),
@@ -1132,12 +1216,22 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             <p className="text-sm" style={{ color: palette.muted }}>
               {rsvpAttending
                 ? language === 'my'
-                  ? `${rsvpName} (${rsvpSeats} ဦး) အား ကြိုဆိုရန် မျှော်လင့်နေပါသည်။`
-                  : `We look forward to celebrating with ${rsvpName} (${rsvpSeats} seat${rsvpSeats === 1 ? '' : 's'}).`
+                  ? `${rsvpName || matchedGuest?.name || ''} (${rsvpSeats} ဦး) အား ကြိုဆိုရန် မျှော်လင့်နေပါသည်။`
+                  : `We look forward to celebrating with ${rsvpName || matchedGuest?.name || 'you'} (${rsvpSeats} seat${rsvpSeats === 1 ? '' : 's'}).`
                 : language === 'my'
                   ? 'အကြောင်းကြားပေးသည့်အတွက် ကျေးဇူးတင်ရှိပါသည်။'
                   : 'We appreciate you letting us know and will miss you on our special day.'}
             </p>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setRsvpSuccess(false)}
+                className="min-h-[38px] px-4 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
+                style={{ borderColor: hexToRgba(palette.accent, 0.4), color: palette.accent }}
+              >
+                {language === 'my' ? 'အချက်အလက် ပြန်ပြင်ရန်' : 'Update RSVP'}
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleRsvpSubmit} className="space-y-4">

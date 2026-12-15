@@ -219,14 +219,30 @@
   font-family: 'Manrope', 'Noto Sans Myanmar', sans-serif;
 }
 
-/* Burmese script vertical diacritic safety */
+/* Burmese script vertical diacritic & glyph-shaping safety */
 .my-prose {
   font-family: 'Noto Sans Myanmar', 'Noto Serif Myanmar', sans-serif;
   line-height: 1.85;
+  letter-spacing: normal !important;
+  text-transform: none !important;
 }
 
 .my-heading {
   line-height: 1.45;
+}
+
+[lang='my'] h1,
+[lang='my'] h2,
+[lang='my'] h3,
+[lang='my'] p,
+[lang='my'] span,
+[lang='my'] a,
+[lang='my'] button,
+[lang='my'] label,
+[data-burmese='true'],
+[data-burmese='true'] * {
+  letter-spacing: normal !important;
+  text-transform: none !important;
 }
 
 .tabular-nums {

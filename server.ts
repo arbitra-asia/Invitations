@@ -4,13 +4,16 @@ import path from 'path';
 import express from 'express';
 import translateHandler from './api/translate.ts';
 import ogHandler from './api/og.ts';
+import publicHandler from './api/public.ts';
+import icsHandler from './api/ics.ts';
 
-const BOT_UA = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|TelegramBot|Slackbot/i;
+const BOT_UA = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|Telegram|Discordbot|LinkedInBot|facebookcatalog|Line|Slackbot/i;
 const SKIP_OG_PREFIXES = ['/api', '/assets'];
-const SKIP_OG_PATHS = new Set(['/', '/create', '/dashboard', '/admin']);
+const SKIP_OG_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies']);
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
   const rootDir = import.meta.dirname;
@@ -22,9 +25,17 @@ async function startServer() {
     await translateHandler(req, res);
   });
 
+  app.all('/api/public', async (req, res) => {
+    await publicHandler(req, res);
+  });
+
+  app.get('/api/ics', async (req, res) => {
+    await icsHandler(req, res);
+  });
+
   app.get('/api/og', async (req, res) => {
     const queryPath = typeof req.query.path === 'string' ? req.query.path : '/';
-    await ogHandler({ query: { path: queryPath } }, res);
+    await ogHandler({ query: { path: queryPath }, headers: req.headers }, res);
   });
 
   app.use(async (req, res, next) => {
@@ -37,7 +48,7 @@ async function startServer() {
     ) {
       return next();
     }
-    await ogHandler({ query: { path: req.path } }, res);
+    await ogHandler({ query: { path: req.path }, headers: req.headers }, res);
   });
 
   if (!isProd) {

@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { ADMIN_EMAIL, auth, db, sendEmailVerification, signOut, testConnection } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LandingPage } from './components/LandingPage';
-import { AuthModal } from './components/AuthModal';
-import { CoupleStudio } from './components/dashboard/CoupleStudio';
-import { AdminConsole } from './components/admin/AdminConsole';
-import { GuestInvitationView } from './components/invitations/GuestInvitationView';
-import { DraftStudio } from './components/draft/DraftStudio';
-import { LegalPage } from './components/legal/LegalPage';
 import { CookieConsentBanner } from './components/legal/CookieConsentBanner';
 import { userFacingError } from './utils/userFacingError';
+
+const LandingPage = lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
+const CoupleStudio = lazy(() => import('./components/dashboard/CoupleStudio').then((m) => ({ default: m.CoupleStudio })));
+const AdminConsole = lazy(() => import('./components/admin/AdminConsole').then((m) => ({ default: m.AdminConsole })));
+const GuestInvitationView = lazy(() =>
+  import('./components/invitations/GuestInvitationView').then((m) => ({ default: m.GuestInvitationView }))
+);
+const DraftStudio = lazy(() => import('./components/draft/DraftStudio').then((m) => ({ default: m.DraftStudio })));
+const LegalPage = lazy(() => import('./components/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
+const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 
 function parseLocation(): { pathname: string; guestCode: string; invId: string; designOverride: string; startNew: boolean } {
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -322,19 +325,31 @@ export default function App() {
           </span>
         </div>
       )}
-      {content}
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[#FAF8FC] flex items-center justify-center text-sm text-[#5A5468]">
+            Loading…
+          </div>
+        }
+      >
+        {content}
+      </Suspense>
       <CookieConsentBanner isGuestInvitationRoute={isGuestInvitationRoute} onNavigate={navigate} />
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onNavigate={navigate}
-        onSuccess={async () => {
-          const { isAdmin: adminNow } = await refreshAuthUser();
-          if (pathname === '/') {
-            navigate(adminNow ? '/admin' : '/dashboard');
-          }
-        }}
-      />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            onNavigate={navigate}
+            onSuccess={async () => {
+              const { isAdmin: adminNow } = await refreshAuthUser();
+              if (pathname === '/') {
+                navigate(adminNow ? '/admin' : '/dashboard');
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </ErrorBoundary>
   );
 }

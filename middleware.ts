@@ -1,4 +1,5 @@
-const BOT = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|TelegramBot|Slackbot/i;
+const BOT = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|Telegram|Discordbot|LinkedInBot|facebookcatalog|Line|Slackbot/i;
+const SKIP_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies']);
 
 export default async function middleware(request: Request) {
   const userAgent = request.headers.get('user-agent') || '';
@@ -7,14 +8,16 @@ export default async function middleware(request: Request) {
   if (
     url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/assets') ||
-    url.pathname === '/' ||
-    url.pathname === '/create' ||
-    url.pathname === '/dashboard' ||
-    url.pathname === '/admin'
+    SKIP_PATHS.has(url.pathname)
   ) {
     return;
   }
   const og = new URL('/api/og', url.origin);
   og.searchParams.set('path', url.pathname);
-  return fetch(og.toString());
+  return fetch(og.toString(), {
+    headers: {
+      'x-forwarded-host': url.host,
+      'x-forwarded-proto': url.protocol.replace(':', ''),
+    },
+  });
 }

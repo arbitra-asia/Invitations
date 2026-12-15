@@ -5,6 +5,41 @@ export const POST_EVENT_RETENTION_MAX_DAYS = 20;
 export const POST_EVENT_RETENTION_DAYS = 18;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const YANGON_OFFSET = '+06:30';
+const YANGON_OFFSET_MS = 390 * 60 * 1000;
+
+/** Parses an ISO date or datetime string, treating timezone-naive strings as Asia/Yangon (+06:30). */
+export function parseYangonDateTime(raw: string | undefined): Date | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const d = new Date(`${trimmed}T09:00:00${YANGON_OFFSET}`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const normalized = hasTz ? trimmed : `${trimmed}${YANGON_OFFSET}`;
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Returns 23:59:59.999 +06:30 in epoch milliseconds for a YYYY-MM-DD (or ISO) string. */
+export function yangonEndOfDayMs(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const dateMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (!dateMatch) {
+    const d = parseYangonDateTime(trimmed);
+    return d ? d.getTime() : null;
+  }
+  const d = new Date(`${dateMatch[1]}T23:59:59.999${YANGON_OFFSET}`);
+  return Number.isNaN(d.getTime()) ? null : d.getTime();
+}
+
+/** Returns YYYY-MM-DD calendar date in Asia/Yangon for an epoch timestamp. */
+export function yangonDateKey(ms = Date.now()): string {
+  return new Date(ms + YANGON_OFFSET_MS).toISOString().slice(0, 10);
+}
 
 /** Top-level app and legal routes that cannot be claimed as an invitation slug. */
 export const RESERVED_ROUTES = new Set<string>([
@@ -44,9 +79,9 @@ export function isReservedSlug(rawSlug: string): boolean {
 export function latestEventDate(events: Array<Pick<WeddingEvent, 'dateTimeIso'>>): Date | null {
   let latestMs: number | null = null;
   for (const ev of events || []) {
-    if (!ev?.dateTimeIso) continue;
-    const ms = new Date(ev.dateTimeIso).getTime();
-    if (Number.isNaN(ms)) continue;
+    const parsed = parseYangonDateTime(ev?.dateTimeIso);
+    if (!parsed) continue;
+    const ms = parsed.getTime();
     if (latestMs === null || ms > latestMs) {
       latestMs = ms;
     }
@@ -103,6 +138,7 @@ export function formatRetentionDate(date: Date): string {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Yangon',
   });
 }
 

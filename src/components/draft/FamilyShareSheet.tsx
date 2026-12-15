@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { messengerShareUrl, shareMessage, viberShareUrl, whatsAppShareUrl } from '../../utils/shareLinks';
+import { messengerShareUrl, shareMessage, triggerViberShareWithFallback, whatsAppShareUrl } from '../../utils/shareLinks';
 
 interface FamilyShareSheetProps {
   url: string;
@@ -8,6 +8,7 @@ interface FamilyShareSheetProps {
 
 export const FamilyShareSheet: React.FC<FamilyShareSheetProps> = ({ url, names }) => {
   const [copied, setCopied] = useState(false);
+  const [viberNote, setViberNote] = useState('');
   if (!url) return null;
   const text = shareMessage(names, url, true);
 
@@ -37,9 +38,18 @@ export const FamilyShareSheet: React.FC<FamilyShareSheetProps> = ({ url, names }
         </button>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <a className={shareClass} href={viberShareUrl(text)}>
+        <button
+          type="button"
+          className={shareClass}
+          onClick={() =>
+            triggerViberShareWithFallback(text, url, () => {
+              setViberNote('Viber not detected — link copied to clipboard.');
+              window.setTimeout(() => setViberNote(''), 3500);
+            })
+          }
+        >
           Viber
-        </a>
+        </button>
         <a className={shareClass} href={messengerShareUrl(url)} target="_blank" rel="noreferrer">
           Messenger
         </a>
@@ -47,6 +57,7 @@ export const FamilyShareSheet: React.FC<FamilyShareSheetProps> = ({ url, names }
           WhatsApp
         </a>
       </div>
+      {viberNote && <p className="text-xs text-[#8C54A3]">{viberNote}</p>}
     </div>
   );
 };

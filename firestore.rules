@@ -115,6 +115,17 @@ service cloud.firestore {
       );
     }
 
+    function isPubliclyAccessible(invData) {
+      return invData.status == 'active' &&
+        invData.expiresAt is timestamp &&
+        request.time <= invData.expiresAt;
+    }
+
+    function isInvitationLive(invitationId) {
+      return exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
+        isPubliclyAccessible(get(/databases/$(database)/documents/invitations/$(invitationId)).data);
+    }
+
     // --- Validation Blueprints ---
     function isValidAdminUser(data) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
@@ -374,10 +385,10 @@ service cloud.firestore {
       allow create: if isValidSlug(slug) && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time && (
         isAdmin() || (
           isVerified() &&
-          incoming().status == 'active' &&
+          incoming().status == 'pending_approval' &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.slug == slug &&
-          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'pending_approval'
         )
       );
       allow update: if isValidSlug(slug) && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time && (
@@ -387,10 +398,10 @@ service cloud.firestore {
             existing().status == 'reserved' ||
             existing().expiresAt < request.time
           ) &&
-          incoming().status == 'active' &&
+          incoming().status == 'pending_approval' &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.slug == slug &&
-          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
+          getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'pending_approval'
         ) || (
           isVerified() &&
           existing().status == 'active' &&
@@ -450,7 +461,7 @@ service cloud.firestore {
 
     match /invitations/{invitationId} {
       allow get: if isValidId(invitationId) && (
-        existing().status == 'active' ||
+        isPubliclyAccessible(existing()) ||
         isInvitationOwnerByDoc(existing()) ||
         isAdmin() ||
         (
@@ -469,8 +480,8 @@ service cloud.firestore {
             isVerified() &&
             isPlanCompliant(incoming()) &&
             incoming().ownerUid == request.auth.uid &&
-            incoming().status == 'active' &&
-            incoming().billingState == 'paywall_gap' &&
+            incoming().status == 'pending_approval' &&
+            incoming().billingState == 'unpaid' &&
             incoming().verifiedBadge == false &&
             incoming().needsReview == false
           )
@@ -524,7 +535,11 @@ service cloud.firestore {
       match /guests/{guestId} {
         // Public get is limited to a single guest doc (personalized ?g= links).
         // Public list of the full roster is disabled (Find Your Table removed).
-        allow get: if isValidId(invitationId) && isValidId(guestId);
+        allow get: if isValidId(invitationId) && isValidId(guestId) && (
+          isInvitationLive(invitationId) ||
+          isAdmin() ||
+          isInvitationOwner(invitationId)
+        );
         allow list: if isValidId(invitationId) && isVerified() && (
           resource.data.ownerUid == request.auth.uid ||
           request.auth.token.email == 'arbitra.co@gmail.com' ||
@@ -534,17 +549,26 @@ service cloud.firestore {
           isValidGuest(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          (isAdmin() || isInvitationOwner(invitationId));
-        allow update: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
+          (isAdmin() || (isInvitationOwner(invitationId) && incoming().guestCode.size() >= 12));
+        allow update: if isValidId(invitationId) && isValidId(guestId) &&
           isValidGuest(incoming()) &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          incoming().ownerUid == existing().ownerUid &&
-          (isAdmin() || isInvitationOwner(invitationId)) &&
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'guestCode', 'name', 'maxSeats', 'group', 'tableNumber',
-            'seatLabel', 'rsvpStatus', 'publicTableLookup', 'updatedAt'
-          ]);
+          incoming().ownerUid == existing().ownerUid && (
+            (
+              isVerified() &&
+              (isAdmin() || isInvitationOwner(invitationId)) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'guestCode', 'name', 'maxSeats', 'group', 'tableNumber',
+                'seatLabel', 'rsvpStatus', 'publicTableLookup', 'updatedAt'
+              ])
+            ) || (
+              hasAppCheck() &&
+              isInvitationLive(invitationId) &&
+              incoming().rsvpStatus in ['attending', 'declined'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['rsvpStatus', 'updatedAt'])
+            )
+          );
         allow delete: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
           (isAdmin() || isInvitationOwner(invitationId));
       }
@@ -565,7 +589,13 @@ service cloud.firestore {
           get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'active' &&
           request.time <= get(/databases/$(database)/documents/invitations/$(invitationId)).data.expiresAt &&
           incoming().ownerUid == get(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid;
-        allow update: if false;
+        allow update: if isValidId(invitationId) && isValidId(rsvpId) &&
+          hasAppCheck() &&
+          isValidRsvp(incoming()) &&
+          incoming().createdAt == request.time &&
+          rsvpId.matches('^rsvp_(g|p)_[a-zA-Z0-9_\\-]+$') &&
+          isInvitationLive(invitationId) &&
+          incoming().ownerUid == existing().ownerUid;
         allow delete: if isValidId(invitationId) && isValidId(rsvpId) && isVerified() && (
           existing().ownerUid == request.auth.uid || isAdmin()
         );
@@ -573,11 +603,11 @@ service cloud.firestore {
 
       match /wishes/{wishId} {
         allow get: if isValidId(invitationId) && isValidId(wishId) && (
-          existing().approved == true ||
+          (existing().approved == true && isInvitationLive(invitationId)) ||
           (isVerified() && (existing().ownerUid == request.auth.uid || isAdmin()))
         );
         allow list: if isValidId(invitationId) && (
-          resource.data.approved == true ||
+          (resource.data.approved == true && isInvitationLive(invitationId)) ||
           (isVerified() && (
             resource.data.ownerUid == request.auth.uid ||
             request.auth.token.email == 'arbitra.co@gmail.com'
@@ -611,8 +641,19 @@ service cloud.firestore {
       }
 
       match /media/{mediaId} {
-        allow get: if isValidId(invitationId) && isValidId(mediaId);
-        allow list: if isValidId(invitationId);
+        allow get: if isValidId(invitationId) && isValidId(mediaId) && (
+          isInvitationLive(invitationId) ||
+          isAdmin() ||
+          isInvitationOwner(invitationId)
+        );
+        allow list: if isValidId(invitationId) && (
+          isInvitationLive(invitationId) ||
+          (isVerified() && (
+            resource.data.ownerUid == request.auth.uid ||
+            request.auth.token.email == 'arbitra.co@gmail.com' ||
+            isAdmin()
+          ))
+        );
         allow create: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
           isValidMedia(incoming()) &&
           incoming().createdAt == request.time &&
@@ -663,14 +704,21 @@ service cloud.firestore {
           isAdmin() || (
             isVerified() &&
             incoming().paid == false &&
-            incoming().billingState == 'paywall_gap' &&
+            incoming().billingState in ['unpaid', 'paywall_gap'] &&
             incoming().loginEmail == request.auth.token.email &&
             getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid
           )
         );
       allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
-      allow delete: if isValidId(orderId) && isAdmin();
+      allow delete: if isValidId(orderId) && (
+        isAdmin() || (
+          isVerified() &&
+          existing().paid == false &&
+          existing().loginEmail == request.auth.token.email &&
+          isInvitationOwner(existing().invitationId)
+        )
+      );
     }
 
     match /designs/{designId} {
@@ -698,16 +746,21 @@ service cloud.firestore {
         incoming().slugLabel is string && incoming().slugLabel.size() <= 80 &&
         incoming().designId is string && incoming().designId.size() <= 80 &&
         incoming().paletteId is string && incoming().paletteId.size() <= 64 &&
-        incoming().content is map &&
+        (!('customAccentColor' in incoming()) || (incoming().customAccentColor is string && incoming().customAccentColor.size() <= 16)) &&
+        incoming().content is map && incoming().content.keys().hasOnly(['en', 'my']) &&
+        incoming().content.en is map && incoming().content.en.size() <= 35 &&
+        incoming().content.my is map && incoming().content.my.size() <= 35 &&
         incoming().events is list && incoming().events.size() <= 6 &&
-        incoming().visibleSections is map &&
+        incoming().visibleSections is map && incoming().visibleSections.size() <= 16 &&
+        (!('giftAccounts' in incoming()) || (incoming().giftAccounts is list && incoming().giftAccounts.size() <= 6)) &&
+        (!('eventType' in incoming()) || incoming().eventType in ['wedding', 'birthday', 'party', 'corporate', 'general']) &&
         incoming().createdAt == request.time &&
         incoming().expiresAt is timestamp &&
         incoming().expiresAt > request.time &&
         incoming().expiresAt < request.time + duration.value(8, 'd') &&
         (!('coverDataUrl' in incoming()) || (incoming().coverDataUrl is string && incoming().coverDataUrl.size() <= 80000)) &&
         (!('plan' in incoming()) || incoming().plan in ['basic', 'standard', 'premium']) &&
-        (!('customSurfaceColors' in incoming()) || incoming().customSurfaceColors is map) &&
+        (!('customSurfaceColors' in incoming()) || (incoming().customSurfaceColors is map && incoming().customSurfaceColors.keys().hasOnly(['bg', 'surface', 'text']))) &&
         (!('displayFont' in incoming()) || incoming().displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant']) &&
         (!('heroStyle' in incoming()) || incoming().heroStyle in ['centered', 'split', 'overlay', 'stacked']);
       allow update, delete: if false;
@@ -715,7 +768,7 @@ service cloud.firestore {
 
     match /analyticsEvents/{eventId} {
       allow get, list: if isAdmin();
-      allow create: if hasAppCheck() &&
+      allow create: if isValidId(eventId) && hasAppCheck() &&
         incoming().keys().hasAll(['type', 'createdAt']) &&
         incoming().keys().hasOnly(['type', 'plan', 'createdAt']) &&
         incoming().type in ['draft_started', 'preview_shared', 'claim_submitted'] &&

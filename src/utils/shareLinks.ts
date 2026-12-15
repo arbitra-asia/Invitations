@@ -20,3 +20,32 @@ export function messengerShareUrl(url: string): string {
 export function whatsAppShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+export function triggerViberShareWithFallback(
+  text: string,
+  fallbackUrl: string,
+  onCopiedFallback: () => void
+): void {
+  let appOpened = false;
+  const markOpened = () => {
+    if (document.hidden) appOpened = true;
+  };
+  document.addEventListener('visibilitychange', markOpened);
+  window.addEventListener('blur', () => {
+    appOpened = true;
+  }, { once: true });
+
+  try {
+    window.location.assign(viberShareUrl(text));
+  } catch {
+    appOpened = false;
+  }
+
+  window.setTimeout(() => {
+    document.removeEventListener('visibilitychange', markOpened);
+    if (!appOpened) {
+      navigator.clipboard?.writeText(text || fallbackUrl).catch(() => undefined);
+      onCopiedFallback();
+    }
+  }, 800);
+}

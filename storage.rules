@@ -6,18 +6,46 @@ service firebase.storage {
         return firestore.get(/databases/ai-studio-invitations-1cfb02b3-8488-4c34-894f-17a67eec8696/documents/invitations/$(invitationId));
       }
 
-      allow read: if invitation().data.status == 'active' ||
+      function isVerified() {
+        return request.auth != null && request.auth.token.email_verified == true;
+      }
+
+      function isAdmin() {
+        return isVerified() && (
+          request.auth.token.email == 'arbitra.co@gmail.com' ||
+          firestore.exists(/databases/ai-studio-invitations-1cfb02b3-8488-4c34-894f-17a67eec8696/documents/admins/$(request.auth.uid))
+        );
+      }
+
+      function planPhotoCap(plan) {
+        return plan == 'premium' ? 30 : (plan == 'standard' ? 12 : 3);
+      }
+
+      allow read: if (
+          invitation().data.status == 'active' &&
+          invitation().data.expiresAt is timestamp &&
+          request.time <= invitation().data.expiresAt
+        ) ||
+        isAdmin() ||
         (request.auth != null && invitation().data.ownerUid == request.auth.uid);
 
-      allow create, update: if request.auth != null &&
-        request.auth.token.email_verified == true &&
-        invitation().data.ownerUid == request.auth.uid &&
+      allow create: if isVerified() &&
         request.resource.size < 5 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/.*');
+        request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif)') &&
+        (
+          isAdmin() || (
+            invitation().data.ownerUid == request.auth.uid &&
+            (!('mediaCount' in invitation().data) || invitation().data.mediaCount < planPhotoCap(invitation().data.plan))
+          )
+        );
 
-      allow delete: if request.auth != null &&
-        request.auth.token.email_verified == true &&
-        invitation().data.ownerUid == request.auth.uid;
+      allow update: if isVerified() &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif)') &&
+        (isAdmin() || invitation().data.ownerUid == request.auth.uid);
+
+      allow delete: if isVerified() &&
+        (isAdmin() || invitation().data.ownerUid == request.auth.uid);
     }
 
     match /{allPaths=**} {

@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
   Copy,
   Download,
   ExternalLink,
+  Languages,
+  Loader2,
   Monitor,
   Plus,
   Printer,
@@ -12,6 +14,7 @@ import {
   Smartphone,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import {
@@ -105,8 +108,12 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [selectedId, setSelectedId] = useState<string>(initialInvitationId || '');
   const [draft, setDraft] = useState<InvitationDoc | null>(null);
   const [loading, setLoading] = useState(true);
+  const [switchingCard, setSwitchingCard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
+  const [saveNoticeTone, setSaveNoticeTone] = useState<'info' | 'error'>('info');
+  const noticeTimerRef = useRef<number | null>(null);
+  const [translatingField, setTranslatingField] = useState('');
 
   const [guests, setGuests] = useState<GuestRecord[]>([]);
   const [rsvps, setRsvps] = useState<RsvpSubmission[]>([]);
@@ -132,6 +139,27 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [addingGuests, setAddingGuests] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
 
+  const showNotice = (message: string, tone: 'info' | 'error' = 'info', autoDismissMs?: number) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setSaveNotice(message);
+    setSaveNoticeTone(tone);
+    if (tone === 'info' && message && autoDismissMs) {
+      noticeTimerRef.current = window.setTimeout(() => {
+        setSaveNotice('');
+        noticeTimerRef.current = null;
+      }, autoDismissMs);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -154,7 +182,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         }
       } catch (err) {
         if (!cancelled) {
-          setSaveNotice(userFacingError(err, 'Could not load your invitations right now.'));
+          showNotice(userFacingError(err, 'Could not load your invitations right now.'), 'error');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -168,6 +196,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   useEffect(() => {
     if (!draft?.id) return;
     let cancelled = false;
+    setSwitchingCard(true);
     (async () => {
       try {
         const data = await fetchStudioSubcollections(draft.id, draft.ownerUid || user.uid, isAdmin);
@@ -178,8 +207,10 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         setMedia(data.media);
       } catch (err) {
         if (!cancelled) {
-          setSaveNotice(userFacingError(err, 'Could not load guest and media records.'));
+          showNotice(userFacingError(err, 'Could not load guest and media records.'), 'error');
         }
+      } finally {
+        if (!cancelled) setSwitchingCard(false);
       }
     })();
     return () => {
@@ -203,7 +234,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       setSelectedId(found.id);
       setDraft(found);
       setCorrectingNames(false);
-      setSaveNotice('');
+      showNotice('');
     }
   };
 
@@ -238,11 +269,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const handleSave = async () => {
     if (!draft) return;
     if (!contrastCheck.ok) {
-      setSaveNotice(`Contrast ratio (${contrastCheck.ratio}:1) is below 3.0:1. Choose a clearer accent color before saving.`);
+      showNotice(`Contrast ratio (${contrastCheck.ratio}:1) is below 3.0:1. Choose a clearer accent color before saving.`, 'error');
       return;
     }
     setSaving(true);
-    setSaveNotice('');
+    showNotice('');
     try {
       const saved = invitations.find((item) => item.id === draft.id);
       const namesChanged = Boolean(
@@ -274,14 +305,15 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       setDraft(nextDraft);
       setCorrectingNames(false);
       setInvitations((prev) => prev.map((i) => (i.id === nextDraft.id ? nextDraft : i)));
-      setSaveNotice(
+      showNotice(
         updatedExpiry
           ? `Changes saved. Link stays active until ${new Date(updatedExpiry).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} (${POST_EVENT_RETENTION_DAYS} days post-event).`
-          : 'Changes saved to live invitation.'
+          : 'Changes saved to live invitation.',
+        'info',
+        5000
       );
-      window.setTimeout(() => setSaveNotice(''), 4000);
     } catch (err) {
-      setSaveNotice(userFacingError(err, 'Failed to save changes.'));
+      showNotice(userFacingError(err, 'Failed to save changes.'), 'error');
     } finally {
       setSaving(false);
     }
@@ -300,22 +332,59 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       events: kind === 'wedding' ? draft.events : sample.events,
       visibleSections: defaultSectionsFor(kind),
     });
-    setSaveNotice('Sample bilingual copy filled for this event type. Click Save to publish.');
+    showNotice('Sample bilingual copy filled for this event type. Click Save to publish.', 'info');
+  };
+
+  const translateEnToMy = async (
+    fieldKey: string,
+    sourceText: string,
+    onTranslated: (myText: string) => void
+  ) => {
+    const clean = sourceText.trim();
+    if (!clean) {
+      showNotice('Enter English text first before translating.', 'error');
+      return;
+    }
+    setTranslatingField(fieldKey);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch('/api/translate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ sourceLang: 'en', targetLang: 'my', text: clean }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { text?: string; error?: string };
+      if (!response.ok || !body.text) {
+        showNotice(body.error || 'Translation is not available right now.', 'error');
+        return;
+      }
+      onTranslated(String(body.text).trim());
+      showNotice('Translated to Burmese. Review and click Save Changes when ready.', 'info', 4000);
+    } catch (err) {
+      showNotice(userFacingError(err, 'Translation failed.'), 'error');
+    } finally {
+      setTranslatingField('');
+    }
   };
 
   const handleUploadMedia = async (kind: MediaAsset['kind'], file: File | undefined) => {
     if (!draft || !file) return;
     const isCardPhoto = kind === 'hero' || kind === 'groom' || kind === 'bride' || kind === 'gallery' || kind === 'album';
+    const isSingleSlot = kind === 'hero' || kind === 'groom' || kind === 'bride' || kind === 'kbzqr' || kind === 'waveqr';
     const cardMedia = media.filter(
       (m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery' || m.kind === 'album'
     );
-    if (isCardPhoto && cardMedia.length >= plan.photoCap) {
-      setSaveNotice(`Your ${plan.name} plan allows up to ${plan.photoCap} photos. Remove an existing photo or upgrade.`);
+    const existingSlot = isSingleSlot ? media.find((m) => m.kind === kind) : undefined;
+    if (isCardPhoto && !existingSlot && cardMedia.length >= plan.photoCap) {
+      showNotice(`Your ${plan.name} plan allows up to ${plan.photoCap} photos. Remove an existing photo or upgrade.`, 'error');
       return;
     }
-    const usedSlots = new Set(cardMedia.map((m) => m.sortOrder));
-    let nextSortOrder = 0;
-    if (isCardPhoto) {
+    const usedSlots = new Set(cardMedia.filter((m) => !isSingleSlot || m.kind !== kind).map((m) => m.sortOrder));
+    let nextSortOrder = existingSlot ? Math.min(existingSlot.sortOrder, Math.max(0, plan.photoCap - 1)) : 0;
+    if (isCardPhoto && !existingSlot) {
       while (usedSlots.has(nextSortOrder) && nextSortOrder < plan.photoCap - 1) {
         nextSortOrder += 1;
       }
@@ -343,11 +412,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         };
         setDraft(nextDraft);
         setInvitations((prev) => prev.map((i) => (i.id === nextDraft.id ? nextDraft : i)));
-        setSaveNotice('Gift QR queued for a quiet review. The page stays online.');
+        showNotice('Gift QR queued for a quiet review. The page stays online.', 'info');
       }
-      setMedia((prev) => [...prev, saved]);
+      setMedia((prev) => (isSingleSlot ? [...prev.filter((m) => m.kind !== kind), saved] : [...prev, saved]));
     } catch (err) {
-      setSaveNotice(userFacingError(err, 'Photo upload failed.'));
+      showNotice(userFacingError(err, 'Photo upload failed.'), 'error');
     }
   };
 
@@ -358,17 +427,17 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       target && ['hero', 'groom', 'bride', 'gallery', 'album'].includes(target.kind)
     );
     try {
-      await removeMediaAsset(draft.id, mediaId, isCardPhoto);
+      await removeMediaAsset(draft.id, mediaId, isCardPhoto, target?.storagePath);
       setMedia((prev) => prev.filter((m) => m.id !== mediaId));
     } catch (err) {
-      setSaveNotice(userFacingError(err, 'Could not remove that photo.'));
+      showNotice(userFacingError(err, 'Could not remove that photo.'), 'error');
     }
   };
 
   const handleConfirmDeleteInvitation = async () => {
     if (!draft || deletingInvite) return;
     setDeletingInvite(true);
-    setSaveNotice('');
+    showNotice('');
     try {
       const removedSlug = draft.slug;
       await deleteInvitation({ invitationId: draft.id, slug: draft.slug });
@@ -378,14 +447,14 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       if (remaining[0]) {
         setSelectedId(remaining[0].id);
         setDraft(remaining[0]);
-        setSaveNotice(`Removed /${removedSlug}. Switched to /${remaining[0].slug}.`);
+        showNotice(`Removed /${removedSlug}. Switched to /${remaining[0].slug}.`, 'info');
       } else {
         setSelectedId('');
         setDraft(null);
-        setSaveNotice('');
+        showNotice('');
       }
     } catch (err) {
-      setSaveNotice(userFacingError(err, 'Could not delete invitation.'));
+      showNotice(userFacingError(err, 'Could not delete invitation.'), 'error');
     } finally {
       setDeletingInvite(false);
     }
@@ -394,7 +463,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const handleBulkImportGuests = async () => {
     if (!draft || !bulkGuestText.trim()) return;
     setAddingGuests(true);
-    setSaveNotice('');
+    showNotice('');
     try {
       const lines = bulkGuestText
         .split('\n')
@@ -417,7 +486,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       setGuests((prev) => [...added, ...prev]);
       setBulkGuestText('');
     } catch (err) {
-      setSaveNotice(userFacingError(err, 'Could not import guest rows.'));
+      showNotice(userFacingError(err, 'Could not import guest rows.'), 'error');
     } finally {
       setAddingGuests(false);
     }
@@ -434,7 +503,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     const attending = rsvps.filter((r) => r.attending);
     const declined = rsvps.filter((r) => !r.attending);
     const totalSeats = attending.reduce((sum, r) => sum + (r.seats || 1), 0);
-    const pendingGuests = Math.max(0, guests.length - rsvps.length);
+    const pendingGuests = guests.filter((g) => g.rsvpStatus === 'pending').length;
     const meals: Record<string, number> = {};
     attending.forEach((r) => {
       const key = r.mealChoice || 'Standard';
@@ -650,8 +719,40 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
       {saveNotice && (
         <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 no-print">
-          <div className="rounded-xl border border-[#0F2B5B]/20 bg-white px-4 py-3 text-sm text-[#0F2B5B]">
-            {saveNotice}
+          <div
+            role={saveNoticeTone === 'error' ? 'alert' : 'status'}
+            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+              saveNoticeTone === 'error'
+                ? 'border-rose-300 bg-rose-50 text-rose-900'
+                : 'border-[#0F2B5B]/20 bg-white text-[#0F2B5B]'
+            }`}
+          >
+            <span>{saveNotice}</span>
+            <button
+              type="button"
+              onClick={() => showNotice('')}
+              aria-label="Dismiss notice"
+              className="shrink-0 rounded p-0.5 hover:bg-black/5 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {switchingCard && (
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-3 no-print">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0F2B5B]" />
+            <span>Loading invitation records...</span>
+          </div>
+        </div>
+      )}
+
+      {draft.status === 'pending_approval' && (
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 no-print">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <strong>Awaiting payment verification:</strong> Your page <span className="font-mono">/{draft.slug}</span> is saved and reserved. Public guest access activates after Arbitra confirms your KBZPay or WavePay transfer.
           </div>
         </div>
       )}
@@ -961,7 +1062,37 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">{fieldLabels.primaryMy}</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-600">{fieldLabels.primaryMy}</label>
+                          {!namesLocked && (
+                            <button
+                              type="button"
+                              disabled={translatingField === 'primaryNames'}
+                              onClick={() =>
+                                translateEnToMy(
+                                  'primaryNames',
+                                  draft.content.en.primaryNames || draft.content.en.groomName,
+                                  (myText) =>
+                                    setDraft((curr) =>
+                                      curr
+                                        ? {
+                                            ...curr,
+                                            content: {
+                                              ...curr.content,
+                                              my: withMirroredNames(curr.content.my, { primaryNames: myText }),
+                                            },
+                                          }
+                                        : curr
+                                    )
+                                )
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2B5B] hover:underline disabled:opacity-50 cursor-pointer"
+                            >
+                              <Languages className="w-3 h-3" />
+                              <span>{translatingField === 'primaryNames' ? 'Translating…' : 'Translate'}</span>
+                            </button>
+                          )}
+                        </div>
                         <input
                           type="text"
                           value={draft.content.my.primaryNames || draft.content.my.groomName}
@@ -1016,9 +1147,26 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
-                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သား မိတ်ဆက်စာပိုဒ် (မြန်မာ)' : 'မိတ်ဆက်စာပိုဒ် (မြန်မာ)'}
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-600">
+                            {eventTypeOf(draft) === 'wedding' ? 'သတို့သား မိတ်ဆက်စာပိုဒ် (မြန်မာ)' : 'မိတ်ဆက်စာပိုဒ် (မြန်မာ)'}
+                          </label>
+                          <button
+                            type="button"
+                            disabled={translatingField === 'groomBio'}
+                            onClick={() =>
+                              translateEnToMy('groomBio', draft.content.en.groomBio, (myText) =>
+                                setDraft((curr) =>
+                                  curr ? { ...curr, content: { ...curr.content, my: { ...curr.content.my, groomBio: myText } } } : curr
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2B5B] hover:underline disabled:opacity-50 cursor-pointer"
+                          >
+                            <Languages className="w-3 h-3" />
+                            <span>{translatingField === 'groomBio' ? 'Translating…' : 'Translate'}</span>
+                          </button>
+                        </div>
                         <textarea
                           rows={2}
                           value={draft.content.my.groomBio}
@@ -1132,9 +1280,26 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
-                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သမီး မိတ်ဆက်စာပိုဒ် (မြန်မာ)' : 'ဒုတိယ မိတ်ဆက်စာပိုဒ် (မြန်မာ)'}
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-600">
+                            {eventTypeOf(draft) === 'wedding' ? 'သတို့သမီး မိတ်ဆက်စာပိုဒ် (မြန်မာ)' : 'ဒုတိယ မိတ်ဆက်စာပိုဒ် (မြန်မာ)'}
+                          </label>
+                          <button
+                            type="button"
+                            disabled={translatingField === 'brideBio'}
+                            onClick={() =>
+                              translateEnToMy('brideBio', draft.content.en.brideBio, (myText) =>
+                                setDraft((curr) =>
+                                  curr ? { ...curr, content: { ...curr.content, my: { ...curr.content.my, brideBio: myText } } } : curr
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2B5B] hover:underline disabled:opacity-50 cursor-pointer"
+                          >
+                            <Languages className="w-3 h-3" />
+                            <span>{translatingField === 'brideBio' ? 'Translating…' : 'Translate'}</span>
+                          </button>
+                        </div>
                         <textarea
                           rows={2}
                           value={draft.content.my.brideBio}
@@ -1322,9 +1487,26 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
-                          {eventTypeOf(draft) === 'wedding' ? 'မေတ္တာခရီး (မြန်မာ)' : 'အမှတ်တရစာ (မြန်မာ)'}
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-600">
+                            {eventTypeOf(draft) === 'wedding' ? 'မေတ္တာခရီး (မြန်မာ)' : 'အမှတ်တရစာ (မြန်မာ)'}
+                          </label>
+                          <button
+                            type="button"
+                            disabled={translatingField === 'storyText'}
+                            onClick={() =>
+                              translateEnToMy('storyText', draft.content.en.storyText, (myText) =>
+                                setDraft((curr) =>
+                                  curr ? { ...curr, content: { ...curr.content, my: { ...curr.content.my, storyText: myText } } } : curr
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2B5B] hover:underline disabled:opacity-50 cursor-pointer"
+                          >
+                            <Languages className="w-3 h-3" />
+                            <span>{translatingField === 'storyText' ? 'Translating…' : 'Translate'}</span>
+                          </button>
+                        </div>
                         <textarea
                           rows={3}
                           value={draft.content.my.storyText}
@@ -1739,7 +1921,24 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">ဝတ်စားဆင်ယင်မှု (မြန်မာ)</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-medium text-slate-600">ဝတ်စားဆင်ယင်မှု (မြန်မာ)</label>
+                          <button
+                            type="button"
+                            disabled={translatingField === 'dressCodeText'}
+                            onClick={() =>
+                              translateEnToMy('dressCodeText', draft.content.en.dressCodeText, (myText) =>
+                                setDraft((curr) =>
+                                  curr ? { ...curr, content: { ...curr.content, my: { ...curr.content.my, dressCodeText: myText } } } : curr
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2B5B] hover:underline disabled:opacity-50 cursor-pointer"
+                          >
+                            <Languages className="w-3 h-3" />
+                            <span>{translatingField === 'dressCodeText' ? 'Translating…' : 'Translate'}</span>
+                          </button>
+                        </div>
                         <input
                           type="text"
                           value={draft.content.my.dressCodeText}
@@ -2053,7 +2252,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                                   await deleteGuestRecord(draft.id, g.id);
                                   setGuests((prev) => prev.filter((item) => item.id !== g.id));
                                 } catch (err) {
-                                  setSaveNotice(userFacingError(err, 'Could not remove guest.'));
+                                  showNotice(userFacingError(err, 'Could not remove guest.'), 'error');
                                 }
                               }}
                               className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
@@ -2206,7 +2405,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             await updateWishApproval(draft.id, w.id, !w.approved);
                             setWishes((prev) => prev.map((item) => (item.id === w.id ? { ...item, approved: !w.approved } : item)));
                           } catch (err) {
-                            setSaveNotice(userFacingError(err, 'Could not update wish visibility.'));
+                            showNotice(userFacingError(err, 'Could not update wish visibility.'), 'error');
                           }
                         }}
                         className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
@@ -2220,7 +2419,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             await removeWishEntry(draft.id, w.id);
                             setWishes((prev) => prev.filter((item) => item.id !== w.id));
                           } catch (err) {
-                            setSaveNotice(userFacingError(err, 'Could not delete wish.'));
+                            showNotice(userFacingError(err, 'Could not delete wish.'), 'error');
                           }
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
