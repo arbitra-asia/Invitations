@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -43,6 +43,7 @@ import {
   downloadCsv,
 } from '../../utils/media';
 import { useStudioContrast } from '../../hooks/useStudioContrast';
+import { useStudioNotice } from '../../hooks/useStudioNotice';
 import { ShareInviteCard } from './ShareInviteCard';
 import { DEMO_INVITATIONS } from '../../data/demoInvitations';
 import { sampleInvitationFor } from '../../data/sampleEvents';
@@ -94,6 +95,7 @@ const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; 
   { key: 'dressCode', label: 'Dress Code' },
   { key: 'travelInfo', label: 'Parking, Hotel & Travel Info' },
   { key: 'faq', label: 'Guest FAQ' },
+  { key: 'tableLookup', label: 'Seating / table lookup', planFeature: 'tableLookup' },
   { key: 'liveStream', label: 'Live Stream Link' },
   { key: 'gifts', label: 'Gifts & KBZPay / Wave QR' },
   { key: 'wishingWell', label: 'Wishing Well', planFeature: 'wishingWell' },
@@ -114,9 +116,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [loading, setLoading] = useState(true);
   const [switchingCard, setSwitchingCard] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveNotice, setSaveNotice] = useState('');
-  const [saveNoticeTone, setSaveNoticeTone] = useState<'info' | 'error'>('info');
-  const noticeTimerRef = useRef<number | null>(null);
+  const { message: saveNotice, tone: saveNoticeTone, showNotice } = useStudioNotice();
   const [translatingField, setTranslatingField] = useState('');
 
   const [guests, setGuests] = useState<GuestRecord[]>([]);
@@ -143,27 +143,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [bulkGuestText, setBulkGuestText] = useState('');
   const [addingGuests, setAddingGuests] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
-
-  const showNotice = (message: string, tone: 'info' | 'error' = 'info', autoDismissMs?: number) => {
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-      noticeTimerRef.current = null;
-    }
-    setSaveNotice(message);
-    setSaveNoticeTone(tone);
-    if (tone === 'info' && message && autoDismissMs) {
-      noticeTimerRef.current = window.setTimeout(() => {
-        setSaveNotice('');
-        noticeTimerRef.current = null;
-      }, autoDismissMs);
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;

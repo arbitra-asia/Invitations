@@ -1,15 +1,12 @@
-const BOT = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|Telegram|Discordbot|LinkedInBot|facebookcatalog|Line|Slackbot/i;
-const SKIP_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies', '/legal', '/faq']);
+import { CRAWLER_UA, SKIP_OG_PATHS, SKIP_OG_PREFIXES } from './shared/crawler';
 
 export default async function middleware(request: Request) {
   const userAgent = request.headers.get('user-agent') || '';
-  if (!BOT.test(userAgent)) return;
+  if (!CRAWLER_UA.test(userAgent)) return;
   const url = new URL(request.url);
   if (
-    url.pathname.startsWith('/api') ||
-    url.pathname.startsWith('/assets') ||
-    url.pathname.startsWith('/p/') ||
-    SKIP_PATHS.has(url.pathname)
+    SKIP_OG_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
+    SKIP_OG_PATHS.has(url.pathname)
   ) {
     return;
   }
