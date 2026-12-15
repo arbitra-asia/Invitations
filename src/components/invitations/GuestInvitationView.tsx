@@ -8,7 +8,9 @@ import {
   MediaAsset,
   WishEntry,
 } from '../../types/invitation';
-import { DESIGN_CATALOG, DESIGN_IDS, getEffectivePalette } from '../../utils/plans';
+import { DESIGN_CATALOG, DESIGN_IDS } from '../../utils/plans';
+import { isBuiltinDesignId } from '../../designs/registry';
+import { resolveTheme } from '../../designs/resolveTheme';
 import { applyPlanMask } from '../../utils/planMask';
 import { ensureThemeFonts } from '../../utils/themeFonts';
 import { fetchFamilyPreview } from '../../services/firestoreService';
@@ -22,22 +24,8 @@ import {
 } from '../../services/firestoreService';
 import { KanotePatternBorder } from './KanotePatternBorder';
 import { OpeningRitual } from './OpeningRituals';
-import { ThemeRenderProps } from './themes/ThemeProps';
 
-const ShweMaroonTheme = lazy(() => import('./themes/ShweMaroonTheme'));
-const EmeraldChampagneTheme = lazy(() => import('./themes/EmeraldChampagneTheme'));
-const MidnightSilverTheme = lazy(() => import('./themes/MidnightSilverTheme'));
-const IvoryRoseGoldTheme = lazy(() => import('./themes/IvoryRoseGoldTheme'));
-const NoirDecoTheme = lazy(() => import('./themes/NoirDecoTheme'));
-const DynamicEditorialTheme = lazy(() => import('./themes/DynamicEditorialTheme'));
-
-const THEME_MAP: Record<BuiltinDesignId, React.LazyExoticComponent<React.ComponentType<ThemeRenderProps>>> = {
-  'shwe-maroon': ShweMaroonTheme,
-  'emerald-champagne': EmeraldChampagneTheme,
-  'midnight-silver': MidnightSilverTheme,
-  'ivory-rosegold': IvoryRoseGoldTheme,
-  'noir-deco': NoirDecoTheme,
-};
+const ThemeRenderer = lazy(() => import('./ThemeRenderer'));
 
 const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
   bg = 'linear-gradient(145deg, #F7E6CA 0%, #EBD0A7 52%, #D9B27D 100%)',
@@ -332,18 +320,15 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
     : previewDesignTemplates;
 
   const resolvedDesignId = customDesignStatus === 'missing' ? 'shwe-maroon' : effectiveDesignId;
-  const palette = {
-    ...getEffectivePalette(
-      resolvedDesignId,
-      customDesignStatus === 'missing' ? 'silk-garnet' : invitation.paletteId,
-      invitation.customAccentColor,
-      invitation.customSurfaceColors,
-      combinedTemplates
-    ),
-    ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
-  };
-
-  const builtinTheme = THEME_MAP[resolvedDesignId as BuiltinDesignId];
+  const resolved = resolveTheme({
+    designId: resolvedDesignId,
+    paletteId: customDesignStatus === 'missing' ? 'silk-garnet' : invitation.paletteId,
+    customAccentColor: invitation.customAccentColor,
+    customSurfaceColors: invitation.customSurfaceColors,
+    displayFont: invitation.displayFont,
+    customTemplates: combinedTemplates,
+  });
+  const palette = resolved.palette;
   const ritualCopy = resolveEventCopy(invitation, language, {
     titles: palette.presentation?.titles,
     monogramMode: palette.presentation?.monogramMode,
@@ -360,6 +345,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
         <OpeningRitual
           designId={resolvedDesignId}
           palette={palette}
+          opening={resolved.opening}
           monogram={ritualCopy.monogram}
           coupleNames={ritualCopy.headline}
           weddingDate={ritualCopy.dateLabel}
@@ -417,38 +403,24 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
         <Suspense
           fallback={<SilkSkeletonLoader bg={palette.gradientCss || palette.bg} label="Loading stationery layout..." />}
         >
-          {builtinTheme ? (
-            React.createElement(builtinTheme, {
-              invitation,
-              palette,
-              language,
-              onLanguageChange: setLanguage,
-              media,
-              wishes,
-              onWishAdded: (w: WishEntry) => setWishes((prev) => [w, ...prev]),
-              matchedGuest,
-              publicGuests,
-              isDemoMode,
-              showEmptyFields: Boolean(previewInvitation),
-              embeddedChrome: Boolean(previewInvitation || previewToken),
-            })
-          ) : (
-            <DynamicEditorialTheme
-              baseLayout={customDesign?.baseLayout || 'editorial'}
-              invitation={invitation}
-              palette={palette}
-              language={language}
-              onLanguageChange={setLanguage}
-              media={media}
-              wishes={wishes}
-              onWishAdded={(w: WishEntry) => setWishes((prev) => [w, ...prev])}
-              matchedGuest={matchedGuest}
-              publicGuests={publicGuests}
-              isDemoMode={isDemoMode}
-              showEmptyFields={Boolean(previewInvitation)}
-              embeddedChrome={Boolean(previewInvitation || previewToken)}
-            />
-          )}
+          <ThemeRenderer
+            designId={resolvedDesignId}
+            baseLayout={
+              isBuiltinDesignId(resolvedDesignId) ? undefined : customDesign?.baseLayout || resolved.layout
+            }
+            invitation={invitation}
+            palette={palette}
+            language={language}
+            onLanguageChange={setLanguage}
+            media={media}
+            wishes={wishes}
+            onWishAdded={(w: WishEntry) => setWishes((prev) => [w, ...prev])}
+            matchedGuest={matchedGuest}
+            publicGuests={publicGuests}
+            isDemoMode={isDemoMode}
+            showEmptyFields={Boolean(previewInvitation)}
+            embeddedChrome={Boolean(previewInvitation || previewToken)}
+          />
         </Suspense>
         {showWatermark && <DraftWatermark />}
       </div>
