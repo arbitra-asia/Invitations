@@ -83,16 +83,16 @@ interface CoupleStudioProps {
 }
 
 const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; planFeature?: 'wishingWell' | 'musicAndVideo' | 'tableLookup' }> = [
-  { key: 'countdown', label: 'Live Countdown' },
+  { key: 'countdown', label: 'Countdown + calendar' },
   { key: 'lunarDate', label: 'Myanmar Lunar Date Line' },
   { key: 'ourStory', label: 'Our Story' },
-  { key: 'gallery', label: 'Photo Gallery' },
-  { key: 'dressCode', label: 'Dress Code' },
-  { key: 'travelInfo', label: 'Parking, Hotel & Travel Info' },
-  { key: 'faq', label: 'Guest FAQ' },
+  { key: 'gallery', label: 'Photo Gallery (bento)' },
+  { key: 'dressCode', label: 'Attire (only shows if written)' },
+  { key: 'travelInfo', label: 'Travel notes (optional, off by default)' },
+  { key: 'faq', label: 'Guest guide & FAQ (off by default)' },
   { key: 'liveStream', label: 'Live Stream Link' },
-  { key: 'gifts', label: 'Gifts & KBZPay / Wave QR' },
-  { key: 'wishingWell', label: 'Wishing Well', planFeature: 'wishingWell' },
+  { key: 'gifts', label: 'Digital gifts / QR' },
+  { key: 'wishingWell', label: 'Wishes (View wishes sheet)', planFeature: 'wishingWell' },
   { key: 'music', label: 'Background Music', planFeature: 'musicAndVideo' },
   { key: 'video', label: 'Event video', planFeature: 'musicAndVideo' },
 ];

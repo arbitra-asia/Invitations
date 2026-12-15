@@ -265,13 +265,14 @@ export const DESIGN_CATALOG: Record<BuiltinDesignId, DesignMeta> = buildBuiltinC
 
 export const DESIGN_IDS: BuiltinDesignId[] = [...REGISTRY_DESIGN_IDS];
 
+/** Guest-card defaults: FAQ/travel off; attire shown only when content exists. */
 export const DEFAULT_VISIBLE_SECTIONS: VisibleSections = {
   countdown: true,
   ourStory: true,
   gallery: true,
   dressCode: true,
-  travelInfo: true,
-  faq: true,
+  travelInfo: false,
+  faq: false,
   liveStream: false,
   gifts: true,
   wishingWell: true,

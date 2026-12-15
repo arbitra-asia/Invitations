@@ -13,8 +13,14 @@ const shweMaroon: InvitationThemeConfig = {
   opening: 'veil',
   motion: 'soft',
   ornaments: { patternId: 'kanote-lotus-scroll', density: 'subtle' },
-  layoutDensity: 'legacy',
+  layoutDensity: 'compact',
   cardLayers: [],
+  calendar: {
+    surface: '#FFFBF7',
+    accentDay: '#7A2E3A',
+    border: 'rgba(201,138,123,0.35)',
+    captionFont: 'playfair',
+  },
   palettes: [
     {
       id: 'silk-pearl-champagne',
