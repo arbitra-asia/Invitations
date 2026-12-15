@@ -30,6 +30,7 @@ import {
   DESIGN_IDS,
   designTemplateToPalette,
 } from '../../utils/plans';
+import { getBuiltinBaseLayout } from '../../designs/registry';
 import { getContrastRatio } from '../../utils/contrast';
 import { KANOTE_PATTERN_LIBRARY, sanitizeCustomSvg } from '../../utils/kanotePatterns';
 import { deleteDesignTemplate, saveDesignTemplate } from '../../services/firestoreService';
@@ -58,11 +59,11 @@ interface DesignBuilderTabProps {
 }
 
 const LAYOUT_BY_BUILTIN: Record<BuiltinDesignId, BaseLayoutId> = {
-  'shwe-maroon': 'editorial',
-  'emerald-champagne': 'botanical',
-  'midnight-silver': 'silk-card',
-  'ivory-rosegold': 'archival',
-  'noir-deco': 'evening',
+  'shwe-maroon': getBuiltinBaseLayout('shwe-maroon'),
+  'emerald-champagne': getBuiltinBaseLayout('emerald-champagne'),
+  'midnight-silver': getBuiltinBaseLayout('midnight-silver'),
+  'ivory-rosegold': getBuiltinBaseLayout('ivory-rosegold'),
+  'noir-deco': getBuiltinBaseLayout('noir-deco'),
 };
 
 function createBlankTemplate(uid: string): DesignTemplate {
