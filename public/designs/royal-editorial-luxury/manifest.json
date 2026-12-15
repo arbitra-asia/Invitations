@@ -1,0 +1,29 @@
+{
+  "id": "royal-editorial-luxury",
+  "version": 1,
+  "note": "Original Arbitra stationery assets — ChungDoi-inspired craft, not cloned.",
+  "layers": [
+    {
+      "file": "frame-foil.svg",
+      "role": "foil-frame"
+    },
+    {
+      "file": "ribbon.svg",
+      "role": "ribbon"
+    },
+    {
+      "file": "floral-crest.svg",
+      "role": "floral"
+    },
+    {
+      "file": "floral-1.svg",
+      "role": "floral",
+      "corner": "tl"
+    },
+    {
+      "file": "floral-2.svg",
+      "role": "floral",
+      "corner": "tr"
+    }
+  ]
+}

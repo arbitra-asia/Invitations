@@ -1,0 +1,39 @@
+{
+  "id": "baroque-gold-frame",
+  "version": 1,
+  "note": "Original Arbitra stationery assets — ChungDoi-inspired craft, not cloned.",
+  "layers": [
+    {
+      "file": "frame-foil.svg",
+      "role": "foil-frame"
+    },
+    {
+      "file": "floral-corner-tl.svg",
+      "role": "floral",
+      "corner": "tl"
+    },
+    {
+      "file": "floral-corner-tr.svg",
+      "role": "floral",
+      "corner": "tr"
+    },
+    {
+      "file": "floral-corner-bl.svg",
+      "role": "floral",
+      "corner": "bl"
+    },
+    {
+      "file": "floral-corner-br.svg",
+      "role": "floral",
+      "corner": "br"
+    },
+    {
+      "file": "seal.svg",
+      "role": "seal"
+    },
+    {
+      "file": "preview-card.svg",
+      "role": "preview"
+    }
+  ]
+}

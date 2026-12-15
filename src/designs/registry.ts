@@ -5,6 +5,11 @@ import emeraldChampagne from './emerald-champagne';
 import midnightSilver from './midnight-silver';
 import ivoryRosegold from './ivory-rosegold';
 import noirDeco from './noir-deco';
+import baroqueGoldFrame from './baroque-gold-frame';
+import porcelainToileFloral from './porcelain-toile-floral';
+import appliqueLaceIvory from './applique-lace-ivory';
+import glassGardenBotanical from './glass-garden-botanical';
+import royalEditorialLuxury from './royal-editorial-luxury';
 
 /** Builtin design registry — add a design by importing one config module here. */
 export const DESIGN_REGISTRY: Record<BuiltinDesignId, InvitationThemeConfig> = {
@@ -13,6 +18,11 @@ export const DESIGN_REGISTRY: Record<BuiltinDesignId, InvitationThemeConfig> = {
   'midnight-silver': midnightSilver,
   'ivory-rosegold': ivoryRosegold,
   'noir-deco': noirDeco,
+  'baroque-gold-frame': baroqueGoldFrame,
+  'porcelain-toile-floral': porcelainToileFloral,
+  'applique-lace-ivory': appliqueLaceIvory,
+  'glass-garden-botanical': glassGardenBotanical,
+  'royal-editorial-luxury': royalEditorialLuxury,
 };
 
 export const DESIGN_IDS: BuiltinDesignId[] = [
@@ -21,6 +31,11 @@ export const DESIGN_IDS: BuiltinDesignId[] = [
   'midnight-silver',
   'ivory-rosegold',
   'noir-deco',
+  'baroque-gold-frame',
+  'porcelain-toile-floral',
+  'applique-lace-ivory',
+  'glass-garden-botanical',
+  'royal-editorial-luxury',
 ];
 
 export function getDesign(id: DesignId | undefined | null): InvitationThemeConfig | undefined {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <pattern id="toile" width="100" height="100" patternUnits="userSpaceOnUse">
+      <circle cx="25" cy="30" r="8" fill="#5B7FA6" opacity="0.18"/>
+      <path d="M25 18 C20 24, 18 32, 25 42 C32 32, 30 24, 25 18 Z" fill="#5B7FA6" opacity="0.22"/>
+      <path d="M70 55 C78 48, 90 52, 88 66 C82 78, 68 74, 70 55 Z" fill="#5B7FA6" opacity="0.16"/>
+      <path d="M55 80 C60 70, 72 68, 74 82 C70 92, 56 90, 55 80 Z" fill="#7A98B8" opacity="0.14"/>
+      <path d="M10 70 C18 62, 28 68, 24 80 C18 88, 8 82, 10 70 Z" fill="#5B7FA6" opacity="0.12"/>
+    </pattern>
+  </defs>
+  <rect width="200" height="200" fill="url(#toile)"/>
+</svg>
