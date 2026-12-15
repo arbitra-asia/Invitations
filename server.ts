@@ -8,8 +8,8 @@ import publicHandler from './api/public.ts';
 import icsHandler from './api/ics.ts';
 
 const BOT_UA = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|Telegram|Discordbot|LinkedInBot|facebookcatalog|Line|Slackbot/i;
-const SKIP_OG_PREFIXES = ['/api', '/assets'];
-const SKIP_OG_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies']);
+const SKIP_OG_PREFIXES = ['/api', '/assets', '/p/'];
+const SKIP_OG_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies', '/legal', '/faq']);
 
 async function startServer() {
   const app = express();

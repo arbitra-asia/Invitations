@@ -233,6 +233,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }, []);
 
   useEffect(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://arbitra.co';
+    const payload = {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Invitations By Arbitra',
+      applicationCategory: 'LifestyleApplication',
+      operatingSystem: 'Web',
+      inLanguage: ['en', 'my'],
+      description:
+        'Digital invitations for weddings, birthdays, parties, and corporate events in Myanmar — bilingual Burmese and English with live RSVPs.',
+      offers: {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'MMK',
+        lowPrice: '45000',
+        highPrice: '165000',
+      },
+      image: `${origin}/assets/aistudio/og-cover.svg`,
+      url: origin,
+      publisher: {
+        '@type': 'Organization',
+        name: 'Arbitra',
+        url: origin,
+      },
+    };
+    let script = document.getElementById('arbitra-landing-jsonld') as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.id = 'arbitra-landing-jsonld';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(payload);
+    return () => {
+      script?.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -458,8 +496,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* 1. Animated Editorial Split Hero */}
       <section className="relative pt-24 pb-16 md:pt-28 md:pb-24 px-5 md:px-8 overflow-hidden">
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16" style={{ background: 'rgb(var(--purple))' }} />
-          <div className="landing-blob w-[340px] h-[340px] bottom-0 right-0" style={{ background: 'rgb(var(--cyan))', animationDelay: '2s' }} />
+          <div className="landing-blob w-[420px] h-[420px] -top-24 -left-16 text-[rgb(var(--purple))]" />
+          <div className="landing-blob w-[340px] h-[340px] bottom-0 right-0 text-[rgb(var(--cyan))]" style={{ animationDelay: '2s' }} />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[1200px]">

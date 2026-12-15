@@ -24,6 +24,7 @@ import {
   PLAN_DEFINITIONS,
   getCardSurfaceStyle,
   getGlassTileStyle,
+  getInnerCardStyle,
   hexToRgba,
 } from '../../utils/plans';
 import { downloadEventsIcs } from '../../utils/media';
@@ -33,6 +34,7 @@ import { STOCK_GALLERY_ITEMS, WEDDING_STOCK_PHOTOS } from '../../data/weddingSto
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { galleryPresentation, hasText, isStockGiftNote, sectionVisible, visibleText } from '../../utils/pageContent';
 import { sectionOrderIndex } from '../../utils/designPresentation';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { mapsEmbedUrl, sanitizeHttpUrl } from '../../utils/safeUrl';
 import { parseYangonDateTime, yangonEndOfDayMs } from '../../utils/retention';
 import { EditorialPhoto } from './EditorialPhoto';
@@ -133,7 +135,7 @@ export const InvitationTopUtilityBar: React.FC<{
       className={
         embedded
           ? 'absolute top-4 right-4 z-30 rounded-lg px-1.5 py-1 shadow-sm no-print backdrop-blur-sm'
-          : 'fixed top-4 right-3 z-50 no-print'
+          : 'fixed z-50 no-print right-3 top-[max(1rem,env(safe-area-inset-top))]'
       }
       style={
         embedded
@@ -262,7 +264,12 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   );
   const designId: DesignId = invitation.designId;
   const cardSurface = getCardSurfaceStyle(palette);
+  const innerCard = getInnerCardStyle(palette);
   const tileSurface = getGlassTileStyle(palette);
+  const reduceMotion = usePrefersReducedMotion();
+  const reveal = reduceMotion
+    ? { initial: false as const, whileInView: undefined, transition: { duration: 0 } }
+    : { initial: { opacity: 0, y: 18 } as const, whileInView: { opacity: 1, y: 0 } as const, transition: { duration: 0.65 } };
 
   // Countdown timer
   const eventTimestamps = useMemo(() => {
@@ -511,7 +518,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       className={
         ordering?.length
           ? `mx-auto max-w-3xl px-6 sm:px-10 pb-20 flex flex-col gap-14 ${bodyClass}`
-          : `mx-auto max-w-3xl px-6 sm:px-10 pb-20 space-y-14 ${bodyClass}`
+          : `mx-auto max-w-3xl px-6 sm:px-10 pb-14 sm:pb-20 space-y-10 sm:space-y-14 ${bodyClass}`
       }
     >
       {/* Thank You Mode Banner */}
@@ -604,10 +611,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} style={ord('story')} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
             viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            transition={reveal.transition}
             style={ord('story')}
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-7 md:gap-10 items-center">
@@ -645,10 +652,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} style={ord('schedule')} />
       <motion.section
         id="invite-schedule"
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={reveal.initial}
+        whileInView={reveal.whileInView}
         viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+        transition={reveal.transition}
         style={ord('schedule')}
       >
         <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
@@ -713,9 +720,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 key={ev.id}
                 className="group overflow-hidden border"
                 style={{
-                  ...cardSurface,
-                  background: 'transparent',
-                  boxShadow: 'none',
+                  ...innerCard,
                   borderColor: hexToRgba(palette.accent, 0.22),
                 }}
               >
@@ -796,10 +801,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} style={ord('gallery')} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.65 }}
+            transition={reveal.transition}
             style={ord('gallery')}
           >
             <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
@@ -812,9 +817,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                     key={img.id}
                     className="group overflow-hidden border"
                     style={{
-                      ...cardSurface,
-                      background: 'transparent',
-                      boxShadow: 'none',
+                      ...innerCard,
                       borderColor: hexToRgba(palette.accent, 0.22),
                     }}
                   >
@@ -841,9 +844,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                     key={item.id}
                     className="group overflow-hidden border"
                     style={{
-                      ...cardSurface,
-                      background: 'transparent',
-                      boxShadow: 'none',
+                      ...innerCard,
                       borderColor: hexToRgba(palette.accent, 0.22),
                     }}
                   >
@@ -880,10 +881,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.65 }}
+            transition={reveal.transition}
           >
             <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
               {language === 'my' ? 'ဧည့်သည်ဓာတ်ပုံအယ်လ်ဘမ်' : 'Guest Album'}
@@ -894,9 +895,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   key={img.id}
                   className="group overflow-hidden border"
                   style={{
-                    ...cardSurface,
-                    background: 'transparent',
-                    boxShadow: 'none',
+                    ...innerCard,
                     borderColor: hexToRgba(palette.accent, 0.22),
                   }}
                 >
@@ -925,16 +924,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.65 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={reveal.transition}
             className="border p-6 sm:p-8 text-center"
             style={{
-              ...cardSurface,
+              ...innerCard,
               ...ord('video'),
-              background: 'transparent',
-              boxShadow: 'none',
               borderColor: hexToRgba(palette.accent, 0.22),
             }}
           >
@@ -963,15 +960,15 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.65 }}
+            transition={reveal.transition}
             className="grid grid-cols-1 md:grid-cols-2 gap-5"
             style={ord('details')}
           >
             {dressBody && (
-              <div className="border p-6" style={{ ...cardSurface, background: 'transparent', boxShadow: 'none', borderColor: hexToRgba(palette.accent, 0.22) }}>
+              <div className="border p-6" style={{ ...innerCard, borderColor: hexToRgba(palette.accent, 0.22) }}>
                 <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {c.dressCodeTitle}
                 </h3>
@@ -987,7 +984,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             )}
 
             {travelBody && (
-              <div className="border p-6" style={{ ...cardSurface, background: 'transparent', boxShadow: 'none', borderColor: hexToRgba(palette.accent, 0.22) }}>
+              <div className="border p-6" style={{ ...innerCard, borderColor: hexToRgba(palette.accent, 0.22) }}>
                 <h3 className={`text-lg font-bold ${displayClass}`} style={{ color: palette.accent }}>
                   {language === 'my' ? 'ကားရပ်နားရန်နှင့် ဟိုတယ်အချက်အလက်' : 'Parking & Travel Guide'}
                 </h3>
@@ -1079,16 +1076,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.65 }}
+            transition={reveal.transition}
             className="border p-6 sm:p-8 text-center"
             style={{
-              ...cardSurface,
+              ...innerCard,
               ...ord('gifts'),
-              background: 'transparent',
-              boxShadow: 'none',
               borderColor: hexToRgba(palette.accent, 0.22),
             }}
           >
@@ -1160,10 +1155,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         <>
           <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.12 }}
-            transition={{ duration: 0.65 }}
+            initial={reveal.initial}
+            whileInView={reveal.whileInView}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={reveal.transition}
             className="space-y-6"
           >
             <div className="text-center">
@@ -1176,9 +1171,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               onSubmit={handleWishSubmit}
               className="border p-6 space-y-4"
               style={{
-                ...cardSurface,
-                background: 'transparent',
-                boxShadow: 'none',
+                ...innerCard,
                 borderColor: hexToRgba(palette.accent, 0.22),
               }}
             >
@@ -1276,16 +1269,14 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
       <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
       <motion.section
         id="invite-rsvp"
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.65 }}
+        initial={reveal.initial}
+            whileInView={reveal.whileInView}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={reveal.transition}
         className="border p-6 sm:p-8"
         style={{
-          ...cardSurface,
+          ...innerCard,
           ...ord('rsvp'),
-          background: 'transparent',
-          boxShadow: 'none',
           borderColor: hexToRgba(palette.accent, 0.22),
         }}
       >

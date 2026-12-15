@@ -17,6 +17,7 @@ import {
   motionDuration,
 } from '../../../utils/designPresentation';
 import { burmeseAttr, containsBurmese } from '../../../utils/myanmarText';
+import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 import { ThemeRenderProps } from './ThemeProps';
 import { InvitationSections, InvitationTopUtilityBar } from '../InvitationSections';
 import { EditorialPhoto } from '../EditorialPhoto';
@@ -31,7 +32,17 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   layout,
   ...props
 }) => {
-  const { invitation, palette, language, onLanguageChange, media, showEmptyFields = false, isDemoMode = false } = props;
+  const {
+    invitation,
+    palette,
+    language,
+    onLanguageChange,
+    media,
+    showEmptyFields = false,
+    isDemoMode = false,
+    ornamentsReady = true,
+  } = props;
+  const reduceMotion = usePrefersReducedMotion();
   const tokens = palette.presentation;
   const copy = resolveEventCopy(invitation, language, {
     titles: tokens?.titles,
@@ -62,7 +73,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   const isCenteredHero = heroStyle === 'centered';
   const cardStyle = tokens?.cardStyle || 'solid';
   const sheetSurface = getCardSurfaceStyle(palette);
-  const duration = tokens ? motionDuration(tokens.motionLevel, 0.72) : 0.72;
+  const duration = reduceMotion ? 0 : tokens ? motionDuration(tokens.motionLevel, 0.72) : 0.72;
   const heroPad = tokens
     ? densityPadding(tokens.sectionDensity, 'px-6 sm:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10')
     : 'px-6 sm:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10';
@@ -80,13 +91,13 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
       className={`min-h-screen relative overflow-x-clip ${bodyClass} invite-studio`}
       style={{ ...backdropStyle, background: studioBg, color: palette.text }}
     >
-      {tokens ? (
+      {tokens && ornamentsReady && !reduceMotion ? (
         <>
           {tokens.ornamentDensity !== 'none' && (
             <AmbientPetalLayer
               accent={palette.accent}
               secondary={secondary}
-              count={tokens.ornamentDensity === 'rich' ? 4 : 2}
+              count={tokens.ornamentDensity === 'rich' ? 3 : 2}
             />
           )}
           {tokens.ambientEffect === 'starfield' && (
@@ -96,7 +107,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             <ArtDecoSunburst accent={palette.accent} secondary={secondary} />
           )}
           {tokens.ambientEffect === 'confetti' && (
-            <AmbientConfetti accent={palette.accent} secondary={secondary} count={12} />
+            <AmbientConfetti accent={palette.accent} secondary={secondary} count={8} />
           )}
         </>
       ) : null}
@@ -172,11 +183,11 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                     transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
                     className={`relative mx-auto w-full ${
                       isSplitHero
-                        ? 'lg:order-2 max-w-[9.5rem] sm:max-w-[11.5rem] lg:max-w-[15rem]'
+                        ? 'lg:order-2 max-w-[12rem] sm:max-w-[14rem] lg:max-w-[18rem]'
                         : isStackedHero
                           ? 'order-1 max-w-md'
                           : isCenteredHero
-                            ? 'order-2 max-w-[8.5rem] sm:max-w-[10rem]'
+                            ? 'order-2 max-w-[11rem] sm:max-w-[13rem]'
                             : 'order-2 max-w-[9.5rem] sm:max-w-[11.5rem]'
                     }`}
                   >
@@ -443,28 +454,35 @@ function PortraitColumn({
   secondary: string;
   delay: number;
 }) {
+  const reduceMotion = usePrefersReducedMotion();
   if (!photo || (!name && !host)) return null;
   return (
     <motion.article
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+      whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.55, delay }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.55, delay }}
       className="group text-center space-y-3"
     >
-      <div className="relative mx-auto max-w-[14rem]">
+      <div className="relative mx-auto w-full max-w-[18rem] sm:max-w-[20rem]">
         <div
-          className="absolute inset-0 translate-x-2 translate-y-2 border"
-          style={{ borderColor: hexToRgba(secondary, 0.4) }}
+          className="absolute -inset-1 translate-x-1.5 translate-y-1.5"
+          style={{
+            border: `1px solid ${hexToRgba(secondary, 0.35)}`,
+            background: `linear-gradient(135deg, ${hexToRgba(secondary, 0.12)}, transparent 55%)`,
+          }}
           aria-hidden="true"
         />
-        <div className="relative overflow-hidden border" style={{ borderColor: hexToRgba(secondary, 0.45) }}>
+        <div
+          className="relative overflow-hidden border shadow-[0_18px_36px_-22px_rgba(42,38,35,0.35)]"
+          style={{ borderColor: hexToRgba(secondary, 0.5) }}
+        >
           <EditorialPhoto
             src={photo}
             alt={name}
             accent={palette.accent}
             fallbackTitle={name}
-            className="w-full aspect-[4/5]"
+            className="w-full aspect-[3/4]"
             imgClassName="w-full h-full object-cover object-top invite-media editorial-film"
           />
         </div>

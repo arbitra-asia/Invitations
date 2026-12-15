@@ -61,13 +61,16 @@
 .landing-blob {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(72px);
-  opacity: 0.24;
-  animation: landingFloat 12s ease-in-out infinite;
+  /* Soft radial wash — avoid animated 72px blur filters on low-end GPUs */
+  background: radial-gradient(circle at center, currentColor 0%, transparent 68%);
+  opacity: 0.18;
+  filter: none;
+  animation: landingFloat 14s ease-in-out infinite;
+  will-change: transform;
 }
 
 .landing-shell[data-theme='dark'] .landing-blob {
-  opacity: 0.3;
+  opacity: 0.26;
 }
 
 @keyframes landingFloat {
@@ -96,8 +99,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .landing-blob,
-  .hero-float {
-    animation: none;
+  .hero-float,
+  .invite-tile,
+  .invite-media {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .invite-tile:hover,
+  .group:hover .invite-media,
+  .invite-media:hover {
+    transform: none !important;
   }
 }
 
@@ -299,6 +311,29 @@
 
 .stationery-sheet {
   position: relative;
+}
+
+.stationery-sheet::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.045;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+.foil-rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(184, 151, 88, 0.15) 18%,
+    rgba(244, 230, 195, 0.85) 50%,
+    rgba(184, 151, 88, 0.15) 82%,
+    transparent 100%
+  );
 }
 
 .editorial-film {

@@ -245,14 +245,14 @@ interface EnvelopeSharedProps {
 
 /* ---------- sparkles (burst when the envelope opens) ---------- */
 
-const SPARKLES = Array.from({ length: 14 }, (_, i) => {
-  const angle = (i / 14) * Math.PI * 2 + (i % 3) * 0.4;
-  const dist = 90 + ((i * 37) % 120);
+const SPARKLES = Array.from({ length: 6 }, (_, i) => {
+  const angle = (i / 6) * Math.PI * 2 + (i % 2) * 0.35;
+  const dist = 88 + ((i * 41) % 90);
   return {
     dx: Math.cos(angle) * dist,
-    dy: Math.sin(angle) * dist * 0.8 - 40,
+    dy: Math.sin(angle) * dist * 0.8 - 36,
     size: 3 + (i % 3) * 1.5,
-    delay: 0.55 + (i % 5) * 0.07,
+    delay: 0.55 + (i % 3) * 0.08,
   };
 });
 
@@ -707,7 +707,7 @@ function GateFoldEnvelope(props: EnvelopeSharedProps) {
   return (
     <div
       className="relative w-full aspect-[3/2]"
-      style={{ filter: `drop-shadow(0 22px 28px ${hexToRgba('#000000', 0.28)})` }}
+      style={{ boxShadow: `0 22px 36px -18px ${hexToRgba('#000000', 0.32)}` }}
     >
       <motion.div
         className="absolute inset-[3%] z-[5]"

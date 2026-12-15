@@ -36,14 +36,13 @@ import {
   DESIGN_IDS,
   PLAN_DEFINITIONS,
   formatMmk,
-  getEffectivePalette,
   mergeDesignCatalog,
 } from '../../utils/plans';
-import { getContrastRatio, isWcagAaText } from '../../utils/contrast';
 import {
   compressImageToWebP,
   downloadCsv,
 } from '../../utils/media';
+import { useStudioContrast } from '../../hooks/useStudioContrast';
 import { ShareInviteCard } from './ShareInviteCard';
 import { DEMO_INVITATIONS } from '../../data/demoInvitations';
 import { sampleInvitationFor } from '../../data/sampleEvents';
@@ -266,19 +265,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const mergedCatalog = useMemo(() => mergeDesignCatalog(customDesigns), [customDesigns]);
   const availableDesignIds = useMemo(() => Object.keys(mergedCatalog), [mergedCatalog]);
 
-  // Contrast validation for custom accent
-  const contrastCheck = useMemo(() => {
-    if (!draft) return { ratio: 7, ok: true };
-    const pal = getEffectivePalette(
-      draft.designId,
-      draft.paletteId,
-      draft.customAccentColor,
-      draft.customSurfaceColors,
-      customDesigns
-    );
-    const ratio = getContrastRatio(pal.accent, pal.bg);
-    return { ratio, ok: isWcagAaText(pal.accent, pal.bg) };
-  }, [draft, customDesigns]);
+  const contrastCheck = useStudioContrast(draft, customDesigns);
 
   const handleSave = async () => {
     if (!draft) return;

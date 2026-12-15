@@ -249,9 +249,49 @@ export function getGlassTileStyle(palette: DesignPalette): CSSProperties {
   return {
     background: dark ? hexToRgba(palette.accent, 0.12) : hexToRgba(palette.accent, 0.06),
     borderColor: hexToRgba(palette.accent, dark ? 0.28 : 0.14),
-    boxShadow: 'none',
+    boxShadow: dark ? '0 8px 20px -16px rgba(0,0,0,0.5)' : '0 8px 20px -16px rgba(42,38,35,0.14)',
     color: palette.text,
   };
+}
+
+/** Inner schedule/gift/wish/RSVP panels — warm fill + soft elevation (not flat wireframes). */
+export function getInnerCardStyle(palette: DesignPalette): CSSProperties {
+  const dark = isHexDark(palette.surface);
+  const wash = dark ? mixHex(palette.surface, '#ffffff', 0.06) : mixHex(palette.surface, '#fff8ef', 0.55);
+  return {
+    background: wash || palette.surface,
+    borderColor: hexToRgba(palette.accent, dark ? 0.3 : 0.18),
+    boxShadow: dark
+      ? '0 10px 28px -18px rgba(0,0,0,0.55)'
+      : '0 12px 28px -18px rgba(42,38,35,0.16)',
+    color: palette.text,
+  };
+}
+
+function mixHex(a: string, b: string, amount: number): string {
+  const parse = (hex: string) => {
+    const clean = hex.trim().replace(/^#/, '');
+    const full =
+      clean.length === 3
+        ? clean
+            .split('')
+            .map((ch) => ch + ch)
+            .join('')
+        : clean;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+    return {
+      r: parseInt(full.slice(0, 2), 16),
+      g: parseInt(full.slice(2, 4), 16),
+      b: parseInt(full.slice(4, 6), 16),
+    };
+  };
+  const left = parse(a);
+  const right = parse(b);
+  if (!left || !right) return a;
+  const t = Math.max(0, Math.min(1, amount));
+  const channel = (x: number, y: number) => Math.round(x + (y - x) * t);
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${toHex(channel(left.r, right.r))}${toHex(channel(left.g, right.g))}${toHex(channel(left.b, right.b))}`;
 }
 
 export function getRadiusClass(radius: BorderRadiusId): string {

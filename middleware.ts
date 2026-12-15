@@ -1,5 +1,5 @@
 const BOT = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|Telegram|Discordbot|LinkedInBot|facebookcatalog|Line|Slackbot/i;
-const SKIP_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies']);
+const SKIP_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies', '/legal', '/faq']);
 
 export default async function middleware(request: Request) {
   const userAgent = request.headers.get('user-agent') || '';
@@ -8,6 +8,7 @@ export default async function middleware(request: Request) {
   if (
     url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/assets') ||
+    url.pathname.startsWith('/p/') ||
     SKIP_PATHS.has(url.pathname)
   ) {
     return;
