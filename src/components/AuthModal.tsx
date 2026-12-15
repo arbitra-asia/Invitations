@@ -10,6 +10,7 @@ import {
   signOut,
 } from '../firebase';
 import { userFacingError } from '../utils/userFacingError';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 const IN_APP_UA = /FBAN|FBAV|FB_IAB|Messenger|Viber|Telegram|Line\/|Instagram|MicroMessenger|\bwv\b/i;
 
@@ -28,6 +29,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [error, setError] = useState('');
   const [offerSignIn, setOfferSignIn] = useState(false);
   const [info, setInfo] = useState('');
+  const trapRef = useFocusTrap(isOpen);
   const [awaitingVerify, setAwaitingVerify] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
@@ -186,6 +188,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       onClick={() => !loading && onClose()}
     >
       <div
+        ref={trapRef}
         className="w-full max-w-md bg-white rounded-2xl border border-black/10 p-6 sm:p-8 relative shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -288,8 +291,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
         <form onSubmit={handleEmailAuth} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-[#1C1826] mb-1">Email</label>
+            <label htmlFor="auth-email" className="block text-xs font-medium text-[#1C1826] mb-1">
+              Email
+            </label>
             <input
+              id="auth-email"
               type="email"
               required
               autoComplete="email"
@@ -300,8 +306,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#1C1826] mb-1">Password</label>
+            <label htmlFor="auth-password" className="block text-xs font-medium text-[#1C1826] mb-1">
+              Password
+            </label>
             <input
+              id="auth-password"
               type="password"
               required
               minLength={6}
@@ -316,6 +325,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           {error && (
             <div
               role="alert"
+              aria-live="assertive"
               className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-900 space-y-2"
             >
               <div className="flex items-start gap-2">

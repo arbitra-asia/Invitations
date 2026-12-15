@@ -158,14 +158,40 @@ export function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
 }
 
-export function isHexDark(hex: string): boolean {
+function channelLuminance(channel: number): number {
+  const c = channel / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+export function relativeLuminance(hex: string): number {
   const clean = (hex || '').trim().replace(/^#/, '');
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return false;
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance < 0.35;
+  if (!/^[0-9a-fA-F]{6}$/.test(clean) && !/^[0-9a-fA-F]{3}$/.test(clean)) return 1;
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((ch) => ch + ch)
+          .join('')
+      : clean;
+  const r = channelLuminance(parseInt(full.slice(0, 2), 16));
+  const g = channelLuminance(parseInt(full.slice(2, 4), 16));
+  const b = channelLuminance(parseInt(full.slice(4, 6), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(foreground: string, background: string): number {
+  const lighter = Math.max(relativeLuminance(foreground), relativeLuminance(background));
+  const darker = Math.min(relativeLuminance(foreground), relativeLuminance(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** WCAG AA for normal text is 4.5:1. */
+export function meetsTextContrast(foreground: string, background: string, minimum = 4.5): boolean {
+  return contrastRatio(foreground, background) >= minimum;
+}
+
+export function isHexDark(hex: string): boolean {
+  return relativeLuminance(hex) < 0.35;
 }
 
 /**

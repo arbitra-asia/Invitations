@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export function AppNotice({
   title,
@@ -12,10 +13,12 @@ export function AppNotice({
   actionLabel?: string;
   onClose: () => void;
 }) {
+  const trapRef = useFocusTrap(Boolean(message));
   if (!message) return null;
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/55 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="app-notice-title">
       <motion.div
+        ref={trapRef}
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}

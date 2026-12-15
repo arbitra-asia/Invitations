@@ -33,7 +33,7 @@ import { STOCK_GALLERY_ITEMS, WEDDING_STOCK_PHOTOS } from '../../data/weddingSto
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { galleryPresentation, hasText, isStockGiftNote, sectionVisible, visibleText } from '../../utils/pageContent';
 import { sectionOrderIndex } from '../../utils/designPresentation';
-import { sanitizeHttpUrl } from '../../utils/safeUrl';
+import { mapsEmbedUrl, sanitizeHttpUrl } from '../../utils/safeUrl';
 import { parseYangonDateTime, yangonEndOfDayMs } from '../../utils/retention';
 import { EditorialPhoto } from './EditorialPhoto';
 import { SectionOrnamentDivider } from './Ornaments';
@@ -62,40 +62,70 @@ export const InvitationTopUtilityBar: React.FC<{
   embedded?: boolean;
 }> = ({ language, onLanguageChange, invitation, palette, embedded = false }) => {
   const [playing, setPlaying] = useState(false);
+  const [musicError, setMusicError] = useState('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const plan = PLAN_DEFINITIONS[invitation.plan];
   const showMusic = invitation.visibleSections.music && plan.musicAndVideo;
+  const trackUrl =
+    invitation.musicConfig?.mode === 'url' ? sanitizeHttpUrl(invitation.musicConfig.audioUrl) : '';
 
   useEffect(() => {
     return () => {
       stopGentleChime();
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current = null;
       }
     };
   }, []);
 
-  const toggleAudio = () => {
+  useEffect(() => {
+    stopGentleChime();
+    setPlaying(false);
+    setMusicError('');
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+  }, [trackUrl]);
+
+  const toggleAudio = async () => {
     if (playing) {
       stopGentleChime();
       if (audioRef.current) audioRef.current.pause();
       setPlaying(false);
-    } else {
-      const safeAudioUrl =
-        invitation.musicConfig?.mode === 'url'
-          ? sanitizeHttpUrl(invitation.musicConfig.audioUrl)
-          : '';
-      if (safeAudioUrl) {
-        if (!audioRef.current || audioRef.current.src !== safeAudioUrl) {
-          audioRef.current = new Audio(safeAudioUrl);
-          audioRef.current.loop = true;
-        }
-        audioRef.current.play().catch(() => startGentleChime());
-      } else {
-        startGentleChime();
-      }
-      setPlaying(true);
+      return;
     }
+
+    setMusicError('');
+    if (trackUrl) {
+      if (!audioRef.current || audioRef.current.src !== trackUrl) {
+        audioRef.current = new Audio(trackUrl);
+        audioRef.current.loop = true;
+        audioRef.current.addEventListener('play', () => setPlaying(true));
+        audioRef.current.addEventListener('pause', () => setPlaying(false));
+        audioRef.current.addEventListener('ended', () => setPlaying(false));
+        audioRef.current.addEventListener('error', () => {
+          setPlaying(false);
+          setMusicError(language === 'my' ? 'တေးသံ ဖွင့်မရပါ။' : 'That track could not play. Check the link or try again.');
+        });
+      }
+      try {
+        await audioRef.current.play();
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+        setMusicError(
+          language === 'my'
+            ? 'တေးသံ ဖွင့်ရန် တို့ပါ။ တချို့ဖုန်းများတွင် ခွင့်ပြုရန် လိုပါသည်။'
+            : 'Tap again to allow music. Some phones block autoplay.'
+        );
+      }
+      return;
+    }
+
+    startGentleChime();
+    setPlaying(true);
   };
 
   return (
@@ -113,22 +143,32 @@ export const InvitationTopUtilityBar: React.FC<{
     >
       <div className="flex items-center gap-1.5 sm:gap-2">
         {showMusic && (
-          <button
-            type="button"
-            onClick={toggleAudio}
-            className="min-h-[34px] px-2 text-[10px] font-medium tracking-[0.16em] uppercase inline-flex items-center gap-1 border transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer"
-            style={{
-              borderColor: hexToRgba(palette.accent, 0.4),
-              color: palette.muted,
-              background: 'transparent',
-            }}
-            aria-label={playing ? 'Pause music' : 'Play music'}
-          >
-            {playing ? <Pause className="w-3 h-3" /> : <Music className="w-3 h-3" />}
-            <span className="hidden sm:inline">
-              {playing ? (language === 'my' ? 'ပိတ်ရန်' : 'Pause') : (language === 'my' ? 'တေးသံ' : 'Music')}
-            </span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                void toggleAudio();
+              }}
+              className="min-h-[34px] px-2 text-[10px] font-medium tracking-[0.16em] uppercase inline-flex items-center gap-1 border transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer"
+              style={{
+                borderColor: hexToRgba(palette.accent, 0.4),
+                color: palette.muted,
+                background: 'transparent',
+              }}
+              aria-label={playing ? 'Pause music' : 'Play music'}
+              aria-pressed={playing}
+            >
+              {playing ? <Pause className="w-3 h-3" /> : <Music className="w-3 h-3" />}
+              <span className="hidden sm:inline">
+                {playing ? (language === 'my' ? 'ပိတ်ရန်' : 'Pause') : (language === 'my' ? 'တေးသံ' : 'Music')}
+              </span>
+            </button>
+            {musicError && (
+              <p className="absolute right-0 top-full mt-1 w-44 rounded-md bg-white/95 px-2 py-1 text-[10px] leading-snug shadow" style={{ color: palette.text }} role="status" aria-live="polite">
+                {musicError}
+              </p>
+            )}
+          </div>
         )}
 
         <div
@@ -306,6 +346,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   // Gallery photos (respecting plan photoCap)
   const galleryAssets = useMemo(
     () => media.filter((m) => m.kind === 'gallery').slice(0, plan.photoCap),
+    [media, plan.photoCap]
+  );
+  const albumAssets = useMemo(
+    () => media.filter((m) => m.kind === 'album').slice(0, plan.photoCap),
     [media, plan.photoCap]
   );
   const galleryMode = galleryPresentation({
@@ -714,7 +758,19 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                       </p>
                     )}
                     {sanitizeHttpUrl(ev.googleMapsUrl) && (
-                      <div className="mt-4">
+                      <div className="mt-4 space-y-3">
+                        {mapsEmbedUrl(ev.googleMapsUrl) && (
+                          <div className="overflow-hidden rounded-md border" style={{ borderColor: hexToRgba(palette.accent, 0.22) }}>
+                            <iframe
+                              title={language === 'my' ? 'နေရာမြေပုံ' : 'Venue map'}
+                              src={mapsEmbedUrl(ev.googleMapsUrl)}
+                              className="h-44 w-full border-0"
+                              loading="lazy"
+                              referrerPolicy="no-referrer-when-downgrade"
+                              allowFullScreen
+                            />
+                          </div>
+                        )}
                         <a
                           href={sanitizeHttpUrl(ev.googleMapsUrl)}
                           target="_blank"
@@ -815,6 +871,51 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   : 'Photos appear here once the host uploads a gallery.'}
               </p>
             )}
+          </motion.section>
+        </>
+      )}
+
+      {/* Host guest album (Premium) */}
+      {invitation.guestAlbum && albumAssets.length > 0 && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.65 }}
+          >
+            <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
+              {language === 'my' ? 'ဧည့်သည်ဓာတ်ပုံအယ်လ်ဘမ်' : 'Guest Album'}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {albumAssets.map((img) => (
+                <figure
+                  key={img.id}
+                  className="group overflow-hidden border"
+                  style={{
+                    ...cardSurface,
+                    background: 'transparent',
+                    boxShadow: 'none',
+                    borderColor: hexToRgba(palette.accent, 0.22),
+                  }}
+                >
+                  <EditorialPhoto
+                    src={img.dataUrl}
+                    alt={img.caption || (language === 'my' ? 'ဧည့်သည်ဓာတ်ပုံ' : 'Guest album photo')}
+                    accent={palette.accent}
+                    fallbackTitle={copy.headline}
+                    className="w-full h-72"
+                    imgClassName="w-full h-full object-cover invite-media"
+                  />
+                  {img.caption && (
+                    <figcaption className="p-3 text-xs text-center" style={{ color: palette.muted }}>
+                      {img.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              ))}
+            </div>
           </motion.section>
         </>
       )}
@@ -1083,10 +1184,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  <label htmlFor="wish-name" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                     {language === 'my' ? 'အမည်' : 'Your Name'}
                   </label>
                   <input
+                    id="wish-name"
                     type="text"
                     required
                     maxLength={100}
@@ -1097,10 +1199,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  <label htmlFor="wish-relation" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                     {language === 'my' ? 'တော်စပ်ပုံ (ဥပမာ - သူငယ်ချင်း)' : 'Relationship (optional)'}
                   </label>
                   <input
+                    id="wish-relation"
                     type="text"
                     maxLength={80}
                     value={wishRelation}
@@ -1111,7 +1214,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                <label htmlFor="wish-message" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                   {language === 'my'
                     ? 'ဆုမွန်ကောင်းစကား'
                     : copy.eventType === 'wedding'
@@ -1119,6 +1222,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                       : 'Leave a message'}
                 </label>
                 <textarea
+                  id="wish-message"
                   required
                   rows={3}
                   maxLength={600}
@@ -1139,7 +1243,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                     ? language === 'my' ? 'ပေးပို့နေပါသည်...' : 'Sending...'
                     : language === 'my' ? 'ဆုတောင်းစကား ပေးပို့ရန်' : 'Send Blessing'}
                 </button>
-                {wishFeedback && <p className="text-xs font-medium" style={{ color: palette.accent }}>{wishFeedback}</p>}
+                {wishFeedback && (
+                  <p className="text-xs font-medium" style={{ color: palette.accent }} role="status" aria-live="polite">
+                    {wishFeedback}
+                  </p>
+                )}
               </div>
             </form>
 
@@ -1264,10 +1372,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                <label htmlFor="rsvp-name" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                   {language === 'my' ? 'အမည်' : 'Full Name'}
                 </label>
                 <input
+                  id="rsvp-name"
                   type="text"
                   required
                   maxLength={120}
@@ -1278,12 +1387,13 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                <label htmlFor="rsvp-phone" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                   {rsvpAttending
                     ? language === 'my' ? 'ဖုန်းနံပါတ် / Viber (ရှိပါက)' : 'Phone / Viber (optional)'
                     : language === 'my' ? 'ဖုန်းနံပါတ် (မဖြစ်မနေ မလိုပါ)' : 'Phone / Viber (optional)'}
                 </label>
                 <input
+                  id="rsvp-phone"
                   type="tel"
                   maxLength={40}
                   value={rsvpPhone}
@@ -1298,10 +1408,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             {rsvpAttending && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                  <label htmlFor="rsvp-seats" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                     {language === 'my' ? 'တက်ရောက်မည့် ဦးရေ' : 'Number of Guests'}
                   </label>
                   <select
+                    id="rsvp-seats"
                     value={rsvpSeats}
                     onChange={(e) => setRsvpSeats(Number(e.target.value))}
                     className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
@@ -1317,10 +1428,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
                 {invitation.rsvpConfig.askMeal && (
                   <div>
-                    <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                    <label htmlFor="rsvp-meal" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                       {language === 'my' ? 'အစားအသောက် ရွေးချယ်မှု' : 'Dietary Preference'}
                     </label>
                     <select
+                      id="rsvp-meal"
                       value={rsvpMeal}
                       onChange={(e) => setRsvpMeal(e.target.value)}
                       className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
@@ -1338,10 +1450,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
 
             {invitation.rsvpConfig.askNotes && (
               <div>
-                <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
+                <label htmlFor="rsvp-notes" className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
                   {copy.notesLabel}
                 </label>
                 <input
+                  id="rsvp-notes"
                   type="text"
                   maxLength={500}
                   value={rsvpNotes}
@@ -1352,7 +1465,11 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               </div>
             )}
 
-            {rsvpError && <p className="text-xs text-rose-400">{rsvpError}</p>}
+            {rsvpError && (
+              <p className="text-xs text-rose-400" role="alert" aria-live="assertive">
+                {rsvpError}
+              </p>
+            )}
 
             <button
               type="submit"

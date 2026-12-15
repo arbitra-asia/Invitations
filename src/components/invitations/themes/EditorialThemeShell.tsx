@@ -4,6 +4,7 @@ import { BaseLayoutId } from '../../../types/invitation';
 import {
   getAmbientBackdropStyle,
   getBodyFontClass,
+  getCardSurfaceStyle,
   getDisplayFontClass,
   hexToRgba,
   isHexDark,
@@ -19,7 +20,7 @@ import { burmeseAttr, containsBurmese } from '../../../utils/myanmarText';
 import { ThemeRenderProps } from './ThemeProps';
 import { InvitationSections, InvitationTopUtilityBar } from '../InvitationSections';
 import { EditorialPhoto } from '../EditorialPhoto';
-import { AmbientPetalLayer, ArtDecoSunburst, CelestialStarfield, MonogramCrest } from '../Ornaments';
+import { AmbientConfetti, AmbientPetalLayer, ArtDecoSunburst, CelestialStarfield, MonogramCrest } from '../Ornaments';
 import { openCookiePreferencesDialog } from '../../legal/CookieConsentBanner';
 
 interface EditorialThemeShellProps extends ThemeRenderProps {
@@ -57,6 +58,10 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   const heroStyle =
     invitation.heroStyle || tokens?.heroStyle || (layout === 'botanical' || layout === 'evening' ? 'split' : 'overlay');
   const isSplitHero = heroStyle === 'split';
+  const isStackedHero = heroStyle === 'stacked';
+  const isCenteredHero = heroStyle === 'centered';
+  const cardStyle = tokens?.cardStyle || 'solid';
+  const sheetSurface = getCardSurfaceStyle(palette);
   const duration = tokens ? motionDuration(tokens.motionLevel, 0.72) : 0.72;
   const heroPad = tokens
     ? densityPadding(tokens.sectionDensity, 'px-6 sm:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10')
@@ -90,6 +95,9 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
           {tokens.ambientEffect === 'sunburst' && (
             <ArtDecoSunburst accent={palette.accent} secondary={secondary} />
           )}
+          {tokens.ambientEffect === 'confetti' && (
+            <AmbientConfetti accent={palette.accent} secondary={secondary} count={12} />
+          )}
         </>
       ) : null}
 
@@ -99,14 +107,19 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
           data-burmese={language === 'my' ? 'true' : undefined}
           className="stationery-sheet relative overflow-hidden"
           style={{
-            background: palette.surface,
+            background: cardStyle === 'outline' ? 'transparent' : palette.surface,
             color: palette.text,
-            boxShadow: dark
-              ? `0 1px 2px ${hexToRgba('#000', 0.25)}, 0 18px 48px -20px ${hexToRgba('#000', 0.55)}`
-              : '0 1px 2px rgba(42,38,35,0.06), 0 16px 44px -18px rgba(42,38,35,0.14)',
+            border: cardStyle === 'outline' ? `1px solid ${hexToRgba(secondary, 0.45)}` : undefined,
+            backdropFilter: cardStyle === 'glass' ? 'blur(10px)' : undefined,
+            boxShadow:
+              cardStyle === 'outline'
+                ? 'none'
+                : dark
+                  ? `0 1px 2px ${hexToRgba('#000', 0.25)}, 0 18px 48px -20px ${hexToRgba('#000', 0.55)}`
+                  : sheetSurface.boxShadow || '0 1px 2px rgba(42,38,35,0.06), 0 16px 44px -18px rgba(42,38,35,0.14)',
           }}
         >
-          {/* Double gold hairline frame */}
+          {/* Double gold hairline frame — sits on the stationery sheet */}
           <div
             className="pointer-events-none absolute inset-3 sm:inset-4 border z-20"
             style={{ borderColor: hexToRgba(secondary, dark ? 0.4 : 0.42) }}
@@ -127,19 +140,44 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
           />
 
           <header className="relative z-10">
-            <div className={`relative ${heroPad}`}>
+            <div className={`relative ${heroPad} ${heroStyle === 'overlay' && heroPhotoSrc ? 'min-h-[22rem] sm:min-h-[26rem]' : ''}`}>
+              {heroStyle === 'overlay' && heroPhotoSrc && (
+                <div className="absolute inset-0 overflow-hidden">
+                  <EditorialPhoto
+                    src={heroPhotoSrc}
+                    alt=""
+                    accent={palette.accent}
+                    fallbackTitle={copy.headline}
+                    className="w-full h-full"
+                    imgClassName="w-full h-full object-cover object-[50%_28%] invite-media editorial-film"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: `linear-gradient(180deg, ${hexToRgba(palette.surface, 0.2)} 0%, ${hexToRgba(palette.surface, 0.92)} 72%, ${palette.surface} 100%)`,
+                    }}
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
               <div
-                className={`grid items-center gap-7 sm:gap-10 ${
+                className={`relative grid items-center gap-7 sm:gap-10 ${
                   isSplitHero && heroPhotoSrc ? 'lg:grid-cols-[0.95fr_1.05fr] lg:gap-12' : ''
-                }`}
+                } ${isStackedHero && heroPhotoSrc ? 'grid-rows-[auto_auto]' : ''}`}
               >
-                {heroPhotoSrc && (
+                {heroPhotoSrc && heroStyle !== 'overlay' && (
                   <motion.div
                     initial={{ opacity: 0, y: duration === 0 ? 0 : 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration, ease: [0.16, 1, 0.3, 1] }}
-                    className={`relative mx-auto w-full max-w-[9.5rem] sm:max-w-[11.5rem] ${
-                      isSplitHero ? 'lg:order-2 lg:max-w-[15rem]' : 'order-2'
+                    className={`relative mx-auto w-full ${
+                      isSplitHero
+                        ? 'lg:order-2 max-w-[9.5rem] sm:max-w-[11.5rem] lg:max-w-[15rem]'
+                        : isStackedHero
+                          ? 'order-1 max-w-md'
+                          : isCenteredHero
+                            ? 'order-2 max-w-[8.5rem] sm:max-w-[10rem]'
+                            : 'order-2 max-w-[9.5rem] sm:max-w-[11.5rem]'
                     }`}
                   >
                     <div
@@ -148,7 +186,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                       aria-hidden="true"
                     />
                     <div
-                      className="relative aspect-[4/5] overflow-hidden border"
+                      className={`relative overflow-hidden border ${isStackedHero ? 'aspect-[16/10]' : 'aspect-[4/5]'}`}
                       style={{ borderColor: hexToRgba(secondary, 0.55) }}
                     >
                       <EditorialPhoto
@@ -170,7 +208,9 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   className={`text-center space-y-3.5 sm:space-y-4 ${
                     isSplitHero && heroPhotoSrc
                       ? 'lg:text-left lg:order-1'
-                      : 'order-1 max-w-xl mx-auto'
+                      : isStackedHero
+                        ? 'order-2 max-w-xl mx-auto'
+                        : 'order-1 max-w-xl mx-auto'
                   }`}
                 >
                   <div className={`flex ${isSplitHero && heroPhotoSrc ? 'justify-center lg:justify-start' : 'justify-center'}`}>

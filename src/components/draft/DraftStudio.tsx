@@ -38,6 +38,7 @@ import {
 } from '../../utils/blankDraft';
 import { compressImageToWebP } from '../../utils/media';
 import { getContrastRatio } from '../../utils/contrast';
+import { isLikelyZawgyi } from '../../utils/myanmarText';
 import { ensureThemeFonts } from '../../utils/themeFonts';
 import { recordAnalyticsEvent } from '../../utils/analytics';
 import {
@@ -2103,6 +2104,8 @@ function LineField({
   autoFocus?: boolean;
 }) {
   const isDate = type === 'date';
+  const fieldId = `line-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const zawgyi = myanmar && isLikelyZawgyi(value);
   const fieldClass = `mt-1.5 w-full border-b-2 border-black/15 focus:border-[#8C54A3] bg-transparent py-2.5 outline-none transition-colors placeholder:text-black/25 ${
     isDate
       ? 'font-arbitra-body tabular-nums text-lg sm:text-xl font-medium text-[#1C1826]'
@@ -2114,19 +2117,24 @@ function LineField({
     ? { fontFamily: "'Noto Serif Myanmar', 'Padauk', serif", lineHeight: 1.8, fontSize: '1.35rem' }
     : { lineHeight: multiline ? 1.55 : 1.2 };
   return (
-    <label className="block">
-      <span className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">{label}</span>
+    <div className="block">
+      <label htmlFor={fieldId} className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">
+        {label}
+      </label>
       {multiline ? (
         <textarea
+          id={fieldId}
           value={value}
           rows={3}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           className={`${fieldClass} resize-none`}
           style={fieldStyle}
+          lang={myanmar ? 'my' : undefined}
         />
       ) : (
         <input
+          id={fieldId}
           type={type}
           value={value}
           autoFocus={autoFocus}
@@ -2134,8 +2142,14 @@ function LineField({
           onChange={(event) => onChange(event.target.value)}
           className={fieldClass}
           style={fieldStyle}
+          lang={myanmar ? 'my' : undefined}
         />
       )}
-    </label>
+      {zawgyi && (
+        <p className="mt-1.5 text-xs text-amber-800" role="status" aria-live="polite">
+          This looks like Zawgyi encoding. Convert to Unicode (Pyidaungsu / Noto) so guests on modern phones can read it.
+        </p>
+      )}
+    </div>
   );
 }

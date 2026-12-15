@@ -231,6 +231,13 @@
   line-height: 1.45;
 }
 
+.my-heading.my-prose,
+[lang='my'] .my-heading,
+[data-burmese='true'] .my-heading {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
 [lang='my'] h1,
 [lang='my'] h2,
 [lang='my'] h3,

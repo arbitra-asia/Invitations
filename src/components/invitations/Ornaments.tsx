@@ -197,6 +197,44 @@ export const SectionOrnamentDivider: React.FC<{
   return <div style={style}>{graphic}</div>;
 };
 
+export const AmbientConfetti: React.FC<{
+  accent: string;
+  secondary?: string;
+  count?: number;
+}> = ({ accent, secondary, count = 10 }) => {
+  const sec = secondary || accent;
+  const pieces = Array.from({ length: Math.min(count, 14) }, (_, i) => ({
+    left: `${6 + ((i * 9) % 88)}%`,
+    top: `${8 + ((i * 13) % 70)}%`,
+    size: 4 + (i % 3),
+    rotate: (i * 37) % 360,
+    delay: (i % 5) * 0.35,
+    duration: 7 + (i % 4),
+    color: i % 3 === 0 ? accent : i % 3 === 1 ? sec : hexToRgba(accent, 0.55),
+  }));
+
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+      {pieces.map((p, idx) => (
+        <motion.span
+          key={idx}
+          className="absolute block rounded-[1px]"
+          style={{
+            left: p.left,
+            top: p.top,
+            width: p.size,
+            height: p.size * 1.6,
+            backgroundColor: p.color,
+          }}
+          initial={{ opacity: 0.15, y: 0, rotate: p.rotate }}
+          animate={{ opacity: [0.12, 0.35, 0.12], y: [0, 18, 0], rotate: [p.rotate, p.rotate + 40, p.rotate] }}
+          transition={{ duration: p.duration, repeat: Infinity, delay: p.delay, ease: 'easeInOut' }}
+        />
+      ))}
+    </div>
+  );
+};
+
 export const AmbientPetalLayer: React.FC<{
   accent: string;
   secondary?: string;
