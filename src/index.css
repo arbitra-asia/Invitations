@@ -11,17 +11,17 @@
 }
 
 .font-arbitra-display {
-  font-family: 'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans Myanmar', sans-serif;
-  letter-spacing: -0.03em;
+  font-family: 'Cormorant Garamond', 'Noto Serif Myanmar', Georgia, serif;
+  letter-spacing: -0.02em;
 }
 
 .font-arbitra-body {
-  font-family: 'DM Sans', 'Noto Sans Myanmar', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Myanmar', system-ui, sans-serif;
 }
 
 .font-arbitra-label {
-  font-family: 'Inter', 'DM Sans', sans-serif;
-  letter-spacing: 0.16em;
+  font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -61,13 +61,13 @@
 .landing-blob {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(70px);
-  opacity: 0.28;
+  filter: blur(72px);
+  opacity: 0.24;
   animation: landingFloat 12s ease-in-out infinite;
 }
 
 .landing-shell[data-theme='dark'] .landing-blob {
-  opacity: 0.35;
+  opacity: 0.3;
 }
 
 @keyframes landingFloat {
@@ -77,6 +77,27 @@
   }
   50% {
     transform: translate3d(18px, -24px, 0) scale(1.08);
+  }
+}
+
+@keyframes heroGentleFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.hero-float {
+  animation: heroGentleFloat 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-blob,
+  .hero-float {
+    animation: none;
   }
 }
 
@@ -94,81 +115,52 @@
 
 .landing-btn-primary {
   align-items: center;
-  gap: 0.55rem;
-  min-height: 48px;
-  padding: 0.8rem 1.35rem;
-  border-radius: 9999px;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.7rem 1.4rem;
+  border-radius: 0.5rem;
   font-weight: 600;
-  font-size: 0.9rem;
-  color: #fff;
+  font-size: 0.875rem;
+  color: #ffffff;
   background: linear-gradient(135deg, rgb(var(--purple)), rgb(var(--cyan)));
-  box-shadow: 0 12px 28px rgb(var(--purple) / 0.28);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 10px 26px rgb(var(--purple) / 0.24);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing-shell[data-theme='dark'] .landing-btn-primary {
+  color: #0b0f17;
 }
 
 .landing-btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 36px rgb(var(--cyan) / 0.28);
+  box-shadow: 0 14px 32px rgb(var(--cyan) / 0.26);
 }
 
 .landing-btn-primary:active {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0) scale(0.985);
 }
 
 .landing-btn-secondary {
   align-items: center;
-  min-height: 48px;
-  padding: 0.8rem 1.25rem;
-  border-radius: 9999px;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.7rem 1.3rem;
+  border-radius: 0.5rem;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: rgb(var(--fg));
   border: 1px solid rgb(var(--line) / 0.16);
-  background: rgb(var(--card) / 0.55);
-  transition: border-color 0.25s ease, background 0.25s ease, transform 0.18s ease;
+  background: rgb(var(--card) / 0.75);
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
 }
 
 .landing-btn-secondary:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 .landing-btn-secondary:hover {
   border-color: rgb(var(--purple) / 0.55);
   background: rgb(var(--purple) / 0.08);
-}
-
-.landing-theme-toggle {
-  width: 44px;
-  height: 26px;
-  border-radius: 9999px;
-  border: 1.5px solid rgb(var(--purple) / 0.35);
-  background: rgb(var(--purple) / 0.08);
-  padding: 2px;
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-  transition: background 0.25s ease, border-color 0.25s ease;
-}
-
-.landing-theme-toggle .knob {
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  background: rgb(var(--purple));
-  display: grid;
-  place-items: center;
-  transition: transform 0.25s ease;
-  color: #fff;
-}
-
-.landing-shell[data-theme='dark'] .landing-theme-toggle .knob {
-  transform: translateX(18px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-blob {
-    animation: none;
-  }
 }
 
 .font-mono-tabular {
@@ -228,36 +220,6 @@
 }
 
 /* Burmese script vertical diacritic safety */
-.draft-watermark {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.draft-watermark span {
-  position: absolute;
-  left: -35%;
-  top: -15%;
-  width: 170%;
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
-  gap: 4.75rem 2.25rem;
-  transform: rotate(-28deg);
-  font-family: 'Space Grotesk', 'Noto Sans Myanmar', sans-serif;
-}
-
-.draft-watermark em {
-  font-style: normal;
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(42, 26, 22, 0.38);
-  white-space: nowrap;
-}
-
 .my-prose {
   font-family: 'Noto Sans Myanmar', 'Noto Serif Myanmar', sans-serif;
   line-height: 1.85;

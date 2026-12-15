@@ -10,6 +10,7 @@ import {
   fetchAllAdminOrders,
   findCoupleInvitations,
   provisionCoupleTenant,
+  purgeExpiredInvitations,
   seedFiveDemoCouples,
   toggleOrderPaidStatus,
   updateInvitationStatusAndPlan,
@@ -18,6 +19,8 @@ import { ADMIN_EMAIL } from '../../firebase';
 import { userFacingError } from '../../utils/userFacingError';
 import { DesignBuilderTab } from './DesignBuilderTab';
 import { AdminQueue } from './AdminQueue';
+import { ConfirmModal } from '../ConfirmModal';
+import { getRetentionSummary, isTimestampExpired } from '../../utils/retention';
 
 interface AdminConsoleProps {
   user: User;
@@ -55,6 +58,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
   });
   const [creating, setCreating] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [purgingExpired, setPurgingExpired] = useState(false);
+  const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CommercialOrder | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadDesigns = async () => {
     const list = await fetchAllAdminDesigns();
@@ -175,6 +182,27 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
     [orders]
   );
 
+  const expiredInvitations = useMemo(
+    () => invitations.filter((inv) => isTimestampExpired(inv.expiresAt)),
+    [invitations]
+  );
+
+  const handlePurgeExpired = async () => {
+    if (purgingExpired || expiredInvitations.length === 0) return;
+    setPurgingExpired(true);
+    setNotice('');
+    try {
+      const removed = await purgeExpiredInvitations(invitations, orders);
+      setNotice(`Removed ${removed} expired invitation link(s) past the post-event window.`);
+      setPurgeConfirmOpen(false);
+      await loadData();
+    } catch (err) {
+      setNotice(userFacingError(err, 'Failed to purge expired links.'));
+    } finally {
+      setPurgingExpired(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F8FB] text-slate-900 font-arbitra-body">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
@@ -290,13 +318,25 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-[#0F2B5B]">Invitation tenants &amp; MMK orders</h2>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search slug, host, or email..."
-              className="min-h-[40px] w-full sm:w-72 px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F2B5B]"
-            />
+            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+              {expiredInvitations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPurgeConfirmOpen(true)}
+                  disabled={purgingExpired}
+                  className="px-3.5 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  {purgingExpired ? 'Removing expired…' : `Remove expired (${expiredInvitations.length})`}
+                </button>
+              )}
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search slug, host, or email..."
+                className="min-h-[40px] w-full sm:w-72 px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F2B5B]"
+              />
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -391,7 +431,22 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                           </button>
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-600 tabular-nums">
-                          {ord.expiresAt.slice(0, 10)}
+                          {(() => {
+                            const retention = inv ? getRetentionSummary(inv) : null;
+                            const expired = retention ? retention.isExpired : isTimestampExpired(ord.expiresAt);
+                            return (
+                              <div>
+                                <span>{ord.expiresAt.slice(0, 10)}</span>
+                                {expired ? (
+                                  <span className="block text-[11px] font-semibold text-rose-700">Expired · Ready to remove</span>
+                                ) : retention?.phase === 'post_event_window' ? (
+                                  <span className="block text-[11px] font-medium text-amber-700">
+                                    {retention.daysRemainingBeforeRemoval}d left post-event
+                                  </span>
+                                ) : null}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
@@ -430,28 +485,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={async () => {
-                                const ok = window.confirm(
-                                  `Permanently delete /${ord.slug}?\n\nThis removes the invitation, slug, access, guests, RSVPs, wishes, media, and order.`
-                                );
-                                if (!ok) return;
-                                const typed = window.prompt(`Type the slug "${ord.slug}" to confirm:`);
-                                if (typed?.trim().toLowerCase() !== ord.slug.toLowerCase()) {
-                                  setNotice('Deletion cancelled — slug did not match.');
-                                  return;
-                                }
-                                try {
-                                  await deleteInvitation({
-                                    invitationId: ord.invitationId,
-                                    slug: ord.slug,
-                                    orderId: ord.id,
-                                  });
-                                  setNotice(`Deleted /${ord.slug}.`);
-                                  await loadData();
-                                } catch (err) {
-                                  setNotice(userFacingError(err, 'Delete failed.'));
-                                }
-                              }}
+                              onClick={() => setDeleteTarget(ord)}
                               className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
                               title="Delete invitation"
                             >
@@ -615,6 +649,46 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
             </form>
           </div>
         </div>
+      )}
+      {deleteTarget && (
+        <ConfirmModal
+          title={`Delete /${deleteTarget.slug}?`}
+          message="This permanently removes the invitation, slug, access record, guests, RSVPs, wishes, media, and order. This cannot be undone."
+          confirmLabel="Delete permanently"
+          destructive
+          busy={deleting}
+          requireMatch={deleteTarget.slug}
+          requireMatchLabel={`Type "${deleteTarget.slug}" to confirm deletion:`}
+          onConfirm={async () => {
+            setDeleting(true);
+            try {
+              await deleteInvitation({
+                invitationId: deleteTarget.invitationId,
+                slug: deleteTarget.slug,
+                orderId: deleteTarget.id,
+              });
+              setNotice(`Deleted /${deleteTarget.slug}.`);
+              setDeleteTarget(null);
+              await loadData();
+            } catch (err) {
+              setNotice(userFacingError(err, 'Delete failed.'));
+            } finally {
+              setDeleting(false);
+            }
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+      {purgeConfirmOpen && (
+        <ConfirmModal
+          title={`Remove ${expiredInvitations.length} expired invitation(s)?`}
+          message="This permanently removes all invitations whose 15–20 day post-event retention window has ended, freeing their URLs and clearing their subcollections."
+          confirmLabel="Remove all expired"
+          destructive
+          busy={purgingExpired}
+          onConfirm={handlePurgeExpired}
+          onCancel={() => setPurgeConfirmOpen(false)}
+        />
       )}
     </div>
   );

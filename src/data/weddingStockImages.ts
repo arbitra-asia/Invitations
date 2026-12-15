@@ -4,6 +4,10 @@ import bridePortraitImg from '../assets/images/bride_editorial_portrait_17960409
 import ceremonyFloralImg from '../assets/images/wedding_ceremony_floral_1796040919475.jpg';
 import ringsStationeryImg from '../assets/images/wedding_rings_stationery_1796040919520.jpg';
 import receptionCandlesImg from '../assets/images/wedding_reception_candles_1796040920764.jpg';
+import stationeryWaxHeroImg from '../assets/images/stationery_wax_hero_1797272083771.jpg';
+import birthdayDinnerImg from '../assets/images/birthday_editorial_dinner_1797272084136.jpg';
+import partySoireeImg from '../assets/images/party_evening_soiree_1797272084962.jpg';
+import corporateGalaImg from '../assets/images/corporate_gala_keynote_1797272085017.jpg';
 
 export const WEDDING_STOCK_PHOTOS = {
   coupleHero: coupleHeroImg,
@@ -12,6 +16,14 @@ export const WEDDING_STOCK_PHOTOS = {
   ceremonyFloral: ceremonyFloralImg,
   ringsStationery: ringsStationeryImg,
   receptionCandles: receptionCandlesImg,
+} as const;
+
+export const CELEBRATION_SHOWCASE_PHOTOS = {
+  stationeryHero: stationeryWaxHeroImg,
+  wedding: coupleHeroImg,
+  birthday: birthdayDinnerImg,
+  party: partySoireeImg,
+  corporate: corporateGalaImg,
 } as const;
 
 export interface StockGalleryPhoto {

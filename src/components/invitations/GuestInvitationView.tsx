@@ -283,14 +283,14 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
             {statusReason === 'paused'
               ? 'Invitation Currently Paused'
               : statusReason === 'expired'
-              ? 'Invitation Archived'
+              ? 'Invitation Link Removed'
               : 'Invitation Not Found'}
           </h1>
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
             {statusReason === 'paused'
               ? 'This invitation is temporarily paused by the host or studio administrator.'
               : statusReason === 'expired'
-              ? 'The hosting window for this celebration has concluded.'
+              ? 'This event has concluded and the invitation link has been removed following our 15–20 day post-event retention window.'
               : 'Please double-check the invitation link shared with you.'}
           </p>
           {onNavigateHome && (

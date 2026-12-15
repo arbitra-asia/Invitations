@@ -19,6 +19,7 @@ import { ThemeRenderProps } from './ThemeProps';
 import { InvitationSections, InvitationTopUtilityBar } from '../InvitationSections';
 import { EditorialPhoto } from '../EditorialPhoto';
 import { AmbientPetalLayer, ArtDecoSunburst, CelestialStarfield, MonogramCrest } from '../Ornaments';
+import { openCookiePreferencesDialog } from '../../legal/CookieConsentBanner';
 
 interface EditorialThemeShellProps extends ThemeRenderProps {
   layout: BaseLayoutId;
@@ -61,9 +62,12 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
     : 'px-6 sm:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10';
   const portraitMode = copy.portraitMode;
   const dark = isHexDark(palette.surface);
+  const hasCustomPaper = Boolean(invitation.customSurfaceColors?.bg || invitation.customSurfaceColors?.surface);
   const studioBg = dark
     ? `radial-gradient(circle at 18% 12%, ${hexToRgba('#fff', 0.06)} 0%, transparent 46%), ${palette.bg}`
-    : `radial-gradient(circle at 18% 12%, rgba(255,255,255,0.5) 0%, transparent 48%), radial-gradient(circle at 86% 82%, ${hexToRgba(secondary, 0.1)} 0%, transparent 42%), #E7E0D5`;
+    : hasCustomPaper
+      ? `radial-gradient(circle at 18% 12%, rgba(255,255,255,0.45) 0%, transparent 48%), linear-gradient(155deg, ${palette.bg} 0%, rgba(28,24,38,0.08) 100%)`
+      : `radial-gradient(circle at 18% 12%, rgba(255,255,255,0.5) 0%, transparent 48%), radial-gradient(circle at 86% 82%, ${hexToRgba(secondary, 0.1)} 0%, transparent 42%), #E7E0D5`;
 
   return (
     <div
@@ -327,6 +331,32 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             <p className="mt-2 text-[10px] uppercase tracking-[0.24em]" style={{ color: palette.muted }}>
               {copy.dateLabel}
             </p>
+            {!props.embeddedChrome && (
+              <div
+                className="mt-8 pt-4 border-t flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] tracking-[0.06em]"
+                style={{ borderColor: hexToRgba(secondary, 0.22), color: palette.muted }}
+              >
+                <a href="/terms" className="hover:underline">
+                  Terms
+                </a>
+                <span aria-hidden="true">·</span>
+                <a href="/privacy" className="hover:underline">
+                  Privacy
+                </a>
+                <span aria-hidden="true">·</span>
+                <a href="/cookies" className="hover:underline">
+                  Cookies
+                </a>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={openCookiePreferencesDialog}
+                  className="hover:underline cursor-pointer"
+                >
+                  Cookie Preferences
+                </button>
+              </div>
+            )}
           </footer>
         </div>
       </div>

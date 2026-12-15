@@ -1,5 +1,6 @@
 import type { EventType, InvitationDoc, LocalizedContent } from '../types/invitation';
 import { defaultSectionsFor, eventTypeOf, invitationLabel } from './eventCopy';
+import { computePostEventExpiryIso, isReservedSlug } from './retention';
 
 const WEEKDAYS_MY = ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'];
 const MONTHS_MY = [
@@ -86,6 +87,22 @@ function emptyCopy(language: 'en' | 'my'): LocalizedContent {
 export function createBlankDraft(): InvitationDoc {
   const soon = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
   soon.setHours(9, 0, 0, 0);
+  const initialEvents = [
+    {
+      id: 'ev-1',
+      titleEn: SCHEDULES.wedding.en,
+      titleMy: SCHEDULES.wedding.my,
+      dateTimeIso: soon.toISOString(),
+      timeLabelEn: '9:00 AM',
+      timeLabelMy: 'နံနက် ၉:၀၀',
+      venueEn: '',
+      venueMy: '',
+      addressEn: '',
+      addressMy: '',
+      googleMapsUrl: '',
+      targetGroups: ['all' as const],
+    },
+  ];
   return {
     id: 'local-draft',
     slug: '',
@@ -95,30 +112,15 @@ export function createBlankDraft(): InvitationDoc {
     billingState: 'paywall_gap',
     verifiedBadge: false,
     needsReview: false,
-    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(),
+    expiresAt: computePostEventExpiryIso(initialEvents, Date.now(), { ensureMinDaysFromNow: true }),
     designId: 'shwe-maroon',
     paletteId: 'silk-pearl-champagne',
     customAccentColor: '',
     autoApproveWishes: false,
     thankYouMode: false,
-    visibleSections: { ...defaultSectionsFor('wedding') },
+    visibleSections: { ...defaultSectionsFor('wedding'), gallery: false },
     content: { en: emptyCopy('en'), my: emptyCopy('my') },
-    events: [
-      {
-        id: 'ev-1',
-        titleEn: SCHEDULES.wedding.en,
-        titleMy: SCHEDULES.wedding.my,
-        dateTimeIso: soon.toISOString(),
-        timeLabelEn: '9:00 AM',
-        timeLabelMy: 'နံနက် ၉:၀၀',
-        venueEn: '',
-        venueMy: '',
-        addressEn: '',
-        addressMy: '',
-        googleMapsUrl: '',
-        targetGroups: ['all'],
-      },
-    ],
+    events: initialEvents,
     giftAccounts: [],
     musicConfig: { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
     videoConfig: { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
@@ -144,7 +146,7 @@ export function applyOccasion(invitation: InvitationDoc, eventType: EventType): 
   return {
     ...invitation,
     eventType,
-    visibleSections: defaultSectionsFor(eventType),
+    visibleSections: { ...defaultSectionsFor(eventType), gallery: false },
     content: {
       en: {
         ...en,
@@ -180,13 +182,34 @@ export function formatDateLines(isoDate: string): { en: string; my: string } {
   return { en, my };
 }
 
-export function applyWhen(invitation: InvitationDoc, isoDate: string, venue: string): InvitationDoc {
+export function applyWhen(
+  invitation: InvitationDoc,
+  isoDate: string,
+  venue: string,
+  details?: { address?: string; googleMapsUrl?: string }
+): InvitationDoc {
   const lines = isoDate ? formatDateLines(isoDate) : { en: '', my: '' };
   const previousEn = invitation.content.en.weddingDateLabel;
   const previousMy = invitation.content.my.weddingDateLabel;
   const myUntouched = !previousMy.trim() || previousMy === previousEn;
+  const nextEvents = invitation.events.map((event, index) => {
+    if (index !== 0) return event;
+    const venueMy = !event.venueMy.trim() || event.venueMy === event.venueEn ? venue : event.venueMy;
+    const dateTimeIso = isoDate ? `${isoDate}T09:00:00` : event.dateTimeIso;
+    const addressEn = details?.address !== undefined ? details.address : event.addressEn;
+    const addressMy =
+      details?.address !== undefined
+        ? !event.addressMy.trim() || event.addressMy === event.addressEn
+          ? details.address
+          : event.addressMy
+        : event.addressMy;
+    const googleMapsUrl =
+      details?.googleMapsUrl !== undefined ? details.googleMapsUrl : event.googleMapsUrl;
+    return { ...event, venueEn: venue, venueMy, addressEn, addressMy, googleMapsUrl, dateTimeIso };
+  });
   return {
     ...invitation,
+    expiresAt: computePostEventExpiryIso(nextEvents, Date.now(), { ensureMinDaysFromNow: true }),
     content: {
       en: { ...invitation.content.en, weddingDateLabel: lines.en },
       my: {
@@ -194,12 +217,7 @@ export function applyWhen(invitation: InvitationDoc, isoDate: string, venue: str
         weddingDateLabel: myUntouched ? lines.my : previousMy,
       },
     },
-    events: invitation.events.map((event, index) => {
-      if (index !== 0) return event;
-      const venueMy = !event.venueMy.trim() || event.venueMy === event.venueEn ? venue : event.venueMy;
-      const dateTimeIso = isoDate ? `${isoDate}T09:00:00` : event.dateTimeIso;
-      return { ...event, venueEn: venue, venueMy, dateTimeIso };
-    }),
+    events: nextEvents,
   };
 }
 
@@ -228,7 +246,9 @@ export function suggestSlug(invitation: InvitationDoc): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 48);
-  if (slug.length >= 2) return slug;
+  if (slug.length >= 2) {
+    return isReservedSlug(slug) ? `${slug}-event` : slug;
+  }
   return SLUG_FALLBACK[type];
 }
 

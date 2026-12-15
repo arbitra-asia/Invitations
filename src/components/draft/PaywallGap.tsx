@@ -18,22 +18,25 @@ export const PaywallGap: React.FC<PaywallGapProps> = ({
   const shown = downgraded ? 'basic' : recommendation.tier;
   const plan = PLAN_DEFINITIONS[shown];
   return (
-    <section className="rounded-3xl border border-[#0F2B5B]/10 bg-white p-5 sm:p-6 space-y-4">
+    <section className="rounded-2xl border border-[#1C1826]/10 bg-white p-5 sm:p-6 space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-arbitra-label text-[10px] text-[#8C54A3]">Plan</p>
-          <h2 className="mt-1 font-arbitra-display text-2xl text-[#0F2B5B]">{plan.name}</h2>
-          <p className="mt-1 text-sm text-slate-500">{plan.audience}</p>
+          <p className="font-arbitra-label text-[10px] text-[#8C54A3]">Recommended Plan</p>
+          <h2 className="mt-1 font-arbitra-display text-2xl font-medium text-[#1C1826]">{plan.name}</h2>
+          <p className="mt-1 text-sm text-[rgb(var(--muted))]">{plan.audience}</p>
         </div>
-        <p className="text-right">
-          <span className="block text-2xl font-semibold tabular-nums text-[#0F2B5B]">{formatMmk(plan.priceMmk)}</span>
-          <span className="text-[11px] text-slate-400">shown for later</span>
+        <p className="text-right shrink-0">
+          <span className="block text-xl sm:text-2xl font-semibold tabular-nums text-[#1C1826]">{formatMmk(plan.priceMmk)}</span>
+          <span className="text-[11px] text-[rgb(var(--muted))]">shown for later</span>
         </p>
       </div>
 
-      <ul className="space-y-1.5 text-sm text-slate-600">
+      <ul className="space-y-1.5 text-sm text-[#1C1826]/80">
         {(downgraded ? ['Names, one event, and up to 3 photos'] : recommendation.reasons).map((reason) => (
-          <li key={reason}>{reason}</li>
+          <li key={reason} className="flex items-start gap-2">
+            <span aria-hidden="true" className="text-[#8C54A3]">·</span>
+            <span>{reason}</span>
+          </li>
         ))}
       </ul>
 
@@ -41,11 +44,11 @@ export const PaywallGap: React.FC<PaywallGapProps> = ({
         <button
           type="button"
           onClick={downgraded ? onKeepRecommended : onDowngrade}
-          className="text-left text-sm font-semibold text-[#0F2B5B] underline decoration-[#8C54A3]/50 underline-offset-4 cursor-pointer"
+          className="text-left text-sm font-semibold text-[#1C1826] underline decoration-[#8C54A3]/60 underline-offset-4 hover:text-[#8C54A3] cursor-pointer"
         >
           {downgraded
             ? `Keep ${PLAN_DEFINITIONS[recommendation.tier].name}`
-            : `Downgrade to Basic${
+            : `Switch to Basic${
                 recommendation.downgradeRemovals.length
                   ? ` (removes ${recommendation.downgradeRemovals.join(', ')})`
                   : ''
@@ -53,11 +56,10 @@ export const PaywallGap: React.FC<PaywallGapProps> = ({
         </button>
       )}
 
-      <div className="rounded-2xl border border-dashed border-[#8C54A3]/40 bg-[#F7F8FB] px-4 py-4">
-        <p className="font-arbitra-label text-[10px] text-[#8C54A3]">Payment</p>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          KBZPay and Wave checkout is still in development. This space is reserved for it.
-          Your page can go live now. Nothing is charged.
+      <div className="rounded-xl border border-dashed border-[#8C54A3]/35 bg-[#FAF8FC] px-4 py-3.5">
+        <p className="font-arbitra-label text-[10px] text-[#8C54A3]">Billing</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[rgb(var(--muted))]">
+          Online KBZPay and Wave checkout is not enabled yet. Your invitation goes live now with nothing charged today.
         </p>
       </div>
     </section>

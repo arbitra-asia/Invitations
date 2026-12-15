@@ -19,14 +19,14 @@ export const LifecyclePrompts: React.FC<LifecyclePromptsProps> = ({ invitation, 
       ? {
           kind: 'keepsake' as const,
           title: 'Keepsake pack',
-          body: 'Guest album and a thank-you page, as one upgrade. Payment is not connected yet, so this only reserves the request.',
+          body: 'Guest album and a thank-you page, bundled as one upgrade. No online charge is taken right now — submitting reserves your request.',
           price: KEEPSAKE_PACK_MMK,
         }
       : days <= 14
         ? {
             kind: 'pre_event' as const,
             title: 'Pre-event pack',
-            body: 'Seating and meal export, plus a reminder handoff, as one upgrade. Payment is not connected yet.',
+            body: 'Seating and meal export, plus a reminder handoff, bundled as one upgrade. No online charge is taken right now.',
             price: PRE_EVENT_PACK_MMK,
           }
         : null;
@@ -41,7 +41,7 @@ export const LifecyclePrompts: React.FC<LifecyclePromptsProps> = ({ invitation, 
         kind: pack.kind,
         priceMmk: pack.price,
       });
-      setNotice('Saved for the admin queue. Nothing is charged while payment is in development.');
+      setNotice('Request saved for our team. Nothing is charged right now.');
     } catch {
       setNotice('Could not save that request yet.');
     } finally {

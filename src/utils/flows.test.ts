@@ -10,6 +10,14 @@ import {
   visibleText,
 } from './pageContent';
 import { fitInvitationToPlan, recommendPlan, signalsFromInvitation } from './recommendPlan';
+import {
+  computePostEventExpiryDate,
+  getRetentionSummary,
+  isReservedSlug,
+  POST_EVENT_RETENTION_DAYS,
+  POST_EVENT_RETENTION_MAX_DAYS,
+  POST_EVENT_RETENTION_MIN_DAYS,
+} from './retention';
 import { userFacingError } from './userFacingError';
 import type { EventType } from '../types/invitation';
 
@@ -171,4 +179,73 @@ describe('guest-facing errors', () => {
       expect(message.toLowerCase()).not.toContain('firebase');
     });
   }
+});
+
+describe('post-event retention and reserved routes', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('sets post-event retention strictly within the 15–20 day window after the final event', () => {
+    expect(POST_EVENT_RETENTION_DAYS).toBeGreaterThanOrEqual(POST_EVENT_RETENTION_MIN_DAYS);
+    expect(POST_EVENT_RETENTION_DAYS).toBeLessThanOrEqual(POST_EVENT_RETENTION_MAX_DAYS);
+
+    const now = Date.UTC(2026, 5, 1, 12, 0, 0);
+    const ev1 = new Date(now + 10 * DAY).toISOString();
+    const ev2 = new Date(now + 20 * DAY).toISOString();
+    const expiry = computePostEventExpiryDate([{ dateTimeIso: ev1 }, { dateTimeIso: ev2 }], now);
+    expect(expiry.getTime()).toBe(new Date(ev2).getTime() + POST_EVENT_RETENTION_DAYS * DAY);
+  });
+
+  it('clamps past event dates only when ensureMinDaysFromNow is requested', () => {
+    const now = Date.UTC(2026, 5, 1, 12, 0, 0);
+    const pastEvent = new Date(now - 30 * DAY).toISOString();
+    const clamped = computePostEventExpiryDate([{ dateTimeIso: pastEvent }], now, { ensureMinDaysFromNow: true });
+    expect(clamped.getTime()).toBe(now + POST_EVENT_RETENTION_DAYS * DAY);
+
+    const unclamped = computePostEventExpiryDate([{ dateTimeIso: pastEvent }], now, { ensureMinDaysFromNow: false });
+    expect(unclamped.getTime()).toBeLessThan(now);
+  });
+
+  it('classifies upcoming, post-event retention window, and expired phases cleanly', () => {
+    const now = Date.UTC(2026, 5, 20, 12, 0, 0);
+
+    const upcoming = getRetentionSummary(
+      {
+        events: [{ dateTimeIso: new Date(now + 5 * DAY).toISOString() }],
+        expiresAt: new Date(now + (5 + POST_EVENT_RETENTION_DAYS) * DAY).toISOString(),
+      },
+      now
+    );
+    expect(upcoming.phase).toBe('upcoming');
+    expect(upcoming.isExpired).toBe(false);
+
+    const inWindow = getRetentionSummary(
+      {
+        events: [{ dateTimeIso: new Date(now - 10 * DAY).toISOString() }],
+        expiresAt: new Date(now + 8 * DAY).toISOString(),
+      },
+      now
+    );
+    expect(inWindow.phase).toBe('post_event_window');
+    expect(inWindow.daysAfterEvent).toBe(10);
+    expect(inWindow.daysRemainingBeforeRemoval).toBe(8);
+    expect(inWindow.isExpired).toBe(false);
+
+    const expired = getRetentionSummary(
+      {
+        events: [{ dateTimeIso: new Date(now - 25 * DAY).toISOString() }],
+        expiresAt: new Date(now - 7 * DAY).toISOString(),
+      },
+      now
+    );
+    expect(expired.phase).toBe('expired');
+    expect(expired.isExpired).toBe(true);
+    expect(expired.daysRemainingBeforeRemoval).toBe(0);
+  });
+
+  it('blocks legal and system routes from being claimed as invitation slugs', () => {
+    for (const route of ['terms', 'privacy', 'cookies', 'legal', 'faq', 'create', 'dashboard', 'admin']) {
+      expect(isReservedSlug(route)).toBe(true);
+    }
+    expect(isReservedSlug('kyaw-and-su-2026')).toBe(false);
+  });
 });

@@ -56,7 +56,7 @@ export function LookControls({
 }) {
   const base = basePalette(invitation);
   const accent = invitation.customAccentColor || base.accent;
-  const paper = invitation.customSurfaceColors?.bg || base.bg;
+  const paper = invitation.customSurfaceColors?.surface || invitation.customSurfaceColors?.bg || base.surface;
   const ink = invitation.customSurfaceColors?.text || base.text;
   const font = invitation.displayFont || base.displayFont;
   const hero = invitation.heroStyle || 'overlay';
@@ -64,11 +64,16 @@ export function LookControls({
   const setAccent = (value: string) => onChange({ ...invitation, customAccentColor: value });
   const setPaper = (value: string) => {
     const dark = isHexDark(value);
+    const currentInk = invitation.customSurfaceColors?.text;
+    const currentInkIsDark = currentInk ? isHexDark(currentInk) : !isHexDark(base.text);
+    const nextText = dark
+      ? (currentInk && !currentInkIsDark ? currentInk : '#F7F4EF')
+      : (currentInk && currentInkIsDark ? currentInk : '#2A1A16');
     onChange(
       withSurface(invitation, {
         bg: value,
-        surface: dark ? '#2A2624' : '#FFFBF7',
-        text: invitation.customSurfaceColors?.text || (dark ? '#F7F4EF' : base.text),
+        surface: value,
+        text: nextText,
       })
     );
   };
@@ -79,7 +84,7 @@ export function LookControls({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {part !== 'type' && (
         <>
           <Swatches label="Accent" colors={ACCENTS} value={accent} onChange={setAccent} />
@@ -90,37 +95,47 @@ export function LookControls({
       {part !== 'colors' && (
         <>
           <div>
-            <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">Type</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {FONTS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setFont(item.id)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-sm cursor-pointer transition-transform duration-200 active:scale-95 ${getDisplayFontClass(item.id)} ${
-                    font === item.id ? 'scale-[1.04] bg-[#0F2B5B] text-white' : 'bg-black/5'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">Typeface</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {FONTS.map((item) => {
+                const active = font === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setFont(item.id)}
+                    className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium cursor-pointer transition-all duration-150 active:scale-[0.98] ${getDisplayFontClass(item.id)} ${
+                      active
+                        ? 'bg-[#1C1826] text-white shadow-sm ring-2 ring-[#8C54A3]/35'
+                        : 'border border-black/10 bg-white text-[#1C1826] hover:border-[#8C54A3]/45'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div>
             <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">Arrangement</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {HEROES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onChange({ ...invitation, heroStyle: item.id })}
-                  className={`shrink-0 rounded-full px-4 py-2 text-sm cursor-pointer transition-transform duration-200 active:scale-95 ${
-                    hero === item.id ? 'scale-[1.04] bg-[#0F2B5B] text-white' : 'bg-black/5'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {HEROES.map((item) => {
+                const active = hero === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onChange({ ...invitation, heroStyle: item.id })}
+                    className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium cursor-pointer transition-all duration-150 active:scale-[0.98] ${
+                      active
+                        ? 'bg-[#1C1826] text-white shadow-sm ring-2 ring-[#8C54A3]/35'
+                        : 'border border-black/10 bg-white text-[#1C1826] hover:border-[#8C54A3]/45'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </>
@@ -142,31 +157,54 @@ function Swatches({
 }) {
   return (
     <div>
-      <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">{label}</p>
-      <div className="mt-2 flex items-center gap-2">
-        <div className="flex gap-2 overflow-x-auto">
-          {colors.map((color) => (
-            <button
-              key={color}
-              type="button"
-              aria-label={color}
-              onClick={() => onChange(color)}
-              className="h-9 w-9 shrink-0 rounded-full cursor-pointer transition-transform duration-200"
-              style={{
-                background: color,
-                transform: value.toLowerCase() === color.toLowerCase() ? 'scale(1.08)' : undefined,
-                boxShadow: value.toLowerCase() === color.toLowerCase() ? '0 0 0 2px white, 0 0 0 4px #8C54A3' : 'inset 0 0 0 1px rgba(0,0,0,0.12)',
-              }}
-            />
-          ))}
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-arbitra-label text-[10px] text-[rgb(var(--muted))]">{label}</p>
+        <span className="font-mono-tabular text-[11px] uppercase text-[rgb(var(--muted))]">{value}</span>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <div className="flex items-center gap-2.5 overflow-x-auto px-2 py-2 -mx-2">
+          {colors.map((color) => {
+            const active = value.toLowerCase() === color.toLowerCase();
+            return (
+              <button
+                key={color}
+                type="button"
+                title={color}
+                aria-label={`${label} ${color}`}
+                aria-pressed={active}
+                onClick={() => onChange(color)}
+                className="h-9 w-9 shrink-0 rounded-full cursor-pointer transition-transform duration-150 focus-visible:outline-none"
+                style={{
+                  background: color,
+                  transform: active ? 'scale(1.08)' : undefined,
+                  boxShadow: active
+                    ? '0 0 0 2px #FAF8FC, 0 0 0 4px #8C54A3'
+                    : 'inset 0 0 0 1px rgba(28,24,38,0.2)',
+                }}
+              />
+            );
+          })}
         </div>
-        <label className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 cursor-pointer">
+        <label
+          title={`Custom ${label.toLowerCase()}`}
+          className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/20 bg-white cursor-pointer hover:border-[#8C54A3]"
+        >
           <span className="sr-only">Custom {label}</span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-semibold text-[#1C1826]/70"
+            style={{
+              background: /^#[0-9a-fA-F]{6}$/.test(value) ? value : '#FAF8FC',
+              color: isHexDark(value) ? '#FFFFFF' : '#1C1826',
+            }}
+          >
+            +
+          </span>
           <input
             type="color"
-            value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#7A2E3A'}
+            value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#8C54A3'}
             onChange={(event) => onChange(event.target.value)}
-            className="absolute -inset-2 h-14 w-14 cursor-pointer border-0 bg-transparent p-0"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
         </label>
       </div>

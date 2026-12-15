@@ -757,16 +757,22 @@ export function getEffectivePalette(
       : base.accent;
 
   const effectiveBg = customSurfaceColors?.bg || base.bg;
+  const effectiveSurface = customSurfaceColors?.surface || customSurfaceColors?.bg || base.surface;
   const effectiveGradient = customSurfaceColors?.bg
     ? `linear-gradient(145deg, ${customSurfaceColors.bg} 0%, ${customSurfaceColors.bg} 100%)`
     : base.gradientCss;
+  const hasCustomSurface = Boolean(customSurfaceColors?.surface || customSurfaceColors?.bg || customSurfaceColors?.text);
+  const effectiveMuted = hasCustomSurface
+    ? (isHexDark(effectiveSurface) ? '#C8C2BA' : '#5C554F')
+    : base.muted;
 
   return {
     ...base,
     bg: effectiveBg,
     gradientCss: effectiveGradient,
-    surface: customSurfaceColors?.surface || base.surface,
+    surface: effectiveSurface,
     text: customSurfaceColors?.text || base.text,
+    muted: effectiveMuted,
     accent: effectiveAccent,
   };
 }

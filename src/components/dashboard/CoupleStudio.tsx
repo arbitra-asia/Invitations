@@ -65,6 +65,9 @@ import {
 } from '../../services/firestoreService';
 import { GuestInvitationView } from '../invitations/GuestInvitationView';
 import { LifecyclePrompts } from '../studio/LifecyclePrompts';
+import { ConfirmModal } from '../ConfirmModal';
+import { LookControls } from '../draft/LookControls';
+import { getRetentionSummary, POST_EVENT_RETENTION_DAYS } from '../../utils/retention';
 
 type StudioTab = 'overview' | 'edit' | 'design' | 'guests' | 'wishes';
 
@@ -116,6 +119,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [previewMode, setPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [deletingInvite, setDeletingInvite] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
   const [correctingNames, setCorrectingNames] = useState(false);
 
   // Overview filters
@@ -131,22 +136,29 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const [list, publishedDesigns] = await Promise.all([
-        findCoupleInvitations(user, isAdmin),
-        fetchPublishedDesigns(),
-      ]);
-      if (cancelled) return;
-      setCustomDesigns(publishedDesigns);
-      setInvitations(list);
-      const target =
-        (initialInvitationId && list.find((i) => i.id === initialInvitationId)) ||
-        list[0] ||
-        null;
-      if (target) {
-        setSelectedId(target.id);
-        setDraft(target);
+      try {
+        const [list, publishedDesigns] = await Promise.all([
+          findCoupleInvitations(user, isAdmin),
+          fetchPublishedDesigns(),
+        ]);
+        if (cancelled) return;
+        setCustomDesigns(publishedDesigns);
+        setInvitations(list);
+        const target =
+          (initialInvitationId && list.find((i) => i.id === initialInvitationId)) ||
+          list[0] ||
+          null;
+        if (target) {
+          setSelectedId(target.id);
+          setDraft(target);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSaveNotice(userFacingError(err, 'Could not load your invitations right now.'));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -157,25 +169,51 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     if (!draft?.id) return;
     let cancelled = false;
     (async () => {
-      const data = await fetchStudioSubcollections(draft.id, draft.ownerUid || user.uid, isAdmin);
-      if (cancelled) return;
-      setGuests(data.guests);
-      setRsvps(data.rsvps);
-      setWishes(data.wishes);
-      setMedia(data.media);
+      try {
+        const data = await fetchStudioSubcollections(draft.id, draft.ownerUid || user.uid, isAdmin);
+        if (cancelled) return;
+        setGuests(data.guests);
+        setRsvps(data.rsvps);
+        setWishes(data.wishes);
+        setMedia(data.media);
+      } catch (err) {
+        if (!cancelled) {
+          setSaveNotice(userFacingError(err, 'Could not load guest and media records.'));
+        }
+      }
     })();
     return () => {
       cancelled = true;
     };
   }, [draft?.id, draft?.ownerUid, user.uid, isAdmin]);
 
-  const handleSelectInvitation = (id: string) => {
+  const savedSnapshot = useMemo(
+    () => invitations.find((item) => item.id === draft?.id) || null,
+    [invitations, draft?.id]
+  );
+
+  const isDirty = useMemo(() => {
+    if (!draft || !savedSnapshot) return false;
+    return JSON.stringify(draft) !== JSON.stringify(savedSnapshot);
+  }, [draft, savedSnapshot]);
+
+  const applySelectInvitation = (id: string) => {
     const found = invitations.find((i) => i.id === id);
     if (found) {
       setSelectedId(found.id);
       setDraft(found);
+      setCorrectingNames(false);
       setSaveNotice('');
     }
+  };
+
+  const handleSelectInvitation = (id: string) => {
+    if (id === selectedId) return;
+    if (isDirty) {
+      setPendingSwitchId(id);
+      return;
+    }
+    applySelectInvitation(id);
   };
 
   const plan = draft ? PLAN_DEFINITIONS[draft.plan] : PLAN_DEFINITIONS.basic;
@@ -217,7 +255,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       const previousDate = saved?.events[0]?.dateTimeIso ? new Date(saved.events[0].dateTimeIso).getTime() : 0;
       const nextDate = draft.events[0]?.dateTimeIso ? new Date(draft.events[0].dateTimeIso).getTime() : 0;
       const dateShifted = previousDate > 0 && Math.abs(nextDate - previousDate) > 48 * 60 * 60 * 1000;
-      const nextDraft =
+      const eventsChanged = JSON.stringify(saved?.events || []) !== JSON.stringify(draft.events);
+      let nextDraft =
         saved?.verifiedBadge && (namesChanged || dateShifted)
           ? {
               ...draft,
@@ -226,12 +265,21 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               reviewReasons: [namesChanged ? 'names' : 'event_date'],
             }
           : draft;
-      await saveCoupleInvitation(nextDraft, customDesigns);
+      const updatedExpiry = await saveCoupleInvitation(nextDraft, customDesigns, {
+        syncExpiryToEvents: eventsChanged,
+      });
+      if (updatedExpiry) {
+        nextDraft = { ...nextDraft, expiresAt: updatedExpiry };
+      }
       setDraft(nextDraft);
       setCorrectingNames(false);
       setInvitations((prev) => prev.map((i) => (i.id === nextDraft.id ? nextDraft : i)));
-      setSaveNotice('Changes saved to live invitation.');
-      window.setTimeout(() => setSaveNotice(''), 3500);
+      setSaveNotice(
+        updatedExpiry
+          ? `Changes saved. Link stays active until ${new Date(updatedExpiry).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} (${POST_EVENT_RETENTION_DAYS} days post-event).`
+          : 'Changes saved to live invitation.'
+      );
+      window.setTimeout(() => setSaveNotice(''), 4000);
     } catch (err) {
       setSaveNotice(userFacingError(err, 'Failed to save changes.'));
     } finally {
@@ -257,13 +305,20 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
   const handleUploadMedia = async (kind: MediaAsset['kind'], file: File | undefined) => {
     if (!draft || !file) return;
-    const isCardPhoto = kind === 'hero' || kind === 'groom' || kind === 'bride' || kind === 'gallery';
-    const photoCount = media.filter(
-      (m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery'
-    ).length;
-    if (isCardPhoto && photoCount >= plan.photoCap) {
+    const isCardPhoto = kind === 'hero' || kind === 'groom' || kind === 'bride' || kind === 'gallery' || kind === 'album';
+    const cardMedia = media.filter(
+      (m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery' || m.kind === 'album'
+    );
+    if (isCardPhoto && cardMedia.length >= plan.photoCap) {
       setSaveNotice(`Your ${plan.name} plan allows up to ${plan.photoCap} photos. Remove an existing photo or upgrade.`);
       return;
+    }
+    const usedSlots = new Set(cardMedia.map((m) => m.sortOrder));
+    let nextSortOrder = 0;
+    if (isCardPhoto) {
+      while (usedSlots.has(nextSortOrder) && nextSortOrder < plan.photoCap - 1) {
+        nextSortOrder += 1;
+      }
     }
     try {
       const dataUrl = await compressImageToWebP(file);
@@ -275,57 +330,59 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
           kind,
           dataUrl,
           caption: '',
-          sortOrder: media.length,
+          sortOrder: nextSortOrder,
         },
         { flagReview }
       );
       if (flagReview) {
-        setDraft((current) =>
-          current
-            ? { ...current, verifiedBadge: false, needsReview: true, reviewReasons: ['gift_qr'] }
-            : current
-        );
+        const nextDraft = {
+          ...draft,
+          verifiedBadge: false,
+          needsReview: true,
+          reviewReasons: ['gift_qr'],
+        };
+        setDraft(nextDraft);
+        setInvitations((prev) => prev.map((i) => (i.id === nextDraft.id ? nextDraft : i)));
         setSaveNotice('Gift QR queued for a quiet review. The page stays online.');
       }
       setMedia((prev) => [...prev, saved]);
     } catch (err) {
-      setSaveNotice(userFacingError(err, 'Photo compression failed.'));
+      setSaveNotice(userFacingError(err, 'Photo upload failed.'));
     }
   };
 
   const handleDeleteMedia = async (mediaId: string) => {
     if (!draft) return;
-    await removeMediaAsset(draft.id, mediaId);
-    setMedia((prev) => prev.filter((m) => m.id !== mediaId));
+    const target = media.find((m) => m.id === mediaId);
+    const isCardPhoto = Boolean(
+      target && ['hero', 'groom', 'bride', 'gallery', 'album'].includes(target.kind)
+    );
+    try {
+      await removeMediaAsset(draft.id, mediaId, isCardPhoto);
+      setMedia((prev) => prev.filter((m) => m.id !== mediaId));
+    } catch (err) {
+      setSaveNotice(userFacingError(err, 'Could not remove that photo.'));
+    }
   };
 
-  const handleDeleteInvitation = async () => {
+  const handleConfirmDeleteInvitation = async () => {
     if (!draft || deletingInvite) return;
-    const confirmed = window.confirm(
-      `Permanently remove /${draft.slug}?\n\nThis deletes the invitation, guest list, RSVPs, wishes, media, and share link. This cannot be undone.`
-    );
-    if (!confirmed) return;
-    const typed = window.prompt(`Type the slug "${draft.slug}" to confirm deletion:`);
-    if (typed?.trim().toLowerCase() !== draft.slug.toLowerCase()) {
-      setSaveNotice('Deletion cancelled — slug did not match.');
-      return;
-    }
-
     setDeletingInvite(true);
     setSaveNotice('');
     try {
+      const removedSlug = draft.slug;
       await deleteInvitation({ invitationId: draft.id, slug: draft.slug });
       const remaining = invitations.filter((inv) => inv.id !== draft.id);
       setInvitations(remaining);
+      setDeleteConfirmOpen(false);
       if (remaining[0]) {
         setSelectedId(remaining[0].id);
         setDraft(remaining[0]);
-        setSaveNotice(`Removed /${draft.slug}. Switched to /${remaining[0].slug}.`);
+        setSaveNotice(`Removed /${removedSlug}. Switched to /${remaining[0].slug}.`);
       } else {
         setSelectedId('');
         setDraft(null);
-        setSaveNotice('Invitation removed. No invitations left on this account.');
-        onNavigate('/');
+        setSaveNotice('');
       }
     } catch (err) {
       setSaveNotice(userFacingError(err, 'Could not delete invitation.'));
@@ -337,6 +394,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const handleBulkImportGuests = async () => {
     if (!draft || !bulkGuestText.trim()) return;
     setAddingGuests(true);
+    setSaveNotice('');
     try {
       const lines = bulkGuestText
         .split('\n')
@@ -358,6 +416,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       const added = await addGuestsBatch(draft.id, draft.ownerUid || user.uid, parsed);
       setGuests((prev) => [...added, ...prev]);
       setBulkGuestText('');
+    } catch (err) {
+      setSaveNotice(userFacingError(err, 'Could not import guest rows.'));
     } finally {
       setAddingGuests(false);
     }
@@ -426,7 +486,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => onNavigate('/create')}
+              onClick={() => onNavigate('/create?new=1')}
               className="px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-sm font-medium cursor-pointer"
             >
               Create an invitation
@@ -445,7 +505,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   }
 
   const liveInviteUrl = `${window.location.origin}/${draft.slug}`;
-  const officialInviteUrl = `https://invitations.arbitra.asia/${draft.slug}`;
   const fieldLabels = studioFieldLabels(eventTypeOf(draft));
   const namesLocked = Boolean(draft.verifiedBadge) && !correctingNames;
   const headlineEn = resolveEventCopy(draft, 'en');
@@ -511,6 +570,15 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('/create?new=1')}
+              className="px-3 py-2 text-xs font-semibold text-[#0F2B5B] border border-[#0F2B5B]/25 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title="Create a new invitation"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">New</span>
+            </button>
             {isAdmin && (
               <button
                 type="button"
@@ -533,7 +601,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             </a>
             <button
               type="button"
-              onClick={handleDeleteInvitation}
+              onClick={() => setDeleteConfirmOpen(true)}
               disabled={deletingInvite || saving}
               className="px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               title="Permanently remove this invitation"
@@ -548,7 +616,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0F2B5B] rounded-lg hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Save className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+              <span>{saving ? 'Saving...' : isDirty ? 'Save Changes*' : 'Save Changes'}</span>
             </button>
           </div>
         </div>
@@ -612,8 +680,46 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6 no-print">
         {/* TAB 1: OVERVIEW & RSVPS */}
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && (() => {
+          const retention = getRetentionSummary(draft);
+          return (
           <div className="space-y-6">
+            <div
+              className={`rounded-2xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 ${
+                retention.isExpired
+                  ? 'border-rose-200 bg-rose-50/70'
+                  : retention.phase === 'post_event_window'
+                    ? 'border-amber-200 bg-amber-50/60'
+                    : 'border-slate-200 bg-white'
+              }`}
+            >
+              <div className="space-y-1 max-w-2xl">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  {retention.isExpired
+                    ? 'Link Removed After Post-Event Window'
+                    : retention.phase === 'post_event_window'
+                      ? 'Post-Event Retention Window'
+                      : 'Post-Event Link Schedule'}
+                </p>
+                <p className="text-sm text-slate-800 leading-relaxed">
+                  {retention.isExpired
+                    ? `Your event has concluded and public access to /${draft.slug} ended on ${retention.expiresDateLabel} (18 days after the event). Export any records you wish to keep, or remove the invitation now.`
+                    : retention.phase === 'post_event_window'
+                      ? `Your event has finished. Your invitation link stays live for ${retention.daysRemainingBeforeRemoval} more day${retention.daysRemainingBeforeRemoval === 1 ? '' : 's'} until ${retention.expiresDateLabel} (within our 15–20 day post-event window), after which the link will be removed.`
+                      : `Your link remains online through your celebration and for ${POST_EVENT_RETENTION_DAYS} days afterward (15–20 day policy), closing on ${retention.expiresDateLabel}.`}
+                </p>
+              </div>
+              {retention.isExpired && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  className="px-4 py-2 rounded-lg bg-rose-700 text-white text-xs font-semibold hover:bg-rose-800 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Remove expired invitation
+                </button>
+              )}
+            </div>
+
             <LifecyclePrompts invitation={draft} loginEmail={user.email || ''} />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
@@ -733,7 +839,8 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 2: EDIT CARD & TOGGLES */}
         {activeTab === 'edit' && (
@@ -884,7 +991,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သား ရာထူး/ဘွဲ့ (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သား ရာထူး/ဘွဲ့ (မြန်မာ)' : 'အခန်းကဏ္ဍ / စာတန်း (မြန်မာ)'}
+                        </label>
                         <input
                           type="text"
                           value={draft.content.my.groomTitle}
@@ -907,7 +1016,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သား မိတ်ဆက်စာပိုဒ် (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သား မိတ်ဆက်စာပိုဒ် (မြန်မာ)' : 'မိတ်ဆက်စာပိုဒ် (မြန်မာ)'}
+                        </label>
                         <textarea
                           rows={2}
                           value={draft.content.my.groomBio}
@@ -930,7 +1041,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သား မိဘနှစ်ပါးအမည် (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သား မိဘနှစ်ပါးအမည် (မြန်မာ)' : 'ဖိတ်ကြားသူ / မိသားစု (မြန်မာ)'}
+                        </label>
                         <input
                           type="text"
                           value={draft.content.my.groomParents}
@@ -994,7 +1107,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သမီး ရာထူး/ဘွဲ့ (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သမီး ရာထူး/ဘွဲ့ (မြန်မာ)' : 'ဒုတိယ အခန်းကဏ္ဍ (မြန်မာ)'}
+                        </label>
                         <input
                           type="text"
                           value={draft.content.my.brideTitle}
@@ -1017,7 +1132,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သမီး မိတ်ဆက်စာပိုဒ် (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သမီး မိတ်ဆက်စာပိုဒ် (မြန်မာ)' : 'ဒုတိယ မိတ်ဆက်စာပိုဒ် (မြန်မာ)'}
+                        </label>
                         <textarea
                           rows={2}
                           value={draft.content.my.brideBio}
@@ -1040,7 +1157,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">သတို့သမီး မိဘနှစ်ပါးအမည် (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'သတို့သမီး မိဘနှစ်ပါးအမည် (မြန်မာ)' : 'ဒုတိယ ဖိတ်ကြားသူ / အဖွဲ့အစည်း (မြန်မာ)'}
+                        </label>
                         <input
                           type="text"
                           value={draft.content.my.brideParents}
@@ -1083,7 +1202,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">မင်္ဂလာရက်စွဲ (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'မင်္ဂလာရက်စွဲ (မြန်မာ)' : 'ပွဲနေ့ရက် (မြန်မာ)'}
+                        </label>
                         <input
                           type="text"
                           value={draft.content.my.weddingDateLabel}
@@ -1201,7 +1322,9 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">မေတ္တာခရီး (မြန်မာ)</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {eventTypeOf(draft) === 'wedding' ? 'မေတ္တာခရီး (မြန်မာ)' : 'အမှတ်တရစာ (မြန်မာ)'}
+                        </label>
                         <textarea
                           rows={3}
                           value={draft.content.my.storyText}
@@ -1848,6 +1971,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   </div>
                 </div>
               </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+                <h2 className="text-base font-semibold text-[#0F2B5B]">Typography &amp; Cover Arrangement</h2>
+                <LookControls invitation={draft} onChange={setDraft} part="type" />
+              </div>
             </div>
 
             <div className="lg:col-span-5">
@@ -1920,9 +2048,13 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                deleteGuestRecord(draft.id, g.id);
-                                setGuests((prev) => prev.filter((item) => item.id !== g.id));
+                              onClick={async () => {
+                                try {
+                                  await deleteGuestRecord(draft.id, g.id);
+                                  setGuests((prev) => prev.filter((item) => item.id !== g.id));
+                                } catch (err) {
+                                  setSaveNotice(userFacingError(err, 'Could not remove guest.'));
+                                }
                               }}
                               className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
                               aria-label="Delete guest"
@@ -1966,16 +2098,20 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   </div>
 
                   <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-                    <p className="text-xs font-semibold text-[#0F2B5B]">Casual Friends Invite (Bilingual)</p>
+                    <p className="text-xs font-semibold text-[#0F2B5B]">Casual Friends Invite (English)</p>
                     <p className="text-xs text-slate-600">
-                      We are tying the knot! Save our date ({draft.content.en.weddingDateLabel}) and RSVP on our digital card: {liveInviteUrl}
+                      {eventTypeOf(draft) === 'wedding'
+                        ? `We are tying the knot! Save our date (${draft.content.en.weddingDateLabel}) and RSVP on our digital card: ${liveInviteUrl}`
+                        : `${headlineEn.shareText} (${draft.content.en.weddingDateLabel || 'See card for details'}) — RSVP here: ${liveInviteUrl}`}
                     </p>
                     <button
                       type="button"
                       onClick={() =>
                         copyText(
                           'friend',
-                          `We are tying the knot! Save our date (${draft.content.en.weddingDateLabel}) and RSVP on our digital card: ${liveInviteUrl}`
+                          eventTypeOf(draft) === 'wedding'
+                            ? `We are tying the knot! Save our date (${draft.content.en.weddingDateLabel}) and RSVP on our digital card: ${liveInviteUrl}`
+                            : `${headlineEn.shareText} (${draft.content.en.weddingDateLabel || 'See card for details'}) — RSVP here: ${liveInviteUrl}`
                         )
                       }
                       className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
@@ -1988,7 +2124,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
               <ShareInviteCard
                 invitation={draft}
-                inviteUrl={officialInviteUrl}
+                inviteUrl={liveInviteUrl}
                 accentColor="#8C54A3"
               />
             </div>
@@ -2066,8 +2202,12 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await updateWishApproval(draft.id, w.id, !w.approved);
-                          setWishes((prev) => prev.map((item) => (item.id === w.id ? { ...item, approved: !w.approved } : item)));
+                          try {
+                            await updateWishApproval(draft.id, w.id, !w.approved);
+                            setWishes((prev) => prev.map((item) => (item.id === w.id ? { ...item, approved: !w.approved } : item)));
+                          } catch (err) {
+                            setSaveNotice(userFacingError(err, 'Could not update wish visibility.'));
+                          }
                         }}
                         className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
                       >
@@ -2076,8 +2216,12 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await removeWishEntry(draft.id, w.id);
-                          setWishes((prev) => prev.filter((item) => item.id !== w.id));
+                          try {
+                            await removeWishEntry(draft.id, w.id);
+                            setWishes((prev) => prev.filter((item) => item.id !== w.id));
+                          } catch (err) {
+                            setSaveNotice(userFacingError(err, 'Could not delete wish.'));
+                          }
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
                       >
@@ -2091,6 +2235,35 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
           </div>
         )}
       </main>
+
+      {deleteConfirmOpen && (
+        <ConfirmModal
+          title={`Remove /${draft.slug}?`}
+          message="This permanently deletes the invitation, guest list, RSVPs, wishes, media, and share link. This cannot be undone."
+          confirmLabel="Remove permanently"
+          destructive
+          busy={deletingInvite}
+          requireMatch={draft.slug}
+          requireMatchLabel={`Type "${draft.slug}" to confirm removal:`}
+          onConfirm={handleConfirmDeleteInvitation}
+          onCancel={() => setDeleteConfirmOpen(false)}
+        />
+      )}
+
+      {pendingSwitchId && (
+        <ConfirmModal
+          title="Discard unsaved edits?"
+          message="You have unsaved edits on the current invitation. Switching now will discard those edits."
+          confirmLabel="Switch without saving"
+          destructive
+          onConfirm={() => {
+            const target = pendingSwitchId;
+            setPendingSwitchId(null);
+            applySelectInvitation(target);
+          }}
+          onCancel={() => setPendingSwitchId(null)}
+        />
+      )}
     </div>
   );
 };

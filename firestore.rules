@@ -383,11 +383,23 @@ service cloud.firestore {
       allow update: if isValidSlug(slug) && isValidSlugLookup(incoming()) && incoming().updatedAt == request.time && (
         isAdmin() || (
           isVerified() &&
-          existing().status == 'reserved' &&
+          (
+            existing().status == 'reserved' ||
+            existing().expiresAt < request.time
+          ) &&
           incoming().status == 'active' &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerUid == request.auth.uid &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.slug == slug &&
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'active'
+        ) || (
+          isVerified() &&
+          existing().status == 'active' &&
+          incoming().status == 'active' &&
+          incoming().invitationId == existing().invitationId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['expiresAt', 'updatedAt']) &&
+          incoming().expiresAt > request.time &&
+          incoming().expiresAt <= request.time + duration.value(750, 'd') &&
+          isInvitationOwner(existing().invitationId)
         )
       );
       allow delete: if isValidSlug(slug) && isVerified() && (
@@ -481,7 +493,10 @@ service cloud.firestore {
             incoming().slug == existing().slug &&
             incoming().status == existing().status &&
             incoming().plan == existing().plan &&
-            incoming().expiresAt == existing().expiresAt &&
+            (
+              incoming().expiresAt == existing().expiresAt ||
+              (incoming().expiresAt > request.time && incoming().expiresAt <= request.time + duration.value(750, 'd'))
+            ) &&
             (existing().plan != 'basic' || (
               incoming().designId == existing().designId &&
               incoming().thankYouMode == false
@@ -492,7 +507,7 @@ service cloud.firestore {
               'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
               'counters', 'eventType', 'mediaCount', 'verifiedBadge', 'needsReview',
               'reviewReasons', 'customDomain', 'guestAlbum', 'primaryEventAt',
-              'displayFont', 'heroStyle', 'updatedAt'
+              'expiresAt', 'displayFont', 'heroStyle', 'updatedAt'
             ]) &&
             (existing().verifiedBadge != true || coreNamesStable() || (
               incoming().verifiedBadge == false &&

@@ -97,8 +97,13 @@ export const InvitationTopUtilityBar: React.FC<{
     <div
       className={
         embedded
-          ? 'absolute top-4 right-4 z-30 rounded-full bg-white/85 px-1 shadow-sm no-print'
+          ? 'absolute top-4 right-4 z-30 rounded-lg px-1.5 py-1 shadow-sm no-print backdrop-blur-sm'
           : 'fixed top-4 right-3 z-50 no-print'
+      }
+      style={
+        embedded
+          ? { backgroundColor: hexToRgba(palette.surface, 0.92) }
+          : undefined
       }
     >
       <div className="flex items-center gap-1.5 sm:gap-2">
@@ -269,7 +274,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
   const galleryMode = galleryPresentation({
     enabled: vis.gallery,
     photoCount: galleryAssets.length,
-    weddingStock: copy.useWeddingStock,
+    weddingStock: copy.useWeddingStock && !showEmptyFields,
     demo: isDemoMode,
     surface,
   });
@@ -658,7 +663,7 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             style={ord('gallery')}
           >
             <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
-              {language === 'my' ? 'အမှတ်တရ ဓာတ်ပုံများ' : 'Captured Moments'}
+              {language === 'my' ? 'ဓာတ်ပုံများ' : 'Photo Gallery'}
             </h2>
             {galleryMode === 'photos' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1136,6 +1141,33 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
           </div>
         ) : (
           <form onSubmit={handleRsvpSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setRsvpAttending(true)}
+                className="min-h-[48px] px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer transition-colors"
+                style={
+                  rsvpAttending
+                    ? { backgroundColor: palette.accent, color: palette.accentText, borderColor: palette.accent }
+                    : { borderColor: `${palette.accent}55`, color: palette.text }
+                }
+              >
+                {language === 'my' ? 'တက်ရောက်ပါမည်' : "Yes, I'll attend"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRsvpAttending(false)}
+                className="min-h-[48px] px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer transition-colors"
+                style={
+                  !rsvpAttending
+                    ? { backgroundColor: palette.accent, color: palette.accentText, borderColor: palette.accent }
+                    : { borderColor: `${palette.accent}55`, color: palette.text }
+                }
+              >
+                {language === 'my' ? 'မတက်ရောက်နိုင်ပါ' : "Can't make it"}
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
@@ -1153,45 +1185,20 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: palette.muted }}>
-                  {language === 'my' ? 'ဖုန်းနံပါတ် / Viber' : 'Phone / Viber'}
+                  {rsvpAttending
+                    ? language === 'my' ? 'ဖုန်းနံပါတ် / Viber (ရှိပါက)' : 'Phone / Viber (optional)'
+                    : language === 'my' ? 'ဖုန်းနံပါတ် (မဖြစ်မနေ မလိုပါ)' : 'Phone / Viber (optional)'}
                 </label>
                 <input
                   type="tel"
                   maxLength={40}
                   value={rsvpPhone}
                   onChange={(e) => setRsvpPhone(e.target.value)}
-                  placeholder="09 ..."
+                  placeholder={rsvpAttending ? '09 ...' : language === 'my' ? 'ချန်လှပ်ထားနိုင်ပါသည်' : 'Leave blank if preferred'}
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border bg-transparent text-sm focus:outline-none"
                   style={{ borderColor: `${palette.accent}55`, color: palette.text }}
                 />
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setRsvpAttending(true)}
-                className="min-h-[48px] px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer transition-colors"
-                style={
-                  rsvpAttending
-                    ? { backgroundColor: palette.accent, color: palette.accentText, borderColor: palette.accent }
-                    : { borderColor: `${palette.accent}55`, color: palette.text }
-                }
-              >
-                {language === 'my' ? 'တက်ရောက်ပါမည်' : 'Joyfully Attending'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRsvpAttending(false)}
-                className="min-h-[48px] px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer transition-colors"
-                style={
-                  !rsvpAttending
-                    ? { backgroundColor: palette.accent, color: palette.accentText, borderColor: palette.accent }
-                    : { borderColor: `${palette.accent}55`, color: palette.text }
-                }
-              >
-                {language === 'my' ? 'မတက်ရောက်နိုင်ပါ' : 'Regretfully Decline'}
-              </button>
             </div>
 
             {rsvpAttending && (

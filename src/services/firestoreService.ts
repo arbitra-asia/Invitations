@@ -50,6 +50,12 @@ import {
 import { DEMO_GUESTS, DEMO_INVITATIONS, DEMO_WISHES } from '../data/demoInvitations';
 import { sampleInvitationFor } from '../data/sampleEvents';
 import { invitationLabel } from '../utils/eventCopy';
+import {
+  computePostEventExpiryDate,
+  isReservedSlug,
+  isTimestampExpired,
+  latestEventDate,
+} from '../utils/retention';
 
 function toIso(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -107,7 +113,7 @@ export async function resolveInvitationBySlug(slug: string): Promise<{
   statusReason?: 'not-found' | 'paused' | 'expired';
 }> {
   const cleanSlug = slug.trim().toLowerCase();
-  if (!/^[a-z0-9-]+$/.test(cleanSlug)) {
+  if (!/^[a-z0-9-]+$/.test(cleanSlug) || isReservedSlug(cleanSlug)) {
     return { invitation: null, statusReason: 'not-found' };
   }
 
@@ -118,11 +124,11 @@ export async function resolveInvitationBySlug(slug: string): Promise<{
     }
     const slugData = slugSnap.data();
     const expiresAtIso = toIso(slugData.expiresAt);
+    if (isTimestampExpired(expiresAtIso)) {
+      return { invitation: null, statusReason: 'expired' };
+    }
     if (slugData.status !== 'active') {
       return { invitation: null, statusReason: 'paused' };
-    }
-    if (new Date(expiresAtIso).getTime() < Date.now()) {
-      return { invitation: null, statusReason: 'expired' };
     }
 
     const invId = String(slugData.invitationId);
@@ -131,7 +137,15 @@ export async function resolveInvitationBySlug(slug: string): Promise<{
       return { invitation: null, statusReason: 'not-found' };
     }
 
-    return { invitation: hydrateInvitation(invSnap.id, invSnap.data()) };
+    const hydrated = hydrateInvitation(invSnap.id, invSnap.data());
+    if (hydrated.status !== 'active') {
+      return { invitation: null, statusReason: 'paused' };
+    }
+    if (isTimestampExpired(hydrated.expiresAt)) {
+      return { invitation: null, statusReason: 'expired' };
+    }
+
+    return { invitation: hydrated };
   } catch (error) {
     // Allow graceful fallback if Firestore rules block paused/draft read
     console.warn('Slug lookup warning:', error);
@@ -465,8 +479,9 @@ export async function fetchStudioSubcollections(
 
 export async function saveCoupleInvitation(
   invitation: InvitationDoc,
-  customDesigns: DesignTemplate[] = []
-): Promise<void> {
+  customDesigns: DesignTemplate[] = [],
+  options?: { syncExpiryToEvents?: boolean }
+): Promise<string | undefined> {
   const path = `invitations/${invitation.id}`;
   try {
     const planRules = PLAN_DEFINITIONS[invitation.plan];
@@ -482,7 +497,20 @@ export async function saveCoupleInvitation(
         ? invitation.designId
         : 'shwe-maroon';
 
-    await updateDoc(doc(db, 'invitations', invitation.id), {
+    const limitedEvents = invitation.events.slice(0, planRules.maxEvents);
+    let nextExpiryIso: string | undefined;
+    let nextExpiryTs: Timestamp | undefined;
+    if (options?.syncExpiryToEvents && latestEventDate(limitedEvents)) {
+      const candidate = computePostEventExpiryDate(limitedEvents, Date.now(), {
+        ensureMinDaysFromNow: false,
+      });
+      if (candidate.getTime() > Date.now()) {
+        nextExpiryTs = Timestamp.fromDate(candidate);
+        nextExpiryIso = candidate.toISOString();
+      }
+    }
+
+    const patch: Record<string, unknown> = {
       designId: safeDesignId,
       paletteId: invitation.paletteId,
       customAccentColor: invitation.customAccentColor || '',
@@ -493,26 +521,41 @@ export async function saveCoupleInvitation(
       thankYouMode: planRules.thankYouMode ? Boolean(invitation.thankYouMode) : false,
       visibleSections: invitation.visibleSections,
       content: invitation.content,
-      events: invitation.events.slice(0, planRules.maxEvents),
+      events: limitedEvents,
       giftAccounts: invitation.giftAccounts.slice(0, 6),
       musicConfig: invitation.musicConfig || { mode: 'chime', title: 'Myanmar Saung Chime', audioUrl: '' },
       videoConfig: invitation.videoConfig || { youtubeOrVideoUrl: '', captionEn: '', captionMy: '' },
       rsvpConfig: invitation.rsvpConfig,
       eventType: invitation.eventType || 'wedding',
+      ...(nextExpiryTs ? { expiresAt: nextExpiryTs } : {}),
+      ...(invitation.events[0]?.dateTimeIso && (invitation.verifiedBadge || invitation.needsReview || nextExpiryTs)
+        ? { primaryEventAt: Timestamp.fromDate(new Date(invitation.events[0].dateTimeIso)) }
+        : {}),
       ...(invitation.verifiedBadge || invitation.needsReview
         ? {
             verifiedBadge: Boolean(invitation.verifiedBadge),
             needsReview: Boolean(invitation.needsReview),
             reviewReasons: invitation.reviewReasons || [],
-            ...(invitation.events[0]?.dateTimeIso
-              ? { primaryEventAt: Timestamp.fromDate(new Date(invitation.events[0].dateTimeIso)) }
-              : {}),
           }
         : {}),
       ...(invitation.customDomain ? { customDomain: invitation.customDomain } : {}),
       ...(invitation.guestAlbum ? { guestAlbum: true } : {}),
       updatedAt: serverTimestamp(),
-    });
+    };
+
+    if (nextExpiryTs && invitation.slug) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'invitations', invitation.id), patch);
+      batch.update(doc(db, 'slugs', invitation.slug), {
+        expiresAt: nextExpiryTs,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } else {
+      await updateDoc(doc(db, 'invitations', invitation.id), patch);
+    }
+
+    return nextExpiryIso;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -601,6 +644,7 @@ export async function saveMediaAsset(
   options?: { flagReview?: boolean }
 ): Promise<MediaAsset> {
   const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const isCardPhoto = ['hero', 'groom', 'bride', 'gallery', 'album'].includes(asset.kind);
   const payload = {
     kind: asset.kind,
     dataUrl: asset.dataUrl,
@@ -611,27 +655,29 @@ export async function saveMediaAsset(
   };
   try {
     const invRef = doc(db, 'invitations', invitationId);
-    const invSnap = await getDoc(invRef);
-    const currentCount = Number(invSnap.data()?.mediaCount || 0);
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
-    const parentPatch: Record<string, unknown> = {
-      mediaCount: currentCount + 1,
-      updatedAt: serverTimestamp(),
-    };
-    if (options?.flagReview) {
-      parentPatch.needsReview = true;
-      parentPatch.verifiedBadge = false;
-      parentPatch.reviewReasons = ['gift_qr'];
-    }
-    batch.update(invRef, parentPatch);
-    await batch.commit();
-  } catch {
-    try {
+    if (isCardPhoto || options?.flagReview) {
+      const invSnap = await getDoc(invRef);
+      const currentCount = Number(invSnap.data()?.mediaCount || 0);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
+      const parentPatch: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (isCardPhoto) {
+        parentPatch.mediaCount = currentCount + 1;
+      }
+      if (options?.flagReview) {
+        parentPatch.needsReview = true;
+        parentPatch.verifiedBadge = false;
+        parentPatch.reviewReasons = ['gift_qr'];
+      }
+      batch.update(invRef, parentPatch);
+      await batch.commit();
+    } else {
       await setDoc(doc(db, 'invitations', invitationId, 'media', mediaId), payload);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `invitations/${invitationId}/media/${mediaId}`);
     }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `invitations/${invitationId}/media/${mediaId}`);
   }
   return {
     id: mediaId,
@@ -644,11 +690,57 @@ export async function saveMediaAsset(
   };
 }
 
-export async function removeMediaAsset(invitationId: string, mediaId: string): Promise<void> {
+export async function removeMediaAsset(
+  invitationId: string,
+  mediaId: string,
+  decrementCardCount = false
+): Promise<void> {
   try {
+    if (decrementCardCount) {
+      const invRef = doc(db, 'invitations', invitationId);
+      const invSnap = await getDoc(invRef);
+      const currentCount = Number(invSnap.data()?.mediaCount || 0);
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'invitations', invitationId, 'media', mediaId));
+      batch.update(invRef, {
+        mediaCount: Math.max(0, currentCount - 1),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      return;
+    }
     await deleteDoc(doc(db, 'invitations', invitationId, 'media', mediaId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `invitations/${invitationId}/media/${mediaId}`);
+  }
+}
+
+export async function isSlugAvailable(rawSlug: string): Promise<boolean> {
+  const cleanSlug = rawSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-|-$/g, '');
+  if (!/^[a-z0-9-]{2,80}$/.test(cleanSlug)) return false;
+  if (isReservedSlug(cleanSlug)) return false;
+  try {
+    const snap = await getDoc(doc(db, 'slugs', cleanSlug));
+    if (!snap.exists()) return true;
+    const data = snap.data();
+    if (
+      data.status === 'reserved' &&
+      data.reservedUntil &&
+      typeof data.reservedUntil.toDate === 'function' &&
+      data.reservedUntil.toDate().getTime() < Date.now()
+    ) {
+      return true;
+    }
+    if (
+      data.expiresAt &&
+      typeof data.expiresAt.toDate === 'function' &&
+      data.expiresAt.toDate().getTime() <= Date.now()
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
   }
 }
 
@@ -869,7 +961,9 @@ export async function seedFiveDemoCouples(adminUid: string, adminEmail: string):
     if (existingSlug.exists() || existingInv.exists()) {
       continue;
     }
-    const expiresTs = Timestamp.fromDate(new Date(Date.now() + 180 * 24 * 60 * 60 * 1000));
+    const expiresTs = Timestamp.fromDate(
+      computePostEventExpiryDate(demo.events, Date.now(), { ensureMinDaysFromNow: true })
+    );
     const batch = writeBatch(db);
 
     batch.set(doc(db, 'invitations', invId), {
@@ -1148,6 +1242,25 @@ export async function deleteInvitation(params: {
   }
 }
 
+/** Permanently remove all invitations whose post-event window has ended. */
+export async function purgeExpiredInvitations(
+  invitations: InvitationDoc[],
+  orders: CommercialOrder[] = []
+): Promise<number> {
+  const expired = invitations.filter((inv) => isTimestampExpired(inv.expiresAt));
+  let removed = 0;
+  for (const inv of expired) {
+    const matchingOrder = orders.find((o) => o.invitationId === inv.id && (!o.kind || o.kind === 'plan'));
+    await deleteInvitation({
+      invitationId: inv.id,
+      slug: inv.slug,
+      orderId: matchingOrder?.id,
+    });
+    removed += 1;
+  }
+  return removed;
+}
+
 export interface FamilyPreview {
   token: string;
   invitation: InvitationDoc;
@@ -1326,10 +1439,15 @@ export async function claimDraftInvitation(input: {
   if (!/^[a-z0-9-]{2,80}$/.test(cleanSlug)) {
     throw new Error('Choose a link using lowercase letters, numbers, and hyphens.');
   }
-  const loginEmail = (user.email || '').trim();
+  if (isReservedSlug(cleanSlug)) {
+    throw new Error('That link is reserved for a system page. Choose another link.');
+  }
+  const loginEmail = (user.email || '').trim().toLowerCase();
   const invitationId = randomId(`inv_${cleanSlug}`);
   const orderId = randomId(`ord_${cleanSlug}`);
-  const expires = Timestamp.fromDate(new Date(Date.now() + 180 * 24 * 60 * 60 * 1000));
+  const expires = Timestamp.fromDate(
+    computePostEventExpiryDate(input.invitation.events, Date.now(), { ensureMinDaysFromNow: true })
+  );
   const primary = input.invitation.events[0]?.dateTimeIso
     ? Timestamp.fromDate(new Date(input.invitation.events[0].dateTimeIso))
     : expires;
@@ -1344,12 +1462,19 @@ export async function claimDraftInvitation(input: {
     await runTransaction(db, async (tx) => {
       const slugRef = doc(db, 'slugs', cleanSlug);
       const existing = await tx.get(slugRef);
-      if (existing.exists() && existing.data().status === 'active') {
+      const existingExpires = existing.exists() ? existing.data().expiresAt : null;
+      const slugExpired = Boolean(
+        existingExpires &&
+          typeof existingExpires.toDate === 'function' &&
+          existingExpires.toDate().getTime() <= Date.now()
+      );
+      if (existing.exists() && existing.data().status === 'active' && !slugExpired) {
         throw new Error('That link is already taken. Try another.');
       }
       const reservedUntil = existing.exists() ? existing.data().reservedUntil : null;
       const reservationOpen =
         !existing.exists() ||
+        slugExpired ||
         (existing.data().status === 'reserved' &&
           reservedUntil &&
           typeof reservedUntil.toDate === 'function' &&
