@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyOccasion, applyWhen, createBlankDraft, suggestSlug, withPreviewFallbacks } from './blankDraft';
+import { shouldLeaveOnboarding } from './draftStore';
 import { invitationLabel, monogramFor, resolveEventCopy, studioFieldLabels } from './eventCopy';
 import {
   allowEditionPhotos,
@@ -152,6 +153,26 @@ describe('create flow for every gathering', () => {
   it('does not treat whitespace as content', () => {
     expect(hasText('   ')).toBe(false);
     expect(hasText('Hla')).toBe(true);
+  });
+});
+
+describe('signed-in hosts leave the question screens', () => {
+  it('sends a signed-in host to the studio', () => {
+    expect(shouldLeaveOnboarding(true, 'gathering', false)).toBe(true);
+    expect(shouldLeaveOnboarding(true, 'who', false)).toBe(true);
+    expect(shouldLeaveOnboarding(true, 'when', false)).toBe(true);
+    expect(shouldLeaveOnboarding(true, 'look', false)).toBe(true);
+    expect(shouldLeaveOnboarding(true, 'ready', false)).toBe(true);
+  });
+
+  it('keeps checkout open so a draft can be published after sign-in', () => {
+    expect(shouldLeaveOnboarding(true, 'confirm', false)).toBe(false);
+  });
+
+  it('lets a guest stay, and lets a signed-in host start a card on purpose', () => {
+    expect(shouldLeaveOnboarding(false, 'gathering', false)).toBe(false);
+    expect(shouldLeaveOnboarding(true, 'gathering', true)).toBe(false);
+    expect(shouldLeaveOnboarding(true, 'look', true)).toBe(false);
   });
 });
 
