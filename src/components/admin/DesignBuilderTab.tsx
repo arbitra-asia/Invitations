@@ -95,7 +95,7 @@ function createBlankTemplate(uid: string): DesignTemplate {
     borderRadius: 'subtle-8',
     shadowPreset: 'elevated-3d',
     borderStyle: 'hairline',
-    kanoteBorderMode: 'corners',
+    kanoteBorderMode: 'none',
     kanotePatternId: 'kanote-lotus-scroll',
     ritualStyle: 'silk-veil',
     presentation: presentationForLayout('editorial'),
@@ -837,7 +837,7 @@ export const DesignBuilderTab: React.FC<DesignBuilderTabProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setDraft({ ...draft, customSvg: undefined, kanoteBorderMode: 'corners' });
+                        setDraft({ ...draft, customSvg: undefined, kanoteBorderMode: 'none' });
                         setRawSvgInput('');
                         setSvgFeedback(null);
                       }}

@@ -23,6 +23,9 @@ import { InvitationSections, InvitationTopUtilityBar } from '../InvitationSectio
 import { EditorialPhoto } from '../EditorialPhoto';
 import { AmbientConfetti, AmbientPetalLayer, ArtDecoSunburst, CelestialStarfield, MonogramCrest } from '../Ornaments';
 import { openCookiePreferencesDialog } from '../../legal/CookieConsentBanner';
+import { CardLayerStack } from '../depth/CardLayerStack';
+import { PageAtmosphere } from '../depth/PageAtmosphere';
+import { getDesign } from '../../../designs/registry';
 
 interface EditorialThemeShellProps extends ThemeRenderProps {
   layout: BaseLayoutId;
@@ -43,6 +46,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
     ornamentsReady = true,
   } = props;
   const reduceMotion = usePrefersReducedMotion();
+  const themeConfig = getDesign(invitation.designId);
   const tokens = palette.presentation;
   const copy = resolveEventCopy(invitation, language, {
     titles: tokens?.titles,
@@ -91,6 +95,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
       className={`min-h-screen relative overflow-x-clip ${bodyClass} invite-studio`}
       style={{ ...backdropStyle, background: studioBg, color: palette.text }}
     >
+      <PageAtmosphere palette={palette} layers={themeConfig?.pageAtmosphere} />
       {tokens && ornamentsReady && !reduceMotion ? (
         <>
           {tokens.ornamentDensity !== 'none' && (
@@ -116,7 +121,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
         <div
           lang={language}
           data-burmese={language === 'my' ? 'true' : undefined}
-          className="stationery-sheet relative overflow-hidden"
+          className="stationery-sheet stationery-card-depth relative overflow-hidden"
           style={{
             background: cardStyle === 'outline' ? 'transparent' : palette.surface,
             color: palette.text,
@@ -130,6 +135,11 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
                   : sheetSurface.boxShadow || '0 1px 2px rgba(42,38,35,0.06), 0 16px 44px -18px rgba(42,38,35,0.14)',
           }}
         >
+          <CardLayerStack
+            layers={themeConfig?.cardLayers}
+            palette={palette}
+            designId={invitation.designId}
+          />
           {/* Double gold hairline frame — sits on the stationery sheet */}
           <div
             className="pointer-events-none absolute inset-3 sm:inset-4 border z-20"

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -19,7 +19,6 @@ import {
 import { User } from 'firebase/auth';
 import {
   BuiltinDesignId,
-  CommercialOrder,
   DesignId,
   DesignTemplate,
   GuestGroup,
@@ -35,15 +34,14 @@ import {
   DESIGN_CATALOG,
   DESIGN_IDS,
   PLAN_DEFINITIONS,
-  formatMmk,
+  getEffectivePalette,
   mergeDesignCatalog,
 } from '../../utils/plans';
+import { getContrastRatio } from '../../utils/contrast';
 import {
   compressImageToWebP,
   downloadCsv,
 } from '../../utils/media';
-import { useStudioContrast } from '../../hooks/useStudioContrast';
-import { useStudioNotice } from '../../hooks/useStudioNotice';
 import { ShareInviteCard } from './ShareInviteCard';
 import { DEMO_INVITATIONS } from '../../data/demoInvitations';
 import { sampleInvitationFor } from '../../data/sampleEvents';
@@ -59,7 +57,6 @@ import {
   addGuestsBatch,
   deleteGuestRecord,
   deleteInvitation,
-  fetchOrdersForInvitation,
   fetchPublishedDesigns,
   fetchStudioSubcollections,
   findCoupleInvitations,
@@ -67,14 +64,12 @@ import {
   removeWishEntry,
   saveCoupleInvitation,
   saveMediaAsset,
-  updateGuestRecord,
   updateWishApproval,
 } from '../../services/firestoreService';
 import { GuestInvitationView } from '../invitations/GuestInvitationView';
 import { LifecyclePrompts } from '../studio/LifecyclePrompts';
 import { ConfirmModal } from '../ConfirmModal';
 import { LookControls } from '../draft/LookControls';
-import { ZawgyiHint } from '../ZawgyiHint';
 import { getRetentionSummary, POST_EVENT_RETENTION_DAYS } from '../../utils/retention';
 
 type StudioTab = 'overview' | 'edit' | 'design' | 'guests' | 'wishes';
@@ -88,17 +83,17 @@ interface CoupleStudioProps {
 }
 
 const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; planFeature?: 'wishingWell' | 'musicAndVideo' | 'tableLookup' }> = [
-  { key: 'countdown', label: 'Live Countdown' },
+  { key: 'countdown', label: 'Countdown + calendar' },
   { key: 'lunarDate', label: 'Myanmar Lunar Date Line' },
   { key: 'ourStory', label: 'Our Story' },
-  { key: 'gallery', label: 'Photo Gallery' },
-  { key: 'dressCode', label: 'Dress Code' },
-  { key: 'travelInfo', label: 'Parking, Hotel & Travel Info' },
-  { key: 'faq', label: 'Guest FAQ' },
+  { key: 'gallery', label: 'Photo Gallery (bento)' },
+  { key: 'dressCode', label: 'Attire (only shows if written)' },
+  { key: 'travelInfo', label: 'Travel notes (optional, off by default)' },
+  { key: 'faq', label: 'Guest guide & FAQ (off by default)' },
   { key: 'tableLookup', label: 'Seating / table lookup', planFeature: 'tableLookup' },
   { key: 'liveStream', label: 'Live Stream Link' },
-  { key: 'gifts', label: 'Gifts & KBZPay / Wave QR' },
-  { key: 'wishingWell', label: 'Wishing Well', planFeature: 'wishingWell' },
+  { key: 'gifts', label: 'Digital gifts / QR' },
+  { key: 'wishingWell', label: 'Wishes (View wishes sheet)', planFeature: 'wishingWell' },
   { key: 'music', label: 'Background Music', planFeature: 'musicAndVideo' },
   { key: 'video', label: 'Event video', planFeature: 'musicAndVideo' },
 ];
@@ -116,14 +111,15 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [loading, setLoading] = useState(true);
   const [switchingCard, setSwitchingCard] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { message: saveNotice, tone: saveNoticeTone, showNotice } = useStudioNotice();
+  const [saveNotice, setSaveNotice] = useState('');
+  const [saveNoticeTone, setSaveNoticeTone] = useState<'info' | 'error'>('info');
+  const noticeTimerRef = useRef<number | null>(null);
   const [translatingField, setTranslatingField] = useState('');
 
   const [guests, setGuests] = useState<GuestRecord[]>([]);
   const [rsvps, setRsvps] = useState<RsvpSubmission[]>([]);
   const [wishes, setWishes] = useState<WishEntry[]>([]);
   const [media, setMedia] = useState<MediaAsset[]>([]);
-  const [orders, setOrders] = useState<CommercialOrder[]>([]);
   const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
 
   const [activeTab, setActiveTab] = useState<StudioTab>('overview');
@@ -143,6 +139,27 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const [bulkGuestText, setBulkGuestText] = useState('');
   const [addingGuests, setAddingGuests] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
+
+  const showNotice = (message: string, tone: 'info' | 'error' = 'info', autoDismissMs?: number) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setSaveNotice(message);
+    setSaveNoticeTone(tone);
+    if (tone === 'info' && message && autoDismissMs) {
+      noticeTimerRef.current = window.setTimeout(() => {
+        setSaveNotice('');
+        noticeTimerRef.current = null;
+      }, autoDismissMs);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -197,18 +214,10 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         if (!cancelled) setSwitchingCard(false);
       }
     })();
-    (async () => {
-      try {
-        const orderRows = await fetchOrdersForInvitation(draft.id, user.email || '');
-        if (!cancelled) setOrders(orderRows);
-      } catch {
-        if (!cancelled) setOrders([]);
-      }
-    })();
     return () => {
       cancelled = true;
     };
-  }, [draft?.id, draft?.ownerUid, user.uid, user.email, isAdmin]);
+  }, [draft?.id, draft?.ownerUid, user.uid, isAdmin]);
 
   const savedSnapshot = useMemo(
     () => invitations.find((item) => item.id === draft?.id) || null,
@@ -244,15 +253,24 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   const mergedCatalog = useMemo(() => mergeDesignCatalog(customDesigns), [customDesigns]);
   const availableDesignIds = useMemo(() => Object.keys(mergedCatalog), [mergedCatalog]);
 
-  const contrastCheck = useStudioContrast(draft, customDesigns);
+  // Contrast validation for custom accent
+  const contrastCheck = useMemo(() => {
+    if (!draft) return { ratio: 7, ok: true };
+    const pal = getEffectivePalette(
+      draft.designId,
+      draft.paletteId,
+      draft.customAccentColor,
+      draft.customSurfaceColors,
+      customDesigns
+    );
+    const ratio = getContrastRatio(pal.accent, pal.bg);
+    return { ratio, ok: ratio >= 3.0 };
+  }, [draft, customDesigns]);
 
   const handleSave = async () => {
     if (!draft) return;
     if (!contrastCheck.ok) {
-      showNotice(
-        `Contrast ratio (${contrastCheck.ratio}:1) is below 4.5:1. Choose a clearer accent color before saving.`,
-        'error'
-      );
+      showNotice(`Contrast ratio (${contrastCheck.ratio}:1) is below 3.0:1. Choose a clearer accent color before saving.`, 'error');
       return;
     }
     setSaving(true);
@@ -805,111 +823,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
             </div>
 
             <LifecyclePrompts invitation={draft} loginEmail={user.email || ''} />
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                <h2 className="text-sm font-semibold text-[#0F2B5B]">RSVP notifications</h2>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Instant Viber/Telegram webhooks are not wired yet. Email yourself a digest of the latest responses, or copy a Viber-ready summary.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <a
-                    href={`mailto:${encodeURIComponent(user.email || '')}?subject=${encodeURIComponent(
-                      `RSVP digest · /${draft.slug}`
-                    )}&body=${encodeURIComponent(
-                      rsvps.length === 0
-                        ? 'No RSVPs yet.'
-                        : rsvps
-                            .slice(0, 40)
-                            .map(
-                              (r) =>
-                                `${r.guestName} · ${r.attending ? 'Attending' : 'Declined'} · ${r.seats} seat(s)${
-                                  r.phone ? ` · ${r.phone}` : ''
-                                }`
-                            )
-                            .join('\n')
-                    )}`}
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#0F2B5B] text-white text-xs font-semibold inline-flex items-center cursor-pointer"
-                  >
-                    Email digest
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const text =
-                        rsvps.length === 0
-                          ? `No RSVPs yet for /${draft.slug}`
-                          : `RSVP update for /${draft.slug}\n` +
-                            rsvps
-                              .slice(0, 40)
-                              .map(
-                                (r) =>
-                                  `• ${r.guestName}: ${r.attending ? 'Attending' : 'Declined'} (${r.seats})`
-                              )
-                              .join('\n');
-                      void navigator.clipboard?.writeText(text).then(
-                        () => showNotice('RSVP summary copied for Viber or Telegram.', 'info', 4000),
-                        () => showNotice('Could not copy summary.', 'error')
-                      );
-                    }}
-                    className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
-                  >
-                    Copy for Viber
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                <h2 className="text-sm font-semibold text-[#0F2B5B]">Order receipts</h2>
-                {orders.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    Receipts appear here after you submit a plan or add-on order. Plan: {plan.name} ({formatMmk(plan.priceMmk)}).
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {orders.map((ord) => (
-                      <li key={ord.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-slate-700">
-                          {ord.kind || 'plan'} · {formatMmk(ord.priceMmk)} · {ord.paid ? 'Paid' : ord.billingState || 'Unpaid'}
-                          {ord.paymentRef ? ` · Ref ${ord.paymentRef}` : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const lines = [
-                              'Arbitra Invitations — Receipt',
-                              `Order: ${ord.id}`,
-                              `Invitation: /${ord.slug}`,
-                              `Couple: ${ord.coupleName}`,
-                              `Email: ${ord.loginEmail}`,
-                              `Plan: ${ord.plan}`,
-                              `Kind: ${ord.kind || 'plan'}`,
-                              `Amount: ${formatMmk(ord.priceMmk)}`,
-                              `Status: ${ord.paid ? 'Paid' : ord.billingState || 'Unpaid'}`,
-                              `Method: ${ord.paymentMethod || '—'}`,
-                              `Payment ref: ${ord.paymentRef || '—'}`,
-                              `Created: ${ord.createdAt || '—'}`,
-                            ];
-                            const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-                            const url = URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = url;
-                            a.download = `${ord.id}-receipt.txt`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                          }}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-300 font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          Download
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 { label: 'Attending', value: stats.attendingCount },
@@ -1602,9 +1515,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                             setDraft({ ...draft, content: { ...draft.content, my: { ...draft.content.my, storyText: e.target.value } } })
                           }
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                          lang="my"
                         />
-                        <ZawgyiHint value={draft.content.my.storyText} />
                       </div>
                     </div>
 
@@ -1671,48 +1582,12 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           onChange={(e) => handleUploadMedia('gallery', e.target.files?.[0])}
                         />
                       </label>
-                      {draft.plan === 'premium' && (
-                        <label
-                          className={`px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 ${
-                            draft.guestAlbum
-                              ? 'border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer'
-                              : 'border-slate-200 text-slate-400 cursor-not-allowed'
-                          }`}
-                        >
-                          <Upload className="w-4 h-4" />
-                          <span>Add album photo</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            disabled={!draft.guestAlbum}
-                            onChange={(e) => handleUploadMedia('album', e.target.files?.[0])}
-                          />
-                        </label>
-                      )}
                     </div>
 
-                    {draft.plan === 'premium' && (
-                      <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(draft.guestAlbum)}
-                          onChange={(e) => setDraft({ ...draft, guestAlbum: e.target.checked })}
-                          className="mt-0.5 w-5 h-5 accent-[#0F2B5B]"
-                        />
-                        <span>
-                          <span className="block text-sm font-medium text-slate-800">Guest album on the live card</span>
-                          <span className="block text-xs text-slate-500 mt-0.5">
-                            Premium hosts can publish a keepsake album section for guests. Upload photos with “Add album photo”.
-                          </span>
-                        </span>
-                      </label>
-                    )}
-
-                    {media.filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery' || m.kind === 'album').length > 0 && (
+                    {media.filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery').length > 0 && (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                         {media
-                          .filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery' || m.kind === 'album')
+                          .filter((m) => m.kind === 'hero' || m.kind === 'groom' || m.kind === 'bride' || m.kind === 'gallery')
                           .map((m) => (
                             <div key={m.id} className="relative rounded-xl overflow-hidden border border-slate-200 group">
                               <img src={m.dataUrl} alt={m.kind} className="w-full h-28 object-cover" />
@@ -2172,30 +2047,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         {activeTab === 'design' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 space-y-6">
-              {draft.plan === 'premium' && (
-                <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3">
-                  <h2 className="text-base font-semibold text-[#0F2B5B]">Custom domain</h2>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    Enter the hostname you want guests to use. Point a CNAME to <code className="bg-slate-100 px-1 rounded">invite.arbitra.co</code>, then email Arbitra to finish TLS. Until verified, guests still use /{draft.slug}.
-                  </p>
-                  <label htmlFor="custom-domain" className="block text-xs font-medium text-slate-600">
-                    Hostname
-                  </label>
-                  <input
-                    id="custom-domain"
-                    type="text"
-                    value={draft.customDomain || ''}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        customDomain: e.target.value.toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 120),
-                      })
-                    }
-                    placeholder="celebrate.yourfamily.com"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
-                  />
-                </div>
-              )}
               <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
                 <h2 className="text-base font-semibold text-[#0F2B5B]">Select Signature Design</h2>
                 <p className="text-xs text-slate-500">Switching a design keeps this invitation&apos;s copy and updates the live preview immediately.</p>
@@ -2380,38 +2231,11 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                       const personalUrl = `${liveInviteUrl}?g=${g.guestCode}`;
                       return (
                         <div key={g.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                          <div className="min-w-[12rem] flex-1">
+                          <div>
                             <p className="text-sm font-medium text-slate-900">{g.name}</p>
                             <p className="text-xs text-slate-500 tabular-nums">
-                              {g.maxSeats} seats · {g.group}
-                              {g.rsvpStatus !== 'pending' ? ` · ${g.rsvpStatus}` : ''}
+                              {g.maxSeats} seats · {g.group} {g.tableNumber ? `· ${g.tableNumber}` : ''}
                             </p>
-                            {plan.tableLookup && (
-                              <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-                                <span className="shrink-0">Table</span>
-                                <input
-                                  type="text"
-                                  defaultValue={g.tableNumber}
-                                  maxLength={40}
-                                  aria-label={`Table for ${g.name}`}
-                                  onBlur={async (e) => {
-                                    const next = e.target.value.trim();
-                                    if (next === g.tableNumber) return;
-                                    try {
-                                      await updateGuestRecord(draft.id, g.id, { tableNumber: next });
-                                      setGuests((prev) =>
-                                        prev.map((item) => (item.id === g.id ? { ...item, tableNumber: next } : item))
-                                      );
-                                    } catch (err) {
-                                      showNotice(userFacingError(err, 'Could not update table.'), 'error');
-                                      e.target.value = g.tableNumber;
-                                    }
-                                  }}
-                                  className="min-h-[32px] w-28 px-2 rounded-md border border-slate-300 text-xs"
-                                  placeholder="e.g. 8"
-                                />
-                              </label>
-                            )}
                           </div>
                           <div className="flex items-center gap-2">
                             <button
