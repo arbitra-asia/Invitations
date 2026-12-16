@@ -31,8 +31,8 @@ export const InviteCalendar: React.FC<InviteCalendarProps> = ({
   chrome,
   className = '',
 }) => {
-  const eventDate = parseYangonDateTime(dateIso);
   const grid = useMemo(() => {
+    const eventDate = parseYangonDateTime(dateIso);
     if (!eventDate) return null;
     const year = eventDate.getFullYear();
     const month = eventDate.getMonth();
@@ -44,9 +44,9 @@ export const InviteCalendar: React.FC<InviteCalendarProps> = ({
     for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
     while (cells.length % 7 !== 0) cells.push(null);
     return { year, month, highlight, cells };
-  }, [eventDate]);
+  }, [dateIso]);
 
-  if (!grid || !eventDate) return null;
+  if (!grid) return null;
 
   const surface = chrome?.surface || palette.surface;
   const accentDay = chrome?.accentDay || palette.accent;

@@ -1233,7 +1233,7 @@ function hydrateDesignTemplate(id: string, data: Record<string, unknown>): Desig
     borderRadius: (data.borderRadius as BorderRadiusId) || 'subtle-8',
     shadowPreset: (data.shadowPreset as ShadowPresetId) || 'elevated-3d',
     borderStyle: (data.borderStyle as BorderStyleId) || 'hairline',
-    kanoteBorderMode: (data.kanoteBorderMode as KanoteBorderMode) || 'corners',
+    kanoteBorderMode: (data.kanoteBorderMode as KanoteBorderMode) || 'none',
     kanotePatternId: String(data.kanotePatternId || 'kanote-lotus-scroll'),
     customSvg: data.customSvg as SanitizedSvgData | undefined,
     ritualStyle: (data.ritualStyle as RitualStyleId) || 'silk-veil',

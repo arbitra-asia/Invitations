@@ -237,7 +237,6 @@ export const ShowcaseCardDecorations: React.FC<{
   designId: DesignId;
   palette: DesignPalette;
 }> = ({ palette }) => {
-  const mode = palette.kanoteBorderMode === 'none' ? 'corners' : palette.kanoteBorderMode;
   return (
     <>
       <div
@@ -247,13 +246,15 @@ export const ShowcaseCardDecorations: React.FC<{
         }}
         aria-hidden="true"
       />
-      <KanotePatternBorder
-        mode={mode}
-        patternId={palette.kanotePatternId}
-        accent={palette.accent}
-        secondary={palette.accentSecondary}
-        customSvg={palette.customSvg}
-      />
+      {palette.kanoteBorderMode !== 'none' && (
+        <KanotePatternBorder
+          mode={palette.kanoteBorderMode}
+          patternId={palette.kanotePatternId}
+          accent={palette.accent}
+          secondary={palette.accentSecondary}
+          customSvg={palette.customSvg}
+        />
+      )}
     </>
   );
 };

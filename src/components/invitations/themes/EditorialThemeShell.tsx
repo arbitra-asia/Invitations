@@ -23,7 +23,6 @@ import { AmbientPetalLayer, ArtDecoSunburst, CelestialStarfield, MonogramCrest }
 import { openCookiePreferencesDialog } from '../../legal/CookieConsentBanner';
 import { CardLayerStack } from '../depth/CardLayerStack';
 import { PageAtmosphere } from '../depth/PageAtmosphere';
-import { useCardMotionInput } from '../depth/useCardMotionInput';
 import { getDesign } from '../../../designs/registry';
 
 interface EditorialThemeShellProps extends ThemeRenderProps {
@@ -69,7 +68,6 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
   const dark = isHexDark(palette.surface);
   const hasCustomPaper = Boolean(invitation.customSurfaceColors?.bg || invitation.customSurfaceColors?.surface);
   const themeConfig = getDesign(invitation.designId);
-  const cardMotion = useCardMotionInput(true);
   const studioBg = dark
     ? `radial-gradient(circle at 18% 12%, ${hexToRgba('#fff', 0.06)} 0%, transparent 46%), ${palette.bg}`
     : hasCustomPaper
@@ -100,7 +98,7 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
         </>
       ) : null}
 
-      <div className="relative z-10 mx-auto max-w-[46rem] sm:max-w-3xl px-3 sm:px-5 py-5 sm:py-10" style={{ perspective: '1400px' }}>
+      <div className="relative z-10 mx-auto max-w-[46rem] sm:max-w-3xl px-3 sm:px-5 py-5 sm:py-10">
         <div
           lang={language}
           data-burmese={language === 'my' ? 'true' : undefined}
@@ -111,11 +109,6 @@ export const EditorialThemeShell: React.FC<EditorialThemeShellProps> = ({
             boxShadow: dark
               ? `0 1px 2px ${hexToRgba('#000', 0.25)}, 0 18px 48px -20px ${hexToRgba('#000', 0.55)}`
               : '0 1px 2px rgba(42,38,35,0.06), 0 16px 44px -18px rgba(42,38,35,0.14)',
-            transform: cardMotion.reducedMotion
-              ? undefined
-              : `rotateX(${cardMotion.rotateX}deg) rotateY(${cardMotion.rotateY}deg)`,
-            transformStyle: 'preserve-3d',
-            transition: cardMotion.reducedMotion ? undefined : 'transform 0.35s ease-out',
           }}
         >
           <CardLayerStack

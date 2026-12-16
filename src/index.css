@@ -295,7 +295,8 @@
 }
 
 .stationery-card-depth {
-  will-change: transform;
+  /* Static card surface — no pointer/orientation tilt */
+  transform: none;
 }
 
 .stationery-foil-sheen {
