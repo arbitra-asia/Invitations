@@ -213,6 +213,39 @@ export interface CustomSurfaceColors {
   text: string;
 }
 
+/** Freeform card overlay kinds (v1 whitelist + future). */
+export type CardPlacementKind = 'text' | 'floral' | 'photo' | 'calendar' | 'ornament' | 'monogram';
+
+/** Known text keys for placement payload (hero blocks). */
+export type CardPlacementTextKey = 'names' | 'date' | 'greeting';
+
+export interface CardPlacementPayload {
+  textKey?: CardPlacementTextKey;
+  assetUrl?: string;
+  mediaId?: string;
+  calendarRef?: string;
+  label?: string;
+}
+
+/**
+ * Couple-authored overlay on the stationery card.
+ * Positions are percent of the card box for responsive phones.
+ */
+export interface CardPlacement {
+  id: string;
+  kind: CardPlacementKind;
+  xPct: number;
+  yPct: number;
+  wPct?: number;
+  hPct?: number;
+  zIndex: number;
+  /** Reserved for v2; ignored in v1 drag editor. */
+  rotationDeg?: number;
+  locked?: boolean;
+  themeSlotId?: string;
+  payload?: CardPlacementPayload;
+}
+
 export interface InvitationDoc {
   id: string;
   slug: string;
@@ -228,6 +261,11 @@ export interface InvitationDoc {
   displayFont?: DisplayFontId;
   /** Optional hero arrangement layered on the chosen edition. */
   heroStyle?: HeroStyle;
+  /**
+   * Freeform card overlays (floral, monogram, names/date text, calendar chip).
+   * Guest renderer honors these; RSVP/map stay structured sections.
+   */
+  cardPlacements?: CardPlacement[];
   autoApproveWishes: boolean;
   thankYouMode: boolean;
   visibleSections: VisibleSections;

@@ -56,6 +56,7 @@ import {
   isTimestampExpired,
   latestEventDate,
 } from '../utils/retention';
+import { serializeCardPlacements } from '../utils/cardPlacements';
 
 function toIso(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -81,6 +82,9 @@ function hydrateInvitation(id: string, data: Record<string, unknown>): Invitatio
     customSurfaceColors: data.customSurfaceColors as InvitationDoc['customSurfaceColors'],
     displayFont: data.displayFont as InvitationDoc['displayFont'],
     heroStyle: data.heroStyle as InvitationDoc['heroStyle'],
+    cardPlacements: Array.isArray(data.cardPlacements)
+      ? (data.cardPlacements as InvitationDoc['cardPlacements'])
+      : undefined,
     autoApproveWishes: Boolean(data.autoApproveWishes),
     thankYouMode: Boolean(data.thankYouMode),
     visibleSections: {
@@ -554,6 +558,9 @@ export async function saveCoupleInvitation(
       ...(invitation.customSurfaceColors ? { customSurfaceColors: invitation.customSurfaceColors } : {}),
       ...(invitation.displayFont ? { displayFont: invitation.displayFont } : {}),
       ...(invitation.heroStyle ? { heroStyle: invitation.heroStyle } : {}),
+      ...(invitation.cardPlacements?.length
+        ? { cardPlacements: serializeCardPlacements(invitation.cardPlacements) }
+        : {}),
       autoApproveWishes: Boolean(invitation.autoApproveWishes),
       thankYouMode: planRules.thankYouMode ? Boolean(invitation.thankYouMode) : false,
       visibleSections: invitation.visibleSections,
@@ -1749,6 +1756,9 @@ export async function claimDraftInvitation(input: {
         ...(input.invitation.customSurfaceColors ? { customSurfaceColors: input.invitation.customSurfaceColors } : {}),
         ...(input.invitation.displayFont ? { displayFont: input.invitation.displayFont } : {}),
         ...(input.invitation.heroStyle ? { heroStyle: input.invitation.heroStyle } : {}),
+        ...(input.invitation.cardPlacements?.length
+          ? { cardPlacements: serializeCardPlacements(input.invitation.cardPlacements) }
+          : {}),
         autoApproveWishes: Boolean(input.invitation.autoApproveWishes),
         thankYouMode: Boolean(input.invitation.thankYouMode),
         visibleSections: input.invitation.visibleSections,

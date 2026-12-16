@@ -172,7 +172,7 @@ service cloud.firestore {
           'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
           'counters', 'eventType', 'verifiedBadge', 'needsReview', 'reviewReasons',
           'mediaCount', 'customDomain', 'guestAlbum', 'billingState', 'primaryEventAt',
-          'displayFont', 'heroStyle',
+          'displayFont', 'heroStyle', 'cardPlacements',
           'createdAt', 'updatedAt'
         ]) &&
         (!('eventType' in data) || data.eventType in ['wedding', 'birthday', 'party', 'corporate', 'general']) &&
@@ -202,7 +202,54 @@ service cloud.firestore {
         (!('billingState' in data) || data.billingState in ['paywall_gap', 'unpaid', 'paid']) &&
         (!('primaryEventAt' in data) || data.primaryEventAt is timestamp) &&
         (!('displayFont' in data) || data.displayFont in ['plus-jakarta', 'outfit', 'manrope', 'playfair', 'cormorant']) &&
-        (!('heroStyle' in data) || data.heroStyle in ['centered', 'split', 'overlay', 'stacked']);
+        (!('heroStyle' in data) || data.heroStyle in ['centered', 'split', 'overlay', 'stacked']) &&
+        (!('cardPlacements' in data) || isValidCardPlacements(data.cardPlacements));
+    }
+
+    function isValidCardPlacement(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'kind', 'xPct', 'yPct', 'zIndex']) &&
+        item.keys().hasOnly([
+          'id', 'kind', 'xPct', 'yPct', 'wPct', 'hPct', 'zIndex',
+          'rotationDeg', 'locked', 'themeSlotId', 'payload'
+        ]) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 64 &&
+        item.kind in ['text', 'floral', 'photo', 'calendar', 'ornament', 'monogram'] &&
+        item.xPct is number && item.xPct >= 0 && item.xPct <= 100 &&
+        item.yPct is number && item.yPct >= 0 && item.yPct <= 100 &&
+        item.zIndex is int && item.zIndex >= 1 && item.zIndex <= 40 &&
+        (!('wPct' in item) || (item.wPct is number && item.wPct >= 0 && item.wPct <= 100)) &&
+        (!('hPct' in item) || (item.hPct is number && item.hPct >= 0 && item.hPct <= 100)) &&
+        (!('rotationDeg' in item) || (item.rotationDeg is number && item.rotationDeg >= -360 && item.rotationDeg <= 360)) &&
+        (!('locked' in item) || item.locked is bool) &&
+        (!('themeSlotId' in item) || (item.themeSlotId is string && item.themeSlotId.size() <= 64)) &&
+        (!('payload' in item) || (
+          item.payload is map &&
+          item.payload.keys().hasOnly(['textKey', 'assetUrl', 'mediaId', 'calendarRef', 'label']) &&
+          (!('textKey' in item.payload) || item.payload.textKey in ['names', 'date', 'greeting']) &&
+          (!('assetUrl' in item.payload) || (item.payload.assetUrl is string && item.payload.assetUrl.size() <= 240)) &&
+          (!('mediaId' in item.payload) || (item.payload.mediaId is string && item.payload.mediaId.size() <= 80)) &&
+          (!('calendarRef' in item.payload) || (item.payload.calendarRef is string && item.payload.calendarRef.size() <= 40)) &&
+          (!('label' in item.payload) || (item.payload.label is string && item.payload.label.size() <= 80))
+        ));
+    }
+
+    function isValidCardPlacements(list) {
+      return list is list && list.size() <= 12 &&
+        list.size() >= 0 &&
+        (list.size() == 0 ||
+          (isValidCardPlacement(list[0]) &&
+            (list.size() < 2 || isValidCardPlacement(list[1])) &&
+            (list.size() < 3 || isValidCardPlacement(list[2])) &&
+            (list.size() < 4 || isValidCardPlacement(list[3])) &&
+            (list.size() < 5 || isValidCardPlacement(list[4])) &&
+            (list.size() < 6 || isValidCardPlacement(list[5])) &&
+            (list.size() < 7 || isValidCardPlacement(list[6])) &&
+            (list.size() < 8 || isValidCardPlacement(list[7])) &&
+            (list.size() < 9 || isValidCardPlacement(list[8])) &&
+            (list.size() < 10 || isValidCardPlacement(list[9])) &&
+            (list.size() < 11 || isValidCardPlacement(list[10])) &&
+            (list.size() < 12 || isValidCardPlacement(list[11]))));
     }
 
     function isValidGuest(data) {
@@ -520,7 +567,7 @@ service cloud.firestore {
               'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
               'counters', 'eventType', 'mediaCount', 'verifiedBadge', 'needsReview',
               'reviewReasons', 'customDomain', 'guestAlbum', 'primaryEventAt',
-              'expiresAt', 'displayFont', 'heroStyle', 'updatedAt'
+              'expiresAt', 'displayFont', 'heroStyle', 'cardPlacements', 'updatedAt'
             ]) &&
             (existing().verifiedBadge != true || coreNamesStable() || (
               incoming().verifiedBadge == false &&

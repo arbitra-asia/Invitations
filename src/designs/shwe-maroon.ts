@@ -21,6 +21,13 @@ const shweMaroon: InvitationThemeConfig = {
     border: 'rgba(201,138,123,0.35)',
     captionFont: 'playfair',
   },
+  defaultPlacements: [
+    { id: 'floral-tl', kind: 'floral', xPct: 3, yPct: 4, wPct: 24, hPct: 20, zIndex: 2, themeSlotId: 'corner-tl' },
+    { id: 'floral-br', kind: 'floral', xPct: 72, yPct: 76, wPct: 24, hPct: 20, zIndex: 2, themeSlotId: 'corner-br' },
+    { id: 'monogram', kind: 'monogram', xPct: 38, yPct: 16, wPct: 24, hPct: 12, zIndex: 6, themeSlotId: 'monogram' },
+    { id: 'names', kind: 'text', xPct: 10, yPct: 30, wPct: 80, hPct: 16, zIndex: 6, themeSlotId: 'names' },
+    { id: 'date', kind: 'text', xPct: 18, yPct: 50, wPct: 64, hPct: 8, zIndex: 6, themeSlotId: 'date' },
+  ],
   palettes: [
     {
       id: 'silk-pearl-champagne',
