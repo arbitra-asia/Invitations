@@ -23,6 +23,7 @@ import { userFacingError } from './userFacingError';
 import { isLikelyZawgyi } from './myanmarText';
 import { mapsEmbedUrl } from './safeUrl';
 import { isWcagAaText } from './contrast';
+import { CRAWLER_UA, SKIP_OG_PATHS } from '../../shared/crawler';
 import type { EventType } from '../types/invitation';
 
 const OCCASIONS: EventType[] = ['wedding', 'birthday', 'party', 'corporate', 'general'];
@@ -290,5 +291,12 @@ describe('P1 helpers', () => {
   it('requires 4.5:1 contrast for accent text on paper', () => {
     expect(isWcagAaText('#0F2B5B', '#FFFFFF')).toBe(true);
     expect(isWcagAaText('#F5D0C8', '#FAF8FC')).toBe(false);
+  });
+
+  it('matches search crawlers and skips legal/preview paths for OG rewrite', () => {
+    expect(CRAWLER_UA.test('Mozilla/5.0 (compatible; Googlebot/2.1)')).toBe(true);
+    expect(CRAWLER_UA.test('facebookexternalhit/1.1')).toBe(true);
+    expect(SKIP_OG_PATHS.has('/terms')).toBe(true);
+    expect(SKIP_OG_PATHS.has('/legal')).toBe(true);
   });
 });

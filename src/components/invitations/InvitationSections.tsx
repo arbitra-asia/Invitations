@@ -559,6 +559,40 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         </section>
       )}
 
+      {/* Seating / table lookup (Standard+) */}
+      {vis.tableLookup &&
+        plan.tableLookup &&
+        matchedGuest &&
+        (matchedGuest.tableNumber || matchedGuest.seatLabel) && (
+          <section
+            className="border p-5 sm:p-6"
+            style={{ ...innerCard, borderColor: hexToRgba(palette.accent, 0.22) }}
+          >
+            <p className="text-xs uppercase tracking-[0.18em]" style={{ color: palette.accent }}>
+              {language === 'my' ? 'ထိုင်ခုံနေရာ' : 'Your seating'}
+            </p>
+            <h2 className={`mt-2 text-xl font-semibold ${displayClass}`} style={{ color: palette.text }}>
+              {matchedGuest.tableNumber
+                ? language === 'my'
+                  ? `စားပွဲ ${matchedGuest.tableNumber}`
+                  : `Table ${matchedGuest.tableNumber}`
+                : language === 'my'
+                  ? 'ထိုင်ခုံ'
+                  : 'Seat'}
+            </h2>
+            {matchedGuest.seatLabel && (
+              <p className="mt-1.5 text-sm" style={{ color: palette.muted }}>
+                {matchedGuest.seatLabel}
+              </p>
+            )}
+            <p className="mt-3 text-xs" style={{ color: palette.muted }}>
+              {language === 'my'
+                ? `ဧည့်သည် ${matchedGuest.maxSeats} ဦးအထိ`
+                : `Up to ${matchedGuest.maxSeats} guest${matchedGuest.maxSeats === 1 ? '' : 's'}`}
+            </p>
+          </section>
+        )}
+
       {/* Countdown */}
       {countdownState.phase !== 'none' && sectionVisible(vis.countdown, eventTimestamps.length > 0, surface) && (
         <section className="text-center pt-2" style={ord('countdown')}>
