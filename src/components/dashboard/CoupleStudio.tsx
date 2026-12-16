@@ -70,6 +70,7 @@ import { GuestInvitationView } from '../invitations/GuestInvitationView';
 import { LifecyclePrompts } from '../studio/LifecyclePrompts';
 import { ConfirmModal } from '../ConfirmModal';
 import { LookControls } from '../draft/LookControls';
+import { VenueMapPicker } from '../draft/VenueMapPicker';
 import { getRetentionSummary, POST_EVENT_RETENTION_DAYS } from '../../utils/retention';
 
 type StudioTab = 'overview' | 'edit' | 'design' | 'guests' | 'wishes';
@@ -1685,17 +1686,6 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                           />
                           <input
                             type="text"
-                            placeholder="Venue Name (EN)"
-                            value={ev.venueEn}
-                            onChange={(e) => {
-                              const next = [...draft.events];
-                              next[idx] = { ...ev, venueEn: e.target.value };
-                              setDraft({ ...draft, events: next });
-                            }}
-                            className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                          />
-                          <input
-                            type="text"
                             placeholder="ခန်းမအမည် (မြန်မာ)"
                             value={ev.venueMy}
                             onChange={(e) => {
@@ -1703,19 +1693,28 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                               next[idx] = { ...ev, venueMy: e.target.value };
                               setDraft({ ...draft, events: next });
                             }}
-                            className="px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                          />
-                          <input
-                            type="url"
-                            placeholder="Google Maps Link"
-                            value={ev.googleMapsUrl}
-                            onChange={(e) => {
-                              const next = [...draft.events];
-                              next[idx] = { ...ev, googleMapsUrl: e.target.value };
-                              setDraft({ ...draft, events: next });
-                            }}
                             className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300 text-sm"
                           />
+                          <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-[#FAF8FC] p-3 sm:p-4">
+                            <p className="mb-3 text-xs font-semibold text-[#0F2B5B]">
+                              Venue on the map (search or tap to pin)
+                            </p>
+                            <VenueMapPicker
+                              venue={ev.venueEn || ''}
+                              address={ev.addressEn || ''}
+                              googleMapsUrl={ev.googleMapsUrl || ''}
+                              onChange={(next) => {
+                                const events = [...draft.events];
+                                events[idx] = {
+                                  ...ev,
+                                  venueEn: next.venue,
+                                  addressEn: next.address,
+                                  googleMapsUrl: next.googleMapsUrl,
+                                };
+                                setDraft({ ...draft, events });
+                              }}
+                            />
+                          </div>
                         </div>
                       </div>
                     ))}
