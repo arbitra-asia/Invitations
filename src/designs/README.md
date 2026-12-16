@@ -4,13 +4,13 @@
 
 | Piece | Path |
 | --- | --- |
-| Theme config | `src/designs/<id>.ts` (registered in `src/designs/index.ts`) |
+| Theme config | `src/designs/<id>.ts` (registered in `src/designs/registry.ts`) |
 | Static assets | `public/designs/<id>/` |
 | Shared textures | `public/designs/_shared/` (optional paper noise, etc.) |
 
-Guest rendering and studios read the theme config only. Do **not** hand-draw florals or frames inside React components — drop exported assets and reference them from `cardLayers` / `ornaments.assets`.
+Guest rendering and studios read the theme config only. Do **not** hand-draw florals or frames inside React components — drop exported assets and reference them from `cardLayers` / `ornaments.assets`. Shared rendering goes through `ThemeRenderer` → `EditorialThemeShell`.
 
-> Theme config types (`InvitationThemeConfig`, `cardLayers`) land with the theme-system refactor. Until that registry exists, use this folder layout and the checklists below so assets are ready to wire.
+To register a design: add the module to `DESIGN_REGISTRY` / `DESIGN_IDS` in `registry.ts`, extend `BuiltinDesignId` in `src/types/invitation.ts`, and update plan `allowedDesigns` if gated.
 
 ---
 
@@ -24,7 +24,7 @@ Guest rendering and studios read the theme config only. Do **not** hand-draw flo
 | **Extra editions (backlog)** | **Silk ribbon** and **crystal floral** — additional stationery lines beyond the Step 4 five; separate task owns implementation. Prep asset folders with the same naming rules when ready. |
 | **Guest card non-negotiables** | **Performance** (WebP budgets, defer heavy layers), **iOS / in-app WebViews** (pointer-first, no orientation-only UX), and **a11y** (contrast over florals, ≥44px targets, `prefers-reduced-motion`) are **required** for guest card work — not optional polish. |
 
-Dense guest sections (countdown+calendar, ceremony map+place, bento gallery, binary RSVP, etc.) ship in Step 2 ([PR #13](https://github.com/arbitra-asia/Invitations/pull/13)) — not this docs PR.
+Dense guest sections (countdown+calendar, ceremony map+place, bento gallery, binary RSVP, etc.) already landed via Step 2 ([PR #13](https://github.com/arbitra-asia/Invitations/pull/13), merged) — not this docs PR.
 
 ---
 
@@ -141,7 +141,7 @@ The v1 lint script validates filenames and sizes on disk; it does not require `m
 1. Create `src/designs/<id>.ts` from an existing design template (colors, opening, calendar chrome, layout density).
 2. Author in **Canva** (or optional Figma / ZIP); drop assets into `public/designs/<id>/` meeting naming + size budgets; PNG → WebP; sanitize SVG if needed (reuse `sanitizeCustomSvg` patterns in `src/utils/kanotePatterns.ts` for path SVGs).
 3. Fill `cardLayers` / `ornaments.assets` so every floral/foil file is referenced — **florals required** for floral-forward editions.
-4. Register in `src/designs/index.ts`; add demo slug + plan `allowedDesigns` if gated.
+4. Register in `src/designs/registry.ts` (`DESIGN_REGISTRY` + `DESIGN_IDS`); extend `BuiltinDesignId`; add demo slug + plan `allowedDesigns` if gated.
 5. Run `npm run check:design-assets`.
 6. Visual QA on mid Android + desktop **and** an iOS / in-app WebView (Messenger or Safari); check text contrast over florals (scrim if needed); tap targets ≥44px; honor `prefers-reduced-motion` (opacity/transform only).
 
@@ -152,8 +152,8 @@ The v1 lint script validates filenames and sizes on disk; it does not require `m
 | Automated | Manual |
 | --- | --- |
 | `npm run check:design-assets` — max-byte + naming lint; verifies `/designs/…` paths referenced from `src/designs/*.ts` exist | Canva/Figma/ZIP authoring and creative review |
-| Typecheck against `InvitationThemeConfig` once configs land | Writing `cardLayers` positions / density |
-| Registry missing ids fail CI once Step 1 registry exists | Confirm inspiration ≠ clone (no scraped ChungDoi assets) |
+| Typecheck against `InvitationThemeConfig` / `cardLayers` | Writing `cardLayers` positions / density |
+| Registry missing ids fail CI (`registry.ts` + tests) | Confirm inspiration ≠ clone (no scraped ChungDoi assets) |
 
 Compress stays **manual** in v1 (see size budgets). A dedicated compress script is optional later.
 
