@@ -32,6 +32,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Direct client creates (rsvp/wish/preview/analytics) require App Check.
+    // Guest mutations should use /api/public; see docs/APPCHECK.md before Console enforce.
     function hasAppCheck() {
       return request.app != null;
     }

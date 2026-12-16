@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 interface ConfirmModalProps {
   title: string;
@@ -30,6 +32,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const [typed, setTyped] = useState('');
   const expected = requireMatch?.trim().toLowerCase() || '';
   const matchOk = !expected || typed.trim().toLowerCase() === expected;
+  const trapRef = useFocusTrap(true);
+  const reduceMotion = usePrefersReducedMotion();
 
   return (
     <div
@@ -40,9 +44,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       onClick={() => !busy && onCancel()}
     >
       <motion.div
-        initial={{ opacity: 0, y: 14, scale: 0.98 }}
+        ref={trapRef}
+        initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >

@@ -314,6 +314,10 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
     () => media.filter((m) => m.kind === 'gallery').slice(0, plan.photoCap),
     [media, plan.photoCap]
   );
+  const albumAssets = useMemo(
+    () => media.filter((m) => m.kind === 'album').slice(0, plan.photoCap),
+    [media, plan.photoCap]
+  );
   const galleryMode = galleryPresentation({
     enabled: vis.gallery,
     photoCount: galleryAssets.length,
@@ -508,6 +512,40 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
         </section>
       )}
 
+      {/* Seating / table lookup (Standard+) */}
+      {vis.tableLookup &&
+        plan.tableLookup &&
+        matchedGuest &&
+        (matchedGuest.tableNumber || matchedGuest.seatLabel) && (
+          <section
+            className="border p-5 sm:p-6 rounded-md"
+            style={{ borderColor: hexToRgba(palette.accent, 0.22) }}
+          >
+            <p className="text-xs uppercase tracking-[0.18em]" style={{ color: palette.accent }}>
+              {language === 'my' ? 'ထိုင်ခုံနေရာ' : 'Your seating'}
+            </p>
+            <h2 className={`mt-2 text-xl font-semibold ${displayClass}`} style={{ color: palette.text }}>
+              {matchedGuest.tableNumber
+                ? language === 'my'
+                  ? `စားပွဲ ${matchedGuest.tableNumber}`
+                  : `Table ${matchedGuest.tableNumber}`
+                : language === 'my'
+                  ? 'ထိုင်ခုံ'
+                  : 'Seat'}
+            </h2>
+            {matchedGuest.seatLabel && (
+              <p className="mt-1.5 text-sm" style={{ color: palette.muted }}>
+                {matchedGuest.seatLabel}
+              </p>
+            )}
+            <p className="mt-3 text-xs" style={{ color: palette.muted }}>
+              {language === 'my'
+                ? `ဧည့်သည် ${matchedGuest.maxSeats} ဦးအထိ`
+                : `Up to ${matchedGuest.maxSeats} guest${matchedGuest.maxSeats === 1 ? '' : 's'}`}
+            </p>
+          </section>
+        )}
+
       {/* Countdown + cute calendar */}
       {countdownState.phase !== 'none' && sectionVisible(vis.countdown, eventTimestamps.length > 0, surface) && (
         <CountdownCalendarPanel
@@ -622,6 +660,46 @@ export const InvitationSections: React.FC<InvitationSectionsProps> = ({
             headline={copy.headline}
             style={ord('gallery')}
           />
+        </>
+      )}
+
+      {/* Host guest album (Premium) */}
+      {invitation.guestAlbum && albumAssets.length > 0 && (
+        <>
+          <SectionOrnamentDivider designId={designId} accent={palette.accent} secondary={palette.accentSecondary} patternId={palette.kanotePatternId} customSvg={palette.customSvg} />
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.65 }}
+          >
+            <h2 className={`text-2xl sm:text-3xl font-bold text-center mb-6 ${displayClass} my-heading`} style={{ color: palette.accent }}>
+              {language === 'my' ? 'ဧည့်သည်ဓာတ်ပုံအယ်လ်ဘမ်' : 'Guest Album'}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {albumAssets.map((img) => (
+                <figure
+                  key={img.id}
+                  className="group overflow-hidden border rounded-md"
+                  style={{ borderColor: hexToRgba(palette.accent, 0.22) }}
+                >
+                  <EditorialPhoto
+                    src={img.dataUrl}
+                    alt={img.caption || (language === 'my' ? 'ဧည့်သည်ဓာတ်ပုံ' : 'Guest album photo')}
+                    accent={palette.accent}
+                    fallbackTitle={copy.headline}
+                    className="w-full h-72"
+                    imgClassName="w-full h-full object-cover invite-media"
+                  />
+                  {img.caption && (
+                    <figcaption className="p-3 text-xs text-center" style={{ color: palette.muted }}>
+                      {img.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              ))}
+            </div>
+          </motion.section>
         </>
       )}
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { DisplayFontId, HeroStyle, InvitationDoc } from '../../types/invitation';
+import { isWcagAaText } from '../../utils/contrast';
 import { DESIGN_CATALOG, DESIGN_IDS, getDisplayFontClass, isHexDark } from '../../utils/plans';
 import { ensureThemeFonts } from '../../utils/themeFonts';
 
@@ -61,6 +62,7 @@ export function LookControls({
   const font = invitation.displayFont || base.displayFont;
   const hero = invitation.heroStyle || 'overlay';
 
+  const accentOk = isWcagAaText(accent, paper);
   const setAccent = (value: string) => onChange({ ...invitation, customAccentColor: value });
   const setPaper = (value: string) => {
     const dark = isHexDark(value);
@@ -88,6 +90,11 @@ export function LookControls({
       {part !== 'type' && (
         <>
           <Swatches label="Accent" colors={ACCENTS} value={accent} onChange={setAccent} />
+          {!accentOk && (
+            <p className="text-xs text-amber-800" role="status" aria-live="polite">
+              That accent is hard to read on this paper. Pick a stronger color for small text (needs 4.5:1 contrast).
+            </p>
+          )}
           <Swatches label="Paper" colors={PAPERS} value={paper} onChange={setPaper} />
           <Swatches label="Ink" colors={INKS} value={ink} onChange={setInk} />
         </>

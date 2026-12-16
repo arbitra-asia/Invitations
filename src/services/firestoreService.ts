@@ -660,6 +660,60 @@ export async function deleteGuestRecord(invitationId: string, guestId: string): 
   }
 }
 
+export async function updateGuestRecord(
+  invitationId: string,
+  guestId: string,
+  patch: Partial<Pick<GuestRecord, 'tableNumber' | 'maxSeats' | 'group' | 'name' | 'publicTableLookup'>>
+): Promise<void> {
+  const data: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (patch.tableNumber !== undefined) data.tableNumber = String(patch.tableNumber).trim().slice(0, 40);
+  if (patch.maxSeats !== undefined) data.maxSeats = Math.max(1, Math.min(20, Math.round(patch.maxSeats)));
+  if (patch.group !== undefined) data.group = patch.group;
+  if (patch.name !== undefined) data.name = String(patch.name).trim().slice(0, 120);
+  if (patch.publicTableLookup !== undefined) data.publicTableLookup = Boolean(patch.publicTableLookup);
+  try {
+    await updateDoc(doc(db, 'invitations', invitationId, 'guests', guestId), data);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invitations/${invitationId}/guests/${guestId}`);
+  }
+}
+
+export async function fetchOrdersForInvitation(invitationId: string, loginEmail: string): Promise<CommercialOrder[]> {
+  const cleanId = invitationId.trim();
+  const email = loginEmail.trim().toLowerCase();
+  if (!cleanId || !email) return [];
+  try {
+    const q = query(
+      collection(db, 'orders'),
+      where('invitationId', '==', cleanId),
+      where('loginEmail', '==', email)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const o = d.data();
+      return {
+        id: d.id,
+        invitationId: o.invitationId,
+        slug: o.slug,
+        coupleName: o.coupleName,
+        loginEmail: o.loginEmail,
+        plan: o.plan as PlanTier,
+        priceMmk: Number(o.priceMmk || 0),
+        paid: Boolean(o.paid),
+        paymentMethod: o.paymentMethod || 'KBZPay',
+        expiresAt: toIso(o.expiresAt),
+        kind: o.kind || 'plan',
+        billingState: o.billingState,
+        paymentRef: o.paymentRef || '',
+        createdAt: toIso(o.createdAt),
+        updatedAt: toIso(o.updatedAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'orders');
+  }
+}
+
 export async function updateWishApproval(invitationId: string, wishId: string, approved: boolean): Promise<void> {
   try {
     await updateDoc(doc(db, 'invitations', invitationId, 'wishes', wishId), { approved });

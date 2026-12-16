@@ -409,6 +409,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
             isDemoMode={isDemoMode}
             showEmptyFields={Boolean(previewInvitation)}
             embeddedChrome={Boolean(previewInvitation || previewToken)}
+            ornamentsReady={ritualDone}
           />
         </Suspense>
         {showWatermark && <DraftWatermark />}

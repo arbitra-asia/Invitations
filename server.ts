@@ -6,10 +6,7 @@ import translateHandler from './api/translate.ts';
 import ogHandler from './api/og.ts';
 import publicHandler from './api/public.ts';
 import icsHandler from './api/ics.ts';
-
-const BOT_UA = /facebookexternalhit|Facebot|Viber|WhatsApp|Twitterbot|Telegram|Discordbot|LinkedInBot|facebookcatalog|Line|Slackbot/i;
-const SKIP_OG_PREFIXES = ['/api', '/assets'];
-const SKIP_OG_PATHS = new Set(['/', '/create', '/dashboard', '/admin', '/terms', '/privacy', '/cookies']);
+import { CRAWLER_UA, SKIP_OG_PATHS, SKIP_OG_PREFIXES } from './shared/crawler.ts';
 
 async function startServer() {
   const app = express();
@@ -41,7 +38,7 @@ async function startServer() {
   app.use(async (req, res, next) => {
     if (req.method !== 'GET') return next();
     const userAgent = req.headers['user-agent'] || '';
-    if (!BOT_UA.test(userAgent)) return next();
+    if (!CRAWLER_UA.test(userAgent)) return next();
     if (
       SKIP_OG_PATHS.has(req.path) ||
       SKIP_OG_PREFIXES.some((prefix) => req.path.startsWith(prefix))

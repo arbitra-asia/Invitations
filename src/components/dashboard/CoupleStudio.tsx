@@ -90,6 +90,7 @@ const SECTION_TOGGLE_LABELS: Array<{ key: keyof VisibleSections; label: string; 
   { key: 'dressCode', label: 'Attire (only shows if written)' },
   { key: 'travelInfo', label: 'Travel notes (optional, off by default)' },
   { key: 'faq', label: 'Guest guide & FAQ (off by default)' },
+  { key: 'tableLookup', label: 'Seating / table lookup', planFeature: 'tableLookup' },
   { key: 'liveStream', label: 'Live Stream Link' },
   { key: 'gifts', label: 'Digital gifts / QR' },
   { key: 'wishingWell', label: 'Wishes (View wishes sheet)', planFeature: 'wishingWell' },

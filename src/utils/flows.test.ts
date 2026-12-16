@@ -20,6 +20,10 @@ import {
   POST_EVENT_RETENTION_MIN_DAYS,
 } from './retention';
 import { userFacingError } from './userFacingError';
+import { isLikelyZawgyi } from './myanmarText';
+import { mapsEmbedUrl } from './safeUrl';
+import { isWcagAaText } from './contrast';
+import { CRAWLER_UA, SKIP_OG_PATHS } from '../../shared/crawler';
 import type { EventType } from '../types/invitation';
 
 const OCCASIONS: EventType[] = ['wedding', 'birthday', 'party', 'corporate', 'general'];
@@ -268,5 +272,31 @@ describe('post-event retention and reserved routes', () => {
       expect(isReservedSlug(route)).toBe(true);
     }
     expect(isReservedSlug('kyaw-and-su-2026')).toBe(false);
+  });
+});
+
+describe('P1 helpers', () => {
+  it('builds a maps embed URL from a Google Maps query link', () => {
+    const embed = mapsEmbedUrl('https://www.google.com/maps?q=Yangon');
+    expect(embed).toContain('output=embed');
+    expect(embed).toContain('Yangon');
+    expect(mapsEmbedUrl('https://example.com/not-maps')).toBe('');
+  });
+
+  it('flags Zawgyi-looking Burmese text and accepts plain Unicode ranges lightly', () => {
+    expect(isLikelyZawgyi('မင်္ဂလာပါ')).toBe(false);
+    expect(isLikelyZawgyi('hello')).toBe(false);
+  });
+
+  it('requires 4.5:1 contrast for accent text on paper', () => {
+    expect(isWcagAaText('#0F2B5B', '#FFFFFF')).toBe(true);
+    expect(isWcagAaText('#F5D0C8', '#FAF8FC')).toBe(false);
+  });
+
+  it('matches search crawlers and skips legal/preview paths for OG rewrite', () => {
+    expect(CRAWLER_UA.test('Mozilla/5.0 (compatible; Googlebot/2.1)')).toBe(true);
+    expect(CRAWLER_UA.test('facebookexternalhit/1.1')).toBe(true);
+    expect(SKIP_OG_PATHS.has('/terms')).toBe(true);
+    expect(SKIP_OG_PATHS.has('/legal')).toBe(true);
   });
 });
