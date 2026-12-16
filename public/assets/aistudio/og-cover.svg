@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Invitations By Arbitra">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF8FC"/>
+      <stop offset="55%" stop-color="#F3EEFA"/>
+      <stop offset="100%" stop-color="#E7E0D5"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8C54A3"/>
+      <stop offset="50%" stop-color="#C9A24A"/>
+      <stop offset="100%" stop-color="#088296"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="120" r="220" fill="#8C54A3" opacity="0.12"/>
+  <circle cx="160" cy="520" r="180" fill="#088296" opacity="0.1"/>
+  <rect x="72" y="72" width="1056" height="486" fill="none" stroke="url(#foil)" stroke-width="2" opacity="0.55"/>
+  <rect x="88" y="88" width="1024" height="454" fill="none" stroke="#1C1826" stroke-opacity="0.08" stroke-width="1"/>
+  <text x="140" y="250" font-family="Georgia, 'Times New Roman', serif" font-size="64" fill="#1C1826">Invitations By Arbitra</text>
+  <text x="140" y="320" font-family="system-ui, sans-serif" font-size="28" fill="#5A5468">Digital invitations for Myanmar celebrations</text>
+  <text x="140" y="370" font-family="'Noto Sans Myanmar', Padauk, sans-serif" font-size="26" fill="#8C54A3">မြန်မာ · English · Live RSVP</text>
+  <text x="140" y="480" font-family="system-ui, sans-serif" font-size="20" fill="#5A5468" letter-spacing="4">ARBITRA.CO</text>
+</svg>

@@ -16,4 +16,6 @@ export interface ThemeRenderProps {
   showEmptyFields?: boolean;
   /** Keep the language switch inside the card when the invite is shown in the editor. */
   embeddedChrome?: boolean;
+  /** Defer heavy ambient ornaments until the opening veil finishes. */
+  ornamentsReady?: boolean;
 }
