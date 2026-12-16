@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { DesignId, Language } from '../../types/invitation';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
+import type { OpeningPresetId } from '../../types/theme';
+import { isGateOpening, resolveOpeningPreset } from '../../designs/opening';
 import {
   DesignPalette,
   getAmbientBackdropStyle,
@@ -20,6 +22,8 @@ interface OpeningRitualProps {
   intensity?: 'gentle' | 'standard' | 'dramatic';
   language: Language;
   guestGreetingName?: string;
+  /** Theme-system opening preset; falls back to palette.ritualStyle mapping. */
+  opening?: OpeningPresetId;
   onComplete: () => void;
 }
 
@@ -69,6 +73,7 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   intensity = 'standard',
   language,
   guestGreetingName,
+  opening: openingProp,
   onComplete,
 }) => {
   const [opening, setOpening] = useState(false);
@@ -107,7 +112,8 @@ export const OpeningRitual: React.FC<OpeningRitualProps> = ({
   const secondary = palette.accentSecondary || palette.accent;
   const dark = isHexDark(palette.bg);
   const showSeal = palette.ritualStyle !== 'minimal';
-  const isGateFold = palette.ritualStyle === 'split-curtain';
+  const openingPreset = resolveOpeningPreset(openingProp, palette.ritualStyle);
+  const isGateFold = isGateOpening(openingPreset);
   const sealLetters = (monogram || 'A&M').replace(/\s+/g, '').slice(0, 4);
 
   const colors: EnvelopeColors = useMemo(() => {
