@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F3D99A"/><stop offset="45%" stop-color="#C9A24A"/><stop offset="100%" stop-color="#8B6914"/>
+    </linearGradient>
+  </defs>
+  <rect x="18" y="18" width="364" height="564" rx="6" stroke="url(#g)" stroke-width="2.2" opacity="0.95"/>
+  <rect x="28" y="28" width="344" height="544" rx="3" stroke="url(#g)" stroke-width="0.8" opacity="0.55"/>
+  <!-- ornate corner flourishes -->
+  <path d="M40 70 C42 48, 52 36, 72 34 C58 42, 50 54, 48 70 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M70 40 C48 42, 36 52, 34 72 C42 58, 54 50, 70 48 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M360 70 C358 48, 348 36, 328 34 C342 42, 350 54, 352 70 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M330 40 C352 42, 364 52, 366 72 C358 58, 346 50, 330 48 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M40 530 C42 552, 52 564, 72 566 C58 558, 50 546, 48 530 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M70 560 C48 558, 36 548, 34 528 C42 542, 54 550, 70 552 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M360 530 C358 552, 348 564, 328 566 C342 558, 350 546, 352 530 Z" fill="url(#g)" opacity="0.7"/>
+  <path d="M330 560 C352 558, 364 548, 366 528 C358 542, 346 550, 330 552 Z" fill="url(#g)" opacity="0.7"/>
+  <!-- center top crest hint -->
+  <path d="M200 36 C188 44, 180 54, 200 62 C220 54, 212 44, 200 36 Z" fill="url(#g)" opacity="0.65"/>
+</svg>

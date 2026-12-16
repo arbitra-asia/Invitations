@@ -64,6 +64,11 @@ const LAYOUT_BY_BUILTIN: Record<BuiltinDesignId, BaseLayoutId> = {
   'midnight-silver': getBuiltinBaseLayout('midnight-silver'),
   'ivory-rosegold': getBuiltinBaseLayout('ivory-rosegold'),
   'noir-deco': getBuiltinBaseLayout('noir-deco'),
+  'baroque-gold-frame': getBuiltinBaseLayout('baroque-gold-frame'),
+  'porcelain-toile-floral': getBuiltinBaseLayout('porcelain-toile-floral'),
+  'applique-lace-ivory': getBuiltinBaseLayout('applique-lace-ivory'),
+  'glass-garden-botanical': getBuiltinBaseLayout('glass-garden-botanical'),
+  'royal-editorial-luxury': getBuiltinBaseLayout('royal-editorial-luxury'),
 };
 
 function createBlankTemplate(uid: string): DesignTemplate {

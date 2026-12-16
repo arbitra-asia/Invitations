@@ -1,0 +1,39 @@
+{
+  "id": "porcelain-toile-floral",
+  "version": 1,
+  "note": "Original Arbitra stationery assets — ChungDoi-inspired craft, not cloned.",
+  "layers": [
+    {
+      "file": "toile-fill.svg",
+      "role": "paper"
+    },
+    {
+      "file": "frame-foil.svg",
+      "role": "foil-frame"
+    },
+    {
+      "file": "floral-1.svg",
+      "role": "floral",
+      "corner": "tl"
+    },
+    {
+      "file": "floral-2.svg",
+      "role": "floral",
+      "corner": "tr"
+    },
+    {
+      "file": "floral-3.svg",
+      "role": "floral",
+      "corner": "bl"
+    },
+    {
+      "file": "floral-4.svg",
+      "role": "floral",
+      "corner": "br"
+    },
+    {
+      "file": "seal.svg",
+      "role": "seal"
+    }
+  ]
+}

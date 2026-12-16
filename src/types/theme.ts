@@ -28,7 +28,7 @@ export type CardLayerRole =
   | 'seal'
   | 'ribbon';
 
-/** Stub for Step 2+ card surface layers. Safe to leave empty in Step 1. */
+/** Card-surface ornament layer. Florals/frames live under `public/designs/<id>/`. */
 export interface CardLayer {
   id: string;
   role: CardLayerRole;
@@ -36,6 +36,10 @@ export interface CardLayer {
   opacity?: number;
   parallaxDepth?: number;
   anchor?: 'full' | 'corners' | 'top' | 'bottom' | 'center';
+  /** Corner placement for floral / lace sprays (overrides coarse anchor). */
+  corner?: 'tl' | 'tr' | 'bl' | 'br';
+  /** Max width as % of the card box (default 42 for sprays; frames ignore). */
+  maxWidthPct?: number;
 }
 
 export interface ThemeOrnaments {

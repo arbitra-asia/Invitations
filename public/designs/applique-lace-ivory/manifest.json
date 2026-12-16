@@ -1,0 +1,35 @@
+{
+  "id": "applique-lace-ivory",
+  "version": 1,
+  "note": "Original Arbitra stationery assets — ChungDoi-inspired craft, not cloned.",
+  "layers": [
+    {
+      "file": "lace-frame.svg",
+      "role": "lace"
+    },
+    {
+      "file": "lace-corner-tl.svg",
+      "role": "lace",
+      "corner": "tl"
+    },
+    {
+      "file": "lace-corner-tr.svg",
+      "role": "lace",
+      "corner": "tr"
+    },
+    {
+      "file": "lace-corner-bl.svg",
+      "role": "lace",
+      "corner": "bl"
+    },
+    {
+      "file": "lace-corner-br.svg",
+      "role": "lace",
+      "corner": "br"
+    },
+    {
+      "file": "floral-spray.svg",
+      "role": "floral"
+    }
+  ]
+}

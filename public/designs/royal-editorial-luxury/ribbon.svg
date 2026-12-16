@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80">
+  <path d="M10 40 L70 28 L130 28 L190 40 L130 52 L70 52 Z" fill="#6B1F3A" opacity="0.92"/>
+  <path d="M70 28 L85 8 L95 28" fill="#8B2E4A"/>
+  <path d="M130 28 L115 8 L105 28" fill="#8B2E4A"/>
+  <path d="M10 40 L0 20 L70 28" fill="#5A1830" opacity="0.85"/>
+  <path d="M10 40 L0 60 L70 52" fill="#4A1228" opacity="0.85"/>
+  <path d="M190 40 L200 20 L130 28" fill="#5A1830" opacity="0.85"/>
+  <path d="M190 40 L200 60 L130 52" fill="#4A1228" opacity="0.85"/>
+</svg>

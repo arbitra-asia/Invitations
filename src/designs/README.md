@@ -8,7 +8,7 @@
 | Static assets | `public/designs/<id>/` |
 | Shared textures | `public/designs/_shared/` (optional paper noise, etc.) |
 
-Guest rendering and studios read the theme config only. Do **not** hand-draw florals or frames inside React components — drop exported assets and reference them from `cardLayers` / `ornaments.assets`. Shared rendering goes through `ThemeRenderer` → `EditorialThemeShell`.
+Guest rendering and studios read the theme config only. Do **not** hand-draw florals or frames inside React components — drop exported assets and reference them from `cardLayers` / `ornaments.assets`. Shared rendering goes through `ThemeRenderer` → `EditorialThemeShell` + `CardLayerStack`.
 
 To register a design: add the module to `DESIGN_REGISTRY` / `DESIGN_IDS` in `registry.ts`, extend `BuiltinDesignId` in `src/types/invitation.ts`, and update plan `allowedDesigns` if gated.
 
@@ -75,7 +75,7 @@ public/designs/<id>/
   paper.webp                    # card texture / noise (optional)
   frame-foil.svg|webp
   lace-corner-{tl,tr,bl,br}.svg|webp
-  floral-{1..n}.webp            # sprays / porcelain tiles — required for floral editions
+  floral-{1..n}.webp|svg         # sprays / porcelain tiles — required for floral editions
   seal.webp|svg
   ribbon.webp|svg
   preview-card.webp             # studio / catalog thumbnail
@@ -168,3 +168,17 @@ Compress stays **manual** in v1 (see size budgets). A dedicated compress script 
 - Planned extras: **silk ribbon** and **crystal floral** (asset folders + configs land in a follow-up task).
 - Avoid Bagan, temple, and Burmese-motif-heavy **new** selling directions unless product asks.
 - Do not use Dragon / Phoenix / Double Happiness as primary new lines unless asked.
+
+---
+
+## Floral editions (Step 4)
+
+| id | Cluster | Opening |
+| --- | --- | --- |
+| `baroque-gold-frame` | Baroque gold foil | Gate |
+| `porcelain-toile-floral` | Porcelain / toile | Envelope + wax |
+| `applique-lace-ivory` | Applique lace | Veil |
+| `glass-garden-botanical` | Glass garden | Envelope |
+| `royal-editorial-luxury` | Royal editorial | Ribbon / gate |
+
+Shared rendering also uses `CardLayerStack` for on-card assets. Add a demo invite in `src/data/demoInvitations.ts` (slug = `demoSlug`) and a showcase photo mapping in `weddingStockImages.ts` when shipping a new edition.
