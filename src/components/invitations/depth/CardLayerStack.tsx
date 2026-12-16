@@ -8,9 +8,56 @@ export interface CardLayerStackProps {
   designId: string;
 }
 
+function layerPositionStyle(layer: CardLayer): React.CSSProperties {
+  const opacity = layer.opacity ?? 0.85;
+  const isFrame = layer.role === 'foil-frame' || (layer.role === 'lace' && layer.anchor === 'full');
+  const isPaper = layer.role === 'paper' || (layer.role === 'floral' && layer.anchor === 'full');
+
+  if (isFrame || isPaper || layer.anchor === 'full') {
+    return {
+      opacity,
+      inset: 0,
+      width: '100%',
+      height: '100%',
+      maxWidth: 'none',
+      objectFit: isPaper ? 'cover' : 'fill',
+      pointerEvents: 'none',
+    };
+  }
+
+  const maxW = `${layer.maxWidthPct ?? (layer.role === 'seal' || layer.role === 'ribbon' ? 28 : 42)}%`;
+  const base: React.CSSProperties = {
+    opacity,
+    maxWidth: maxW,
+    width: maxW,
+    height: 'auto',
+    pointerEvents: 'none',
+  };
+
+  if (layer.corner === 'tl') return { ...base, top: '0.4rem', left: '0.35rem' };
+  if (layer.corner === 'tr') return { ...base, top: '0.4rem', right: '0.35rem', left: 'auto' };
+  if (layer.corner === 'bl') return { ...base, bottom: '0.4rem', left: '0.35rem', top: 'auto' };
+  if (layer.corner === 'br') return { ...base, bottom: '0.4rem', right: '0.35rem', left: 'auto', top: 'auto' };
+
+  if (layer.anchor === 'bottom') {
+    return { ...base, bottom: '0.75rem', left: '50%', transform: 'translateX(-50%)', top: 'auto' };
+  }
+  if (layer.anchor === 'center') {
+    return { ...base, top: '42%', left: '50%', transform: 'translate(-50%, -50%)' };
+  }
+  if (layer.anchor === 'top') {
+    return { ...base, top: '0.6rem', left: '50%', transform: 'translateX(-50%)' };
+  }
+  if (layer.anchor === 'corners' || layer.role === 'floral' || layer.role === 'lace') {
+    return { ...base, top: '0.5rem', left: '0.5rem' };
+  }
+
+  return { ...base, top: '0.75rem', left: '50%', transform: 'translateX(-50%)' };
+}
+
 /**
- * Card-surface ornament layers (foil/floral stubs).
- * Empty layers still render a soft foil wash for expensive stationery depth.
+ * Card-surface ornament layers (foil / lace / florals).
+ * Empty layers still render a soft foil wash for stationery depth.
  */
 export const CardLayerStack: React.FC<CardLayerStackProps> = ({ layers = [], palette, designId }) => {
   const secondary = palette.accentSecondary || palette.accent;
@@ -43,15 +90,8 @@ export const CardLayerStack: React.FC<CardLayerStackProps> = ({ layers = [], pal
             key={layer.id}
             src={layer.src.startsWith('/') ? layer.src : `/designs/${designId}/${layer.src}`}
             alt=""
-            className="absolute max-w-[42%] opacity-80"
-            style={{
-              opacity: layer.opacity ?? 0.85,
-              top: layer.anchor === 'bottom' ? 'auto' : layer.anchor === 'center' ? '40%' : '0.75rem',
-              bottom: layer.anchor === 'bottom' ? '0.75rem' : 'auto',
-              left: layer.anchor === 'corners' || layer.role === 'floral' ? '0.5rem' : '50%',
-              right: layer.anchor === 'corners' ? '0.5rem' : 'auto',
-              transform: layer.anchor === 'center' ? 'translateX(-50%)' : undefined,
-            }}
+            className="absolute"
+            style={layerPositionStyle(layer)}
           />
         ) : null
       )}

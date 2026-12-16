@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320">
+  <rect width="240" height="320" fill="#FFFBF7"/>
+  <rect x="14" y="14" width="212" height="292" rx="6" fill="none" stroke="#D4C4B0" stroke-width="1.2"/>
+  <text x="120" y="170" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#6B5344">Applique Lace</text>
+</svg>

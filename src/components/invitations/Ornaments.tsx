@@ -131,6 +131,11 @@ export const SectionOrnamentDivider: React.FC<{
     'midnight-silver': 'celestial-horizon',
     'ivory-rosegold': 'rose-petal-scroll',
     'noir-deco': 'editorial-arch-corner',
+    'baroque-gold-frame': 'rose-petal-scroll',
+    'porcelain-toile-floral': 'botanical-orchid-vine',
+    'applique-lace-ivory': 'rose-petal-scroll',
+    'glass-garden-botanical': 'botanical-orchid-vine',
+    'royal-editorial-luxury': 'editorial-arch-corner',
   };
   const resolvedPattern = patternId || defaultPatternMap[designId] || 'kanote-lotus-scroll';
 

@@ -8,7 +8,12 @@ export type BuiltinDesignId =
   | 'emerald-champagne'
   | 'midnight-silver'
   | 'ivory-rosegold'
-  | 'noir-deco';
+  | 'noir-deco'
+  | 'baroque-gold-frame'
+  | 'porcelain-toile-floral'
+  | 'applique-lace-ivory'
+  | 'glass-garden-botanical'
+  | 'royal-editorial-luxury';
 export type DesignId = BuiltinDesignId | string;
 
 export type GuestGroup = 'all' | 'family' | 'friends' | 'vip' | 'colleagues';

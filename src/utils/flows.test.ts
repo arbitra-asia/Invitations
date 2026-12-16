@@ -161,10 +161,10 @@ describe('create flow for every gathering', () => {
 });
 
 describe('signed-in hosts leave the question screens', () => {
-  it('sends a signed-in host to the studio', () => {
+  it('skips most questions but keeps Date & Place (map) for signed-in hosts', () => {
     expect(shouldLeaveOnboarding(true, 'gathering', false)).toBe(true);
     expect(shouldLeaveOnboarding(true, 'who', false)).toBe(true);
-    expect(shouldLeaveOnboarding(true, 'when', false)).toBe(true);
+    expect(shouldLeaveOnboarding(true, 'when', false)).toBe(false);
     expect(shouldLeaveOnboarding(true, 'look', false)).toBe(true);
     expect(shouldLeaveOnboarding(true, 'ready', false)).toBe(true);
   });

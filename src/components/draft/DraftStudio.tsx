@@ -379,8 +379,14 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
   }, [step]);
 
   useEffect(() => {
-    if (leaveOnboarding) onNavigate('/dashboard');
-  }, [leaveOnboarding, onNavigate]);
+    if (!leaveOnboarding) return;
+    // Soft-land signed-in hosts on Date & Place (map) once, then open the studio.
+    if (step === 'gathering' || step === 'who') {
+      setStep('when');
+      return;
+    }
+    onNavigate('/dashboard');
+  }, [leaveOnboarding, onNavigate, step]);
 
   useEffect(() => {
     if (step !== 'when') return;

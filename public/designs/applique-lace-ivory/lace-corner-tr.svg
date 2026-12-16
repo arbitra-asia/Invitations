@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <g transform="translate(160,0) scale(-1,1)">
+    <path d="M8 8 C40 10, 70 20, 88 48 C70 42, 48 36, 28 40 C18 28, 12 16, 8 8 Z" fill="#F5EDE3" stroke="#D4C4B0" stroke-width="0.8" opacity="0.9"/>
+    <circle cx="36" cy="36" r="10" fill="none" stroke="#C9B8A4" stroke-width="0.9" opacity="0.7"/>
+    <circle cx="36" cy="36" r="4" fill="#E8D9C8" opacity="0.8"/>
+    <path d="M20 70 C35 55, 55 48, 78 52" stroke="#D4C4B0" stroke-width="0.8" fill="none" opacity="0.6"/>
+    <path d="M70 20 C55 35, 48 55, 52 78" stroke="#D4C4B0" stroke-width="0.8" fill="none" opacity="0.6"/>
+    <g transform="translate(55 55) rotate(15)" opacity="0.75">
+    <ellipse cx="0" cy="-7.700000000000001" rx="5.88" ry="9.799999999999999" fill="#E8B4BC"/>
+    <ellipse cx="5.32" cy="-2.8000000000000003" rx="5.32" ry="8.68" fill="#E8B4BC" opacity="0.85"/>
+    <ellipse cx="-5.32" cy="-2.8000000000000003" rx="5.32" ry="8.68" fill="#E8B4BC" opacity="0.85"/>
+    <ellipse cx="3.08" cy="3.5" rx="4.760000000000001" ry="7.700000000000001" fill="#E8B4BC" opacity="0.8"/>
+    <ellipse cx="-3.08" cy="3.5" rx="4.760000000000001" ry="7.700000000000001" fill="#E8B4BC" opacity="0.8"/>
+    <circle cx="0" cy="0" r="2.52" fill="#F5E6C8"/>
+  </g>
+    <g transform="translate(78 48) rotate(25) scale(0.55)" opacity="0.85">
+    <path d="M0 0 C8 -18, 14 -32, 0 -48 C-14 -32, -8 -18, 0 0 Z" fill="#8FA67A"/>
+    <path d="M0 -4 C0 -20, 0 -36, 0 -44" stroke="#8FA67A" stroke-width="0.6" fill="none" opacity="0.45"/>
+  </g>
+  </g>
+</svg>

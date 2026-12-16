@@ -72,6 +72,16 @@ export function getEditionShowcasePhoto(designId: string): { src: string; alt: s
       return { src: bridePortraitImg, alt: 'Rose Blush Bridal Silk Portrait with White Orchids' };
     case 'noir-deco':
       return { src: receptionCandlesImg, alt: 'Obsidian Velvet Candlelit Ballroom Banquet' };
+    case 'baroque-gold-frame':
+      return { src: ringsStationeryImg, alt: 'Baroque Gold Foil Frame Stationery with Peony Sprays' };
+    case 'porcelain-toile-floral':
+      return { src: ceremonyFloralImg, alt: 'Porcelain Toile Floral Conservatory Ceremony' };
+    case 'applique-lace-ivory':
+      return { src: bridePortraitImg, alt: 'Ivory Lace Applique Bridal Portrait' };
+    case 'glass-garden-botanical':
+      return { src: ceremonyFloralImg, alt: 'Glass Garden Botanical Conservatory Florals' };
+    case 'royal-editorial-luxury':
+      return { src: receptionCandlesImg, alt: 'Royal Editorial Luxury Candlelit Banquet' };
     default:
       return { src: coupleHeroImg, alt: 'Luxury Editorial Wedding Showcase Portrait' };
   }

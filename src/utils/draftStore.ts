@@ -60,12 +60,16 @@ export function loadDraftStep(draft: InvitationDoc): DraftStep {
 
 /**
  * The question screens are for a guest starting a card.
- * A signed-in host belongs in the studio, unless they chose "Create an invitation"
+ * A signed-in host mostly belongs in the studio, unless they chose "Create an invitation"
  * or they are on checkout finishing a draft they already built.
+ *
+ * Exception: keep the Date & Place (`when`) step so hosts can pin a venue on Google Maps
+ * before the studio — that map picker is not a text-only question.
  */
 export function shouldLeaveOnboarding(signedIn: boolean, step: DraftStep, explicitNew: boolean): boolean {
   if (!signedIn || explicitNew) return false;
-  return step !== 'confirm';
+  if (step === 'confirm' || step === 'when') return false;
+  return true;
 }
 
 export function saveDraftStep(step: DraftStep): void {
