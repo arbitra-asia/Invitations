@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Heart, MapPin, Music2, QrCode, Camera, MessageCircleHeart, ShieldCheck, Sparkles, Users, WalletCards } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Heart, MapPin, Music2, Camera, MessageCircleHeart, ShieldCheck, Sparkles, Users, WalletCards } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { DESIGN_CATALOG, PLAN_DEFINITIONS, formatMmk } from '../utils/plans';
 import { CELEBRATION_SHOWCASE_PHOTOS, getEditionShowcasePhoto } from '../data/weddingStockImages';
@@ -139,7 +139,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, isAdmin, onOpenA
   const primaryAction = () => onNavigate(!user ? '/create' : isAdmin ? '/admin' : verifiedUser ? '/dashboard' : '/create');
   const standard = PLAN_DEFINITIONS.standard;
   const premium = PLAN_DEFINITIONS.premium;
-  const standardDesigns = Object.values(DESIGN_CATALOG).filter((d) => standard.allowedDesigns.includes(d.id as never)).length;
 
   useEffect(() => {
     ensureThemeFonts(['cormorant', 'dm-sans', 'noto-serif-myanmar']);
@@ -197,7 +196,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, isAdmin, onOpenA
               <div className="boutique-phone">
                 <div className="boutique-phone-island" />
                 <div className="boutique-phone-screen">
-                  <img src={CELEBRATION_SHOWCASE_PHOTOS.stationeryHero} alt="Elegant wedding stationery and wax seal" />
+                  <iframe className="boutique-phone-iframe" src="/shwe-aung-may" title="Live wedding invitation preview" loading="lazy" />
                   <div className="boutique-phone-overlay">
                     <span className="boutique-phone-small">TOGETHER WITH OUR FAMILIES</span>
                     <span className="boutique-phone-names">Kyaw Zin<br /><i>&</i> Su Myat</span>
