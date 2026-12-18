@@ -188,6 +188,8 @@ describe('guest-facing errors', () => {
     [{ message: 'Firebase: Error (auth/email-already-in-use).' }, 'That email already has an account. Sign in instead.'],
     [{ message: 'Firebase: Error (auth/weak-password).' }, 'Use a password of at least 6 characters.'],
     [{ message: 'Firebase: Error (auth/too-many-requests).' }, 'Too many attempts. Wait a moment, then try again.'],
+    [{ code: 'auth/expired-action-code' }, 'That reset link expired. Request a new one from Sign in.'],
+    [{ message: 'Firebase: Error (auth/invalid-action-code).' }, 'That reset link is no longer valid. Request a new one from Sign in.'],
     [{ message: 'Firebase: Error (auth/popup-closed-by-user).' }, 'Sign-in was cancelled.'],
     [{ code: 'permission-denied' }, 'That could not be saved for this account. Sign in again and retry.'],
     ['Missing or insufficient permissions.', 'That could not be saved for this account. Sign in again and retry.'],

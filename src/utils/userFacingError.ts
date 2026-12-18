@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   'auth/cancelled-popup-request': 'Sign-in was cancelled.',
   'auth/popup-blocked': 'The sign-in window was blocked. Allow pop-ups and try again.',
   'auth/user-disabled': 'This account is paused. Contact Arbitra if you need it opened again.',
+  'auth/expired-action-code': 'That reset link expired. Request a new one from Sign in.',
+  'auth/invalid-action-code': 'That reset link is no longer valid. Request a new one from Sign in.',
   'auth/requires-recent-login': 'Sign in again, then retry that action.',
   'auth/internal-error': "Sign-in didn't complete. Try again.",
   'permission-denied': 'That could not be saved for this account. Sign in again and retry.',
