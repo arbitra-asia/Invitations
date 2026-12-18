@@ -1,0 +1,3 @@
+# SPA fallback so a refresh on /dashboard, /create, or a guest slug serves the app.
+# Files that exist on disk (JS, CSS, images) still win because this rule is not forced.
+/*    /index.html   200
