@@ -423,6 +423,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {user ? 'Verify / Sign in' : 'Sign in'}
               </button>
             )}
+            {user && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="hidden sm:inline-flex items-center px-3 py-2 text-sm font-semibold text-[rgb(var(--fg))] hover:text-[rgb(var(--purple))] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Sign out
+              </button>
+            )}
             <button
               type="button"
               onClick={primaryAction}
@@ -477,6 +486,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="block py-1.5 text-base font-medium text-[rgb(var(--fg))] cursor-pointer"
               >
                 {user ? 'Verify / Sign in' : 'Sign in'}
+              </button>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onSignOut();
+                }}
+                className="block py-1.5 text-base font-medium text-[rgb(var(--fg))] cursor-pointer"
+              >
+                Sign out
               </button>
             )}
             <button

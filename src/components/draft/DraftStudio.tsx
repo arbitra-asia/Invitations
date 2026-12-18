@@ -74,6 +74,7 @@ interface DraftStudioProps {
   startNew?: boolean;
   onNavigate: (path: string) => void;
   onOpenAuth: () => void;
+  onSignOut?: () => void;
   onRefreshAuth?: () => Promise<{ user: User | null; isAdmin: boolean }>;
 }
 
@@ -245,6 +246,7 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
   startNew = false,
   onNavigate,
   onOpenAuth,
+  onSignOut,
   onRefreshAuth,
 }) => {
   const prefersReducedMotion = useReducedMotion();
@@ -1118,6 +1120,15 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
                 {user ? 'Verify / Sign in' : 'Sign in'}
               </button>
             ) : null}
+            {user && onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="rounded-lg px-2.5 py-1.5 font-semibold text-[#1C1826] hover:bg-black/5 cursor-pointer whitespace-nowrap"
+              >
+                Sign out
+              </button>
+            )}
           </div>
         </div>
         <div className="md:hidden h-0.5 w-full bg-black/5">

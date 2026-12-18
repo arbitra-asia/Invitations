@@ -128,6 +128,7 @@ export default function App() {
         startNew={startNew}
         onNavigate={navigate}
         onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={handleSignOut}
         onRefreshAuth={refreshAuthUser}
       />
     );

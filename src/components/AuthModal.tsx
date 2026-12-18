@@ -5,6 +5,7 @@ import {
   createUserWithEmailAndPassword,
   googleProvider,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -23,7 +24,7 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess, onNavigate }) => {
-  const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [mode, setMode] = useState<'signin' | 'register' | 'reset'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,6 +47,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     setMode('signin');
     setError('');
     setOfferSignIn(false);
+    setPassword('');
     if (current && !current.emailVerified) {
       setAwaitingVerify(true);
       setInfo(
@@ -149,6 +151,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     }
   };
 
+  const handlePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setError('Enter your email address.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setInfo('');
+    setOfferSignIn(false);
+    try {
+      await sendPasswordResetEmail(auth, trimmed);
+      setInfo(
+        `If ${trimmed} has an email-and-password account, we sent a reset link. Check inbox and spam, then sign in with the new password.`
+      );
+    } catch (err) {
+      const rawCode =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+      // Don't reveal whether the address exists.
+      if (rawCode === 'auth/user-not-found') {
+        setInfo(
+          `If ${trimmed} has an email-and-password account, we sent a reset link. Check inbox and spam, then sign in with the new password.`
+        );
+      } else {
+        setError(userFacingError(err, 'Could not send a reset email right now. Try again in a moment.'));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -214,14 +248,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           />
           <div>
             <h2 id="auth-modal-heading" className="font-arbitra-display text-2xl font-semibold text-[#1C1826] leading-tight">
-              {mode === 'signin' ? 'Sign in to Arbitra' : 'Create your account'}
+              {mode === 'reset' ? 'Reset your password' : mode === 'signin' ? 'Sign in to Arbitra' : 'Create your account'}
             </h2>
             <p className="text-xs text-[#5A5468]">
-              {mode === 'signin' ? 'Manage your invitations, guest lists, and RSVPs' : 'Verify your email after signing up'}
+              {mode === 'reset'
+                ? 'We will email a link so you can choose a new password'
+                : mode === 'signin'
+                  ? 'Manage your invitations, guest lists, and RSVPs'
+                  : 'Verify your email after signing up'}
             </p>
           </div>
         </div>
 
+        {mode !== 'reset' && (
         <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-[#FAF8FC] border border-black/8 p-1">
           <button
             type="button"
@@ -229,6 +268,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               setMode('signin');
               setError('');
               setOfferSignIn(false);
+              setInfo('');
             }}
             className={`min-h-[40px] rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
               mode === 'signin' ? 'bg-white text-[#1C1826] shadow-sm' : 'text-[#5A5468] hover:text-[#1C1826]'
@@ -242,6 +282,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               setMode('register');
               setError('');
               setOfferSignIn(false);
+              setInfo('');
             }}
             className={`min-h-[40px] rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
               mode === 'register' ? 'bg-white text-[#1C1826] shadow-sm' : 'text-[#5A5468] hover:text-[#1C1826]'
@@ -250,6 +291,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             Create account
           </button>
         </div>
+        )}
 
         {isInAppBrowser && (
           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-950 space-y-2">
@@ -274,7 +316,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </div>
         )}
 
-        {!isInAppBrowser && (
+        {!isInAppBrowser && mode !== 'reset' && (
           <>
             <button
               type="button"
@@ -293,7 +335,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </>
         )}
 
-        <form onSubmit={handleEmailAuth} className="space-y-3.5">
+        <form onSubmit={mode === 'reset' ? handlePasswordReset : handleEmailAuth} className="space-y-3.5">
           <div>
             <label htmlFor="auth-email" className="block text-xs font-medium text-[#1C1826] mb-1">
               Email
@@ -309,10 +351,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-black/15 text-sm text-[#1C1826] focus:outline-none focus:border-[#8C54A3]"
             />
           </div>
+          {mode !== 'reset' && (
           <div>
-            <label htmlFor="auth-password" className="block text-xs font-medium text-[#1C1826] mb-1">
-              Password
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor="auth-password" className="block text-xs font-medium text-[#1C1826]">
+                Password
+              </label>
+              {mode === 'signin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('reset');
+                    setError('');
+                    setOfferSignIn(false);
+                    setInfo('');
+                    setPassword('');
+                  }}
+                  className="text-[11px] font-semibold text-[#8C54A3] hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <input
               id="auth-password"
               type="password"
@@ -325,6 +385,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-black/15 text-sm text-[#1C1826] focus:outline-none focus:border-[#8C54A3]"
             />
           </div>
+          )}
 
           {error && (
             <div
@@ -354,7 +415,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
           {info && (
             <div className="rounded-xl border border-[#8C54A3]/25 bg-[#FAF8FC] p-3.5 space-y-2.5 text-xs text-[#1C1826]">
-              <p className="font-semibold text-[#8C54A3]">Email verification</p>
+              <p className="font-semibold text-[#8C54A3]">{mode === 'reset' ? 'Check your email' : 'Email verification'}</p>
               <p className="text-[#5A5468] leading-relaxed">{info}</p>
               {awaitingVerify && (
                 <div className="space-y-2 pt-0.5">
@@ -398,8 +459,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 : 'w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-black/15 bg-[#FAF8FC] text-[#1C1826] text-sm font-semibold hover:border-[#8C54A3]/45 transition-colors cursor-pointer disabled:opacity-50'
             }
           >
-            {loading ? 'Please wait…' : mode === 'signin' ? 'Sign in with email' : 'Create account'}
+            {loading
+              ? 'Please wait…'
+              : mode === 'reset'
+                ? 'Send reset link'
+                : mode === 'signin'
+                  ? 'Sign in with email'
+                  : 'Create account'}
           </button>
+          {mode === 'reset' && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setMode('signin');
+                setError('');
+                setInfo('');
+                setOfferSignIn(false);
+              }}
+              className="w-full min-h-[40px] text-sm font-semibold text-[#5A5468] hover:text-[#1C1826] cursor-pointer"
+            >
+              Back to sign in
+            </button>
+          )}
         </form>
 
         <p className="mt-4 text-center text-[11px] leading-relaxed text-[#5A5468]">
