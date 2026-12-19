@@ -21,6 +21,12 @@ service firebase.storage {
         return plan == 'premium' ? 30 : (plan == 'standard' ? 12 : 3);
       }
 
+      function ownerCanWriteMedia() {
+        return isVerified() &&
+          invitation().data.ownerUid == request.auth.uid &&
+          invitation().data.status == 'pending_approval';
+      }
+
       allow read: if (
           invitation().data.status == 'active' &&
           invitation().data.expiresAt is timestamp &&
@@ -34,7 +40,7 @@ service firebase.storage {
         request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif)') &&
         (
           isAdmin() || (
-            invitation().data.ownerUid == request.auth.uid &&
+            ownerCanWriteMedia() &&
             (!('mediaCount' in invitation().data) || invitation().data.mediaCount < planPhotoCap(invitation().data.plan))
           )
         );
@@ -42,10 +48,10 @@ service firebase.storage {
       allow update: if isVerified() &&
         request.resource.size < 5 * 1024 * 1024 &&
         request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif)') &&
-        (isAdmin() || invitation().data.ownerUid == request.auth.uid);
+        (isAdmin() || ownerCanWriteMedia());
 
       allow delete: if isVerified() &&
-        (isAdmin() || invitation().data.ownerUid == request.auth.uid);
+        (isAdmin() || ownerCanWriteMedia());
     }
 
     match /{allPaths=**} {

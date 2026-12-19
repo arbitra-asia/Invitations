@@ -142,7 +142,7 @@ service cloud.firestore {
       return data.keys().hasAll(['invitationId', 'status', 'expiresAt', 'updatedAt']) &&
         data.keys().hasOnly(['invitationId', 'status', 'expiresAt', 'updatedAt']) &&
         isValidId(data.invitationId) &&
-        data.status in ['active', 'draft', 'paused', 'pending_approval', 'reserved'] &&
+        data.status in ['active', 'draft', 'paused', 'pending_approval', 'reserved', 'deleted'] &&
         data.expiresAt is timestamp &&
         data.updatedAt is timestamp &&
         (!('reservedUntil' in data) || data.reservedUntil is timestamp);
@@ -178,7 +178,7 @@ service cloud.firestore {
         (!('eventType' in data) || data.eventType in ['wedding', 'birthday', 'party', 'corporate', 'general']) &&
         isValidSlug(data.slug) &&
         data.ownerUid is string && data.ownerUid.size() <= 128 &&
-        data.status in ['active', 'draft', 'paused', 'pending_approval'] &&
+        data.status in ['active', 'draft', 'paused', 'pending_approval', 'deleted'] &&
         data.plan in ['basic', 'standard', 'premium'] &&
         data.expiresAt is timestamp &&
         data.designId is string && isValidId(data.designId) && data.designId.size() <= 80 &&
@@ -453,22 +453,16 @@ service cloud.firestore {
           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'pending_approval'
         ) || (
           isVerified() &&
-          existing().status == 'active' &&
-          incoming().status == 'active' &&
+          existing().status in ['active', 'draft', 'paused', 'pending_approval'] &&
+          incoming().status == 'deleted' &&
           incoming().invitationId == existing().invitationId &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['expiresAt', 'updatedAt']) &&
-          incoming().expiresAt > request.time &&
-          incoming().expiresAt <= request.time + duration.value(750, 'd') &&
-          isInvitationOwner(existing().invitationId)
+          incoming().expiresAt == existing().expiresAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          isInvitationOwner(existing().invitationId) &&
+          getAfter(/databases/$(database)/documents/invitations/$(existing().invitationId)).data.status == 'deleted'
         )
       );
-      allow delete: if isValidSlug(slug) && isVerified() && (
-        isAdmin() ||
-        (
-          resource.data.invitationId is string &&
-          isInvitationOwner(resource.data.invitationId)
-        )
-      );
+      allow delete: if isValidSlug(slug) && isAdmin();
     }
 
     match /coupleAccess/{invitationId} {
@@ -501,11 +495,7 @@ service cloud.firestore {
           incoming().updatedAt == request.time
         )
       );
-      allow delete: if isValidId(invitationId) && isVerified() && (
-        isAdmin() ||
-        existing().email == request.auth.token.email ||
-        isInvitationOwner(invitationId)
-      );
+      allow delete: if isValidId(invitationId) && isAdmin();
     }
 
     match /invitations/{invitationId} {
@@ -548,38 +538,16 @@ service cloud.firestore {
           ) ||
           (
             existing().ownerUid == request.auth.uid &&
-            isPlanCompliant(incoming()) &&
+            existing().status != 'deleted' &&
+            incoming().status == 'deleted' &&
             incoming().ownerUid == existing().ownerUid &&
             incoming().slug == existing().slug &&
-            incoming().status == existing().status &&
             incoming().plan == existing().plan &&
-            (
-              incoming().expiresAt == existing().expiresAt ||
-              (incoming().expiresAt > request.time && incoming().expiresAt <= request.time + duration.value(750, 'd'))
-            ) &&
-            (existing().plan != 'basic' || (
-              incoming().designId == existing().designId &&
-              incoming().thankYouMode == false
-            )) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'designId', 'paletteId', 'customAccentColor', 'customSurfaceColors',
-              'autoApproveWishes', 'thankYouMode', 'visibleSections', 'content',
-              'events', 'giftAccounts', 'musicConfig', 'videoConfig', 'rsvpConfig',
-              'counters', 'eventType', 'mediaCount', 'verifiedBadge', 'needsReview',
-              'reviewReasons', 'customDomain', 'guestAlbum', 'primaryEventAt',
-              'expiresAt', 'displayFont', 'heroStyle', 'cardPlacements', 'updatedAt'
-            ]) &&
-            (existing().verifiedBadge != true || coreNamesStable() || (
-              incoming().verifiedBadge == false &&
-              incoming().needsReview == true &&
-              incoming().status == existing().status
-            )) &&
-            (incoming().verifiedBadge != true || existing().verifiedBadge == true)
+            incoming().expiresAt == existing().expiresAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(invitationId) && isVerified() && (
-        isAdmin() || isInvitationOwner(invitationId)
-      );
+      allow delete: if isValidId(invitationId) && isAdmin();
 
       match /guests/{guestId} {
         // Public get is limited to a single guest doc (personalized ?g= links).
@@ -598,7 +566,11 @@ service cloud.firestore {
           isValidGuest(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          (isAdmin() || (isInvitationOwner(invitationId) && incoming().guestCode.size() >= 12));
+          (isAdmin() || (
+            isInvitationOwner(invitationId) &&
+            incoming().guestCode.size() >= 12 &&
+            get(/databases/$(database)/documents/invitations/$(invitationId)).data.status != 'deleted'
+          ));
         allow update: if isValidId(invitationId) && isValidId(guestId) &&
           isValidGuest(incoming()) &&
           incoming().createdAt == existing().createdAt &&
@@ -606,7 +578,13 @@ service cloud.firestore {
           incoming().ownerUid == existing().ownerUid && (
             (
               isVerified() &&
-              (isAdmin() || isInvitationOwner(invitationId)) &&
+              (
+                isAdmin() ||
+                (
+                  isInvitationOwner(invitationId) &&
+                  get(/databases/$(database)/documents/invitations/$(invitationId)).data.status != 'deleted'
+                )
+              ) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'guestCode', 'name', 'maxSeats', 'group', 'tableNumber',
                 'seatLabel', 'rsvpStatus', 'publicTableLookup', 'updatedAt'
@@ -619,7 +597,13 @@ service cloud.firestore {
             )
           );
         allow delete: if isValidId(invitationId) && isValidId(guestId) && isVerified() &&
-          (isAdmin() || isInvitationOwner(invitationId));
+          (
+            isAdmin() ||
+            (
+              isInvitationOwner(invitationId) &&
+              get(/databases/$(database)/documents/invitations/$(invitationId)).data.status != 'deleted'
+            )
+          );
       }
 
       match /rsvps/{rsvpId} {
@@ -682,10 +666,20 @@ service cloud.firestore {
           isValidWish(incoming()) &&
           incoming().createdAt == existing().createdAt &&
           incoming().ownerUid == existing().ownerUid &&
-          (existing().ownerUid == request.auth.uid || isAdmin() || isInvitationOwner(invitationId)) &&
+          (
+            isAdmin() ||
+            (
+              (existing().ownerUid == request.auth.uid || isInvitationOwner(invitationId)) &&
+              get(/databases/$(database)/documents/invitations/$(invitationId)).data.status != 'deleted'
+            )
+          ) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['approved']);
         allow delete: if isValidId(invitationId) && isValidId(wishId) && isVerified() && (
-          existing().ownerUid == request.auth.uid || isAdmin() || isInvitationOwner(invitationId)
+          isAdmin() ||
+          (
+            (existing().ownerUid == request.auth.uid || isInvitationOwner(invitationId)) &&
+            get(/databases/$(database)/documents/invitations/$(invitationId)).data.status != 'deleted'
+          )
         );
       }
 
@@ -718,13 +712,22 @@ service cloud.firestore {
           ) &&
           (
             isAdmin() ||
-            getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid == request.auth.uid
+            (
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerUid == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'pending_approval'
+            )
           );
         allow update: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
           isValidMedia(incoming()) &&
           incoming().createdAt == existing().createdAt &&
           incoming().ownerUid == existing().ownerUid &&
-          (isAdmin() || isInvitationOwner(invitationId)) &&
+          (
+            isAdmin() ||
+            (
+              isInvitationOwner(invitationId) &&
+              get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'pending_approval'
+            )
+          ) &&
           (
             !(existing().kind in ['kbzqr', 'waveqr']) ||
             get(/databases/$(database)/documents/invitations/$(invitationId)).data.verifiedBadge != true ||
@@ -736,7 +739,13 @@ service cloud.firestore {
           ) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'dataUrl', 'caption', 'sortOrder', 'storagePath']);
         allow delete: if isValidId(invitationId) && isValidId(mediaId) && isVerified() &&
-          (isAdmin() || isInvitationOwner(invitationId));
+          (
+            isAdmin() ||
+            (
+              isInvitationOwner(invitationId) &&
+              get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'pending_approval'
+            )
+          );
       }
     }
 
