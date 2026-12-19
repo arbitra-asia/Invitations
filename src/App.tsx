@@ -4,6 +4,13 @@ import { doc, getDoc } from 'firebase/firestore';
 import { ADMIN_EMAIL, auth, db, sendEmailVerification, signOut, testConnection } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CookieConsentBanner } from './components/legal/CookieConsentBanner';
+import {
+  AdminPageSkeleton,
+  AuthModalSkeleton,
+  CustomizeStudioSkeleton,
+  StudioPageSkeleton,
+  routeLoadingFallback,
+} from './components/loading/PaperLoading';
 import { userFacingError } from './utils/userFacingError';
 
 const LandingPage = lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -118,9 +125,7 @@ export default function App() {
     );
   } else if (pathname === '/create') {
     content = !authReady ? (
-      <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center text-sm text-slate-600">
-        Checking session...
-      </div>
+      <CustomizeStudioSkeleton label="Checking session…" />
     ) : (
       <DraftStudio
         user={user}
@@ -142,11 +147,7 @@ export default function App() {
     );
   } else if (pathname === '/dashboard') {
     if (!authReady) {
-      content = (
-        <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center text-sm text-slate-600">
-          Checking session...
-        </div>
-      );
+      content = <StudioPageSkeleton label="Checking session…" />;
     } else if (!user) {
       content = (
         <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center p-6">
@@ -194,7 +195,7 @@ export default function App() {
                 }}
                 className="w-full min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0F2B5B] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
-                {verifyBusy ? 'Checking...' : "I've verified — check again"}
+                {verifyBusy ? 'Checking…' : "I've verified — check again"}
               </button>
               <button
                 type="button"
@@ -240,11 +241,7 @@ export default function App() {
     }
   } else if (pathname === '/admin') {
     if (!authReady) {
-      content = (
-        <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center text-sm text-slate-600">
-          Checking administrator session...
-        </div>
-      );
+      content = <AdminPageSkeleton label="Checking administrator session…" />;
     } else if (!user || !isAdmin) {
       content = (
         <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center p-6">
@@ -330,18 +327,12 @@ export default function App() {
           </span>
         </div>
       )}
-      <Suspense
-        fallback={
-          <div className="min-h-screen bg-[#FAF8FC] flex items-center justify-center text-sm text-[#5A5468]">
-            Loading…
-          </div>
-        }
-      >
+      <Suspense fallback={routeLoadingFallback(pathname)}>
         {content}
       </Suspense>
       <CookieConsentBanner isGuestInvitationRoute={isGuestInvitationRoute} onNavigate={navigate} />
       {authModalOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<AuthModalSkeleton />}>
           <AuthModal
             isOpen={authModalOpen}
             onClose={() => setAuthModalOpen(false)}

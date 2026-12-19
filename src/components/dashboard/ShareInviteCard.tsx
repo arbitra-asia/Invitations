@@ -4,6 +4,7 @@ import { InvitationDoc } from '../../types/invitation';
 import { resolveEventCopy } from '../../utils/eventCopy';
 import { generateQrPngDataUrl, generateQrSvgString, isInAppWebView } from '../../utils/media';
 import { messengerShareUrl, shareMessage, triggerViberShareWithFallback, whatsAppShareUrl } from '../../utils/shareLinks';
+import { QrPaperPlaceholder } from '../loading/PaperLoading';
 
 interface ShareInviteCardProps {
   invitation: InvitationDoc;
@@ -165,7 +166,7 @@ export const ShareInviteCard: React.FC<ShareInviteCardProps> = ({
             {qrPngUrl ? (
               <img src={qrPngUrl} alt="Invitation QR code" className="w-44 h-44" />
             ) : (
-              <div className="w-44 h-44 rounded-xl bg-slate-100 animate-pulse" />
+              <QrPaperPlaceholder />
             )}
           </div>
           <p className="mt-4 text-[11px] text-slate-500 text-center break-all max-w-[260px]">{inviteUrl}</p>

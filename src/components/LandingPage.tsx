@@ -22,6 +22,7 @@ import {
   Localized,
   LandingLang,
 } from '../data/landingCopy';
+import { InlinePaperLoader } from './loading/PaperLoading';
 import '../landing.css';
 
 interface LandingPageProps {
@@ -167,6 +168,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, isAdmin, onOpenA
   const [heroDesign, setHeroDesign] = useState<string>(HERO_DESIGNS[0]);
   const [eventType, setEventType] = useState<EventType>('wedding');
   const [customDesigns, setCustomDesigns] = useState<DesignTemplate[]>([]);
+  const [designsReady, setDesignsReady] = useState(false);
   const reduce = Boolean(useReducedMotion());
   const tiltRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -236,9 +238,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, isAdmin, onOpenA
 
   useEffect(() => {
     let cancelled = false;
-    fetchPublishedDesigns().then((list) => {
-      if (!cancelled) setCustomDesigns(list);
-    });
+    fetchPublishedDesigns()
+      .then((list) => {
+        if (!cancelled) setCustomDesigns(list);
+      })
+      .finally(() => {
+        if (!cancelled) setDesignsReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -565,6 +571,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, isAdmin, onOpenA
               </div>
             </div>
 
+            {!designsReady && (
+              <div className="lp-gallery-load">
+                <InlinePaperLoader label={lang === 'my' ? 'ဒီဇိုင်းများ ဖွင့်နေသည်…' : 'Loading editions…'} />
+              </div>
+            )}
             <div className="lp-cards">
               {designIds.map((id, i) => {
                 const meta = catalog[id];

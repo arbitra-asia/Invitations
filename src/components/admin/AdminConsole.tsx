@@ -22,6 +22,7 @@ import { DesignBuilderTab } from './DesignBuilderTab';
 import { AdminQueue } from './AdminQueue';
 import { ConfirmModal } from '../ConfirmModal';
 import { getRetentionSummary, isTimestampExpired, yangonDateKey, yangonEndOfDayMs } from '../../utils/retention';
+import { PaperBone } from '../loading/PaperLoading';
 
 interface AdminConsoleProps {
   user: User;
@@ -367,8 +368,17 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-sm text-slate-500">
-                      Loading tenants...
+                    <td colSpan={8} className="py-6 px-4">
+                      <div className="space-y-2" role="status" aria-live="polite" aria-label="Loading tenants">
+                        {Array.from({ length: 4 }).map((_, index) => (
+                          <div key={index} className="paper-load-table__row">
+                            <PaperBone className="paper-load-table__cell" />
+                            <PaperBone className="paper-load-table__cell" />
+                            <PaperBone className="paper-load-table__cell paper-load-table__cell--short" />
+                          </div>
+                        ))}
+                        <p className="paper-load-label pt-2">Loading tenants…</p>
+                      </div>
                     </td>
                   </tr>
                 ) : filteredOrders.length === 0 ? (
