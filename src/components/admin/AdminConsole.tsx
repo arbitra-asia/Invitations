@@ -438,14 +438,20 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
                           <button
                             type="button"
                             onClick={async () => {
+                              if (status === 'deleted') return;
                               const nextStatus = status === 'active' ? 'paused' : 'active';
                               await updateInvitationStatusAndPlan(ord.id, ord.invitationId, ord.slug, {
                                 status: nextStatus,
                               });
                               await loadData();
                             }}
-                            className={`text-xs font-semibold capitalize cursor-pointer ${
-                              status === 'active' ? 'text-emerald-700' : 'text-slate-500'
+                            disabled={status === 'deleted'}
+                            className={`text-xs font-semibold capitalize ${
+                              status === 'deleted'
+                                ? 'text-rose-700 cursor-default'
+                                : status === 'active'
+                                  ? 'text-emerald-700 cursor-pointer'
+                                  : 'text-slate-500 cursor-pointer'
                             }`}
                           >
                             {status}

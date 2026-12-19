@@ -65,6 +65,7 @@ import {
   removeWishEntry,
   saveCoupleInvitation,
   saveMediaAsset,
+  softDeleteInvitation,
   updateWishApproval,
 } from '../../services/firestoreService';
 import { GuestInvitationView } from '../invitations/GuestInvitationView';
@@ -250,6 +251,29 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     }
     applySelectInvitation(id);
   };
+
+  const canEditInvitation = isAdmin;
+  const studioTabs = (
+    canEditInvitation
+      ? [
+          { id: 'overview', label: '1. Overview & RSVPs' },
+          { id: 'edit', label: '2. Edit Card & Toggles' },
+          { id: 'design', label: '3. Design & Colors' },
+          { id: 'guests', label: '4. Guests & Share' },
+          { id: 'wishes', label: '5. Wishes & Keepsake' },
+        ]
+      : [
+          { id: 'overview', label: '1. Overview & RSVPs' },
+          { id: 'guests', label: '2. Guests & Share' },
+          { id: 'wishes', label: '3. Wishes & Keepsake' },
+        ]
+  ) as Array<{ id: StudioTab; label: string }>;
+
+  useEffect(() => {
+    if (!canEditInvitation && (activeTab === 'edit' || activeTab === 'design')) {
+      setActiveTab('overview');
+    }
+  }, [canEditInvitation, activeTab]);
 
   const plan = draft ? PLAN_DEFINITIONS[draft.plan] : PLAN_DEFINITIONS.basic;
 
@@ -444,14 +468,23 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
     showNotice('');
     try {
       const removedSlug = draft.slug;
-      await deleteInvitation({ invitationId: draft.id, slug: draft.slug });
+      if (isAdmin) {
+        await deleteInvitation({ invitationId: draft.id, slug: draft.slug });
+      } else {
+        await softDeleteInvitation({ invitationId: draft.id, slug: draft.slug });
+      }
       const remaining = invitations.filter((inv) => inv.id !== draft.id);
       setInvitations(remaining);
       setDeleteConfirmOpen(false);
       if (remaining[0]) {
         setSelectedId(remaining[0].id);
         setDraft(remaining[0]);
-        showNotice(`Removed /${removedSlug}. Switched to /${remaining[0].slug}.`, 'info');
+        showNotice(
+          isAdmin
+            ? `Removed /${removedSlug}. Switched to /${remaining[0].slug}.`
+            : `Deleted /${removedSlug}. Switched to /${remaining[0].slug}.`,
+          'info'
+        );
       } else {
         setSelectedId('');
         setDraft(null);
@@ -673,20 +706,24 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
               onClick={() => setDeleteConfirmOpen(true)}
               disabled={deletingInvite || saving}
               className="px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              title="Permanently remove this invitation"
+              title={isAdmin ? 'Permanently remove this invitation' : 'Delete this wedding'}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{deletingInvite ? 'Removing…' : 'Remove'}</span>
+              <span className="hidden sm:inline">
+                {deletingInvite ? 'Deleting…' : isAdmin ? 'Remove' : 'Delete'}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving || deletingInvite}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0F2B5B] rounded-lg hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : isDirty ? 'Save Changes*' : 'Save Changes'}</span>
-            </button>
+            {canEditInvitation && (
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving || deletingInvite}
+                className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0F2B5B] rounded-lg hover:bg-[#173A78] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : isDirty ? 'Save Changes*' : 'Save Changes'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onSignOut}
@@ -701,15 +738,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
         {/* 5-Tab Bar */}
         <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-slate-100">
-          {(
-            [
-              { id: 'overview', label: '1. Overview & RSVPs' },
-              { id: 'edit', label: '2. Edit Card & Toggles' },
-              { id: 'design', label: '3. Design & Colors' },
-              { id: 'guests', label: '4. Guests & Share' },
-              { id: 'wishes', label: '5. Wishes & Keepsake' },
-            ] as const
-          ).map((t) => (
+          {studioTabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -768,14 +797,20 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       {draft.verifiedBadge && (
         <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-4 no-print">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white px-4 py-3">
-            <p className="text-sm text-emerald-800">Verified & Polished. Names stay locked unless you submit a correction. The page stays online.</p>
-            <button
-              type="button"
-              onClick={() => setCorrectingNames(true)}
-              className="min-h-[40px] rounded-full border border-emerald-300 px-3 text-xs font-semibold text-emerald-800 cursor-pointer"
-            >
-              Submit correction
-            </button>
+            <p className="text-sm text-emerald-800">
+              {canEditInvitation
+                ? 'Verified & Polished. Names stay locked unless you submit a correction. The page stays online.'
+                : 'Verified & Polished. Names stay locked. Contact Arbitra if a correction is needed. The page stays online.'}
+            </p>
+            {canEditInvitation && (
+              <button
+                type="button"
+                onClick={() => setCorrectingNames(true)}
+                className="min-h-[40px] rounded-full border border-emerald-300 px-3 text-xs font-semibold text-emerald-800 cursor-pointer"
+              >
+                Submit correction
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -812,7 +847,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                 </p>
                 <p className="text-sm text-slate-800 leading-relaxed">
                   {retention.isExpired
-                    ? `Your event has concluded and public access to /${draft.slug} ended on ${retention.expiresDateLabel} (18 days after the event). Export any records you wish to keep, or remove the invitation now.`
+                    ? `Your event has concluded and public access to /${draft.slug} ended on ${retention.expiresDateLabel} (18 days after the event). Export any records you wish to keep, or delete the wedding now.`
                     : retention.phase === 'post_event_window'
                       ? `Your event has finished. Your invitation link stays live for ${retention.daysRemainingBeforeRemoval} more day${retention.daysRemainingBeforeRemoval === 1 ? '' : 's'} until ${retention.expiresDateLabel} (within our 15–20 day post-event window), after which the link will be removed.`
                       : `Your link remains online through your celebration and for ${POST_EVENT_RETENTION_DAYS} days afterward (15–20 day policy), closing on ${retention.expiresDateLabel}.`}
@@ -824,7 +859,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                   onClick={() => setDeleteConfirmOpen(true)}
                   className="px-4 py-2 rounded-lg bg-rose-700 text-white text-xs font-semibold hover:bg-rose-800 cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Remove expired invitation
+                  {isAdmin ? 'Remove expired invitation' : 'Delete expired wedding'}
                 </button>
               )}
             </div>
@@ -924,7 +959,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
                     {filteredRsvps.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-8 text-center text-sm text-slate-500">
-                          No RSVPs matching your filter yet. Share your link from Tab 4 to start collecting responses.
+                          No RSVPs matching your filter yet. Share your link from the Guests tab to start collecting responses.
                         </td>
                       </tr>
                     ) : (
@@ -2348,17 +2383,25 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
         {activeTab === 'wishes' && (
           <div className="space-y-6">
             <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.autoApproveWishes}
-                  onChange={(e) => setDraft({ ...draft, autoApproveWishes: e.target.checked })}
-                  className="w-4 h-4 accent-[#0F2B5B]"
-                />
-                <span className="text-sm font-medium text-slate-800">
-                  Auto-approve new guest wishes immediately (Save Changes to apply)
-                </span>
-              </label>
+              {canEditInvitation ? (
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.autoApproveWishes}
+                    onChange={(e) => setDraft({ ...draft, autoApproveWishes: e.target.checked })}
+                    className="w-4 h-4 accent-[#0F2B5B]"
+                  />
+                  <span className="text-sm font-medium text-slate-800">
+                    Auto-approve new guest wishes immediately (Save Changes to apply)
+                  </span>
+                </label>
+              ) : (
+                <p className="text-sm font-medium text-slate-800">
+                  {draft.autoApproveWishes
+                    ? 'New guest wishes appear immediately.'
+                    : 'New guest wishes stay hidden until you approve them.'}
+                </p>
+              )}
 
               <div className="flex flex-wrap items-center gap-2">
                 {plan.csvExport && (
@@ -2451,13 +2494,17 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
 
       {deleteConfirmOpen && (
         <ConfirmModal
-          title={`Remove /${draft.slug}?`}
-          message="This permanently deletes the invitation, guest list, RSVPs, wishes, media, and share link. This cannot be undone."
-          confirmLabel="Remove permanently"
+          title={isAdmin ? `Remove /${draft.slug}?` : `Delete /${draft.slug}?`}
+          message={
+            isAdmin
+              ? 'This permanently deletes the invitation, guest list, RSVPs, wishes, media, and share link. This cannot be undone.'
+              : 'This removes the wedding from your studio and guest links. The records stay stored so Arbitra can recover them if needed.'
+          }
+          confirmLabel={isAdmin ? 'Remove permanently' : 'Delete wedding'}
           destructive
           busy={deletingInvite}
           requireMatch={draft.slug}
-          requireMatchLabel={`Type "${draft.slug}" to confirm removal:`}
+          requireMatchLabel={`Type "${draft.slug}" to confirm:`}
           onConfirm={handleConfirmDeleteInvitation}
           onCancel={() => setDeleteConfirmOpen(false)}
         />

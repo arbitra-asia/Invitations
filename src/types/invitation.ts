@@ -1,5 +1,5 @@
 export type PlanTier = 'basic' | 'standard' | 'premium';
-export type InvitationStatus = 'active' | 'draft' | 'paused' | 'pending_approval';
+export type InvitationStatus = 'active' | 'draft' | 'paused' | 'pending_approval' | 'deleted';
 export type BillingState = 'paywall_gap' | 'unpaid' | 'paid';
 export type OrderKind = 'plan' | 'pre_event' | 'keepsake';
 export type AnalyticsEventType = 'draft_started' | 'preview_shared' | 'claim_submitted';

@@ -128,6 +128,9 @@ export async function resolveInvitationBySlug(slug: string): Promise<{
     }
     const slugData = slugSnap.data();
     const expiresAtIso = toIso(slugData.expiresAt);
+    if (slugData.status === 'deleted') {
+      return { invitation: null, statusReason: 'not-found' };
+    }
     if (isTimestampExpired(expiresAtIso)) {
       return { invitation: null, statusReason: 'expired' };
     }
@@ -142,6 +145,9 @@ export async function resolveInvitationBySlug(slug: string): Promise<{
     }
 
     const hydrated = hydrateInvitation(invSnap.id, invSnap.data());
+    if (hydrated.status === 'deleted') {
+      return { invitation: null, statusReason: 'not-found' };
+    }
     if (hydrated.status !== 'active') {
       return { invitation: null, statusReason: 'paused' };
     }
@@ -370,6 +376,9 @@ export async function findCoupleInvitations(user: User, isAdminUser: boolean): P
         const invSnap = await getDoc(doc(db, 'invitations', invId));
         if (invSnap.exists()) {
           const invData = invSnap.data();
+          if (invData.status === 'deleted') {
+            continue;
+          }
           if (!invData.ownerUid) {
             await updateDoc(doc(db, 'invitations', invId), {
               ownerUid: user.uid,
@@ -389,7 +398,10 @@ export async function findCoupleInvitations(user: User, isAdminUser: boolean): P
   try {
     const ownedQ = query(collection(db, 'invitations'), where('ownerUid', '==', user.uid));
     const ownedSnap = await getDocs(ownedQ);
-    ownedSnap.forEach((d) => results.set(d.id, hydrateInvitation(d.id, d.data())));
+    ownedSnap.forEach((d) => {
+      if (d.data().status === 'deleted') return;
+      results.set(d.id, hydrateInvitation(d.id, d.data()));
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'invitations');
   }
@@ -1423,6 +1435,33 @@ async function deleteInvitationSubcollection(
     const batch = writeBatch(db);
     docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
     await batch.commit();
+  }
+}
+
+/** Hide a wedding from the host studio and guest links while keeping the stored records. */
+export async function softDeleteInvitation(params: {
+  invitationId: string;
+  slug: string;
+}): Promise<void> {
+  const cleanId = params.invitationId.trim();
+  const cleanSlug = params.slug.trim().toLowerCase();
+  if (!cleanId || !cleanSlug) {
+    throw new Error('Missing invitation id or slug.');
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'invitations', cleanId), {
+      status: 'deleted',
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'slugs', cleanSlug), {
+      status: 'deleted',
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `invitations/${cleanId}`);
   }
 }
 
