@@ -60,6 +60,7 @@ import { VenueMapPicker } from './VenueMapPicker';
 import { AppNotice } from '../AppNotice';
 import { ConfirmModal } from '../ConfirmModal';
 import { sendEmailVerification } from '../../firebase';
+import { CustomizeStudioSkeleton, InlinePaperLoader, StudioPageSkeleton } from '../loading/PaperLoading';
 import {
   computePostEventExpiryDate,
   formatRetentionDate,
@@ -1024,12 +1025,12 @@ export const DraftStudio: React.FC<DraftStudioProps> = ({
     </div>
   );
 
+  if (!ready) {
+    return <CustomizeStudioSkeleton />;
+  }
+
   if (leaveOnboarding) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
-        Opening your studio…
-      </div>
-    );
+    return <StudioPageSkeleton label="Opening your studio…" />;
   }
 
   return (
@@ -2064,7 +2065,7 @@ function StationeryPreviewCard({
 }
 
 function SlugStatusBadge({ status }: { status: SlugStatus }) {
-  if (status === 'checking') return <span className="text-[rgb(var(--muted))]">Checking availability…</span>;
+  if (status === 'checking') return <InlinePaperLoader label="Checking availability…" />;
   if (status === 'available') {
     return (
       <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">

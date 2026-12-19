@@ -23,41 +23,9 @@ import {
   resolveInvitationBySlug,
 } from '../../services/firestoreService';
 import { OpeningRitual } from './OpeningRituals';
+import { GuestCardSkeleton } from '../loading/PaperLoading';
 
 const ThemeRenderer = lazy(() => import('./ThemeRenderer'));
-
-const SilkSkeletonLoader: React.FC<{ bg?: string; label?: string }> = ({
-  bg = 'linear-gradient(145deg, #F7E6CA 0%, #EBD0A7 52%, #D9B27D 100%)',
-  label = 'Preparing invitation...',
-}) => (
-  <div
-    className="min-h-screen flex items-center justify-center p-6"
-    style={{ background: bg }}
-  >
-    <div
-      className="max-w-lg w-full border rounded-md p-8 sm:p-10 card-3d-soft space-y-6 text-center"
-      style={{
-        background: '#FFFBF7',
-        borderColor: 'rgba(201, 138, 123, 0.28)',
-        boxShadow: '0 16px 36px -22px rgba(28,24,38,0.16)',
-      }}
-    >
-      <div className="mx-auto w-20 h-20 rounded-full silk-skeleton border border-[#C98A7B]/25" />
-      <div className="space-y-3">
-        <div className="h-3 w-36 mx-auto rounded silk-skeleton" />
-        <div className="h-8 w-64 mx-auto rounded silk-skeleton" />
-        <div className="h-4 w-48 mx-auto rounded silk-skeleton" />
-      </div>
-      <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[#C98A7B]/15">
-        <div className="h-16 rounded silk-skeleton" />
-        <div className="h-16 rounded silk-skeleton" />
-      </div>
-      <p className="text-xs font-semibold tracking-wider uppercase text-[#6B5048]">
-        {label}
-      </p>
-    </div>
-  </div>
-);
 
 interface GuestInvitationViewProps {
   slug?: string;
@@ -279,7 +247,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
   }, [effectiveDesignId, previewDesignTemplates]);
 
   if (loading || customDesignStatus === 'loading') {
-    return <SilkSkeletonLoader />;
+    return <GuestCardSkeleton />;
   }
 
   if (!invitation) {
@@ -390,7 +358,7 @@ export const GuestInvitationView: React.FC<GuestInvitationViewProps> = ({
 
       <div className="relative">
         <Suspense
-          fallback={<SilkSkeletonLoader bg={palette.gradientCss || palette.bg} label="Loading stationery layout..." />}
+          fallback={<GuestCardSkeleton label="Loading stationery layout…" compact />}
         >
           <ThemeRenderer
             designId={resolvedDesignId}

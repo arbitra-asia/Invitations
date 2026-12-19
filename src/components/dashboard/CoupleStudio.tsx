@@ -6,7 +6,6 @@ import {
   Download,
   ExternalLink,
   Languages,
-  Loader2,
   LogOut,
   Monitor,
   Plus,
@@ -54,6 +53,7 @@ import {
   withMirroredNames,
 } from '../../utils/eventCopy';
 import { userFacingError } from '../../utils/userFacingError';
+import { InlinePaperLoader, StudioPageSkeleton } from '../loading/PaperLoading';
 import {
   addGuestsBatch,
   deleteGuestRecord,
@@ -535,11 +535,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
   }, [rsvps, rsvpFilter, rsvpSearch]);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F7F8FB] flex items-center justify-center">
-        <p className="text-sm text-slate-600">Loading Invitation Studio...</p>
-      </div>
-    );
+    return <StudioPageSkeleton label="Loading Invitation Studio…" />;
   }
 
   if (!draft) {
@@ -756,8 +752,7 @@ export const CoupleStudio: React.FC<CoupleStudioProps> = ({
       {switchingCard && (
         <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-3 no-print">
           <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0F2B5B]" />
-            <span>Loading invitation records...</span>
+            <InlinePaperLoader label="Loading invitation records…" />
           </div>
         </div>
       )}

@@ -8,8 +8,9 @@ import {
   useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
-import { ExternalLink, Loader2, MapPin, Search, X } from 'lucide-react';
+import { ExternalLink, MapPin, Search, X } from 'lucide-react';
 import { sanitizeHttpUrl } from '../../utils/safeUrl';
+import { PaperBusyMark } from '../loading/PaperLoading';
 
 interface VenueMapPickerProps {
   venue: string;
@@ -289,7 +290,9 @@ const VenueMapPickerInner: React.FC<VenueMapPickerProps> = ({
               className="w-full bg-transparent py-2.5 font-arbitra-display text-xl sm:text-2xl font-medium text-[#1C1826] outline-none placeholder:text-black/25 placeholder:text-base placeholder:font-arbitra-body"
             />
             {(isLoading || selectingPlace) && (
-              <Loader2 className="w-4 h-4 animate-spin text-[#8C54A3] shrink-0 ml-2" aria-label="Searching places" />
+              <span className="ml-2 inline-flex" role="status" aria-label="Searching places">
+                <PaperBusyMark />
+              </span>
             )}
             {venue && !isLoading && !selectingPlace && (
               <button

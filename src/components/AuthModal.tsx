@@ -13,6 +13,7 @@ import {
 import { userFacingError } from '../utils/userFacingError';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { InlinePaperLoader } from './loading/PaperLoading';
 
 const IN_APP_UA = /FBAN|FBAV|FB_IAB|Messenger|Viber|Telegram|Line\/|Instagram|MicroMessenger|\bwv\b/i;
 
@@ -425,7 +426,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                     onClick={handleCheckVerified}
                     className="landing-btn-primary w-full justify-center cursor-pointer disabled:opacity-50"
                   >
-                    {loading ? 'Checking...' : "I've verified — continue"}
+                    {loading ? <InlinePaperLoader label="Checking…" /> : "I've verified — continue"}
                   </button>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <button
@@ -459,13 +460,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 : 'w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-black/15 bg-[#FAF8FC] text-[#1C1826] text-sm font-semibold hover:border-[#8C54A3]/45 transition-colors cursor-pointer disabled:opacity-50'
             }
           >
-            {loading
-              ? 'Please wait…'
-              : mode === 'reset'
-                ? 'Send reset link'
-                : mode === 'signin'
-                  ? 'Sign in with email'
-                  : 'Create account'}
+            {loading ? (
+              <InlinePaperLoader label="Please wait…" />
+            ) : mode === 'reset' ? (
+              'Send reset link'
+            ) : mode === 'signin' ? (
+              'Sign in with email'
+            ) : (
+              'Create account'
+            )}
           </button>
           {mode === 'reset' && (
             <button
