@@ -60,4 +60,3 @@ The browser Firebase project is also configured in `firebase-applet-config.json`
 - [DEPLOY.md](./DEPLOY.md) — hosting and operations
 - [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) — before the first paying customer
 - [TESTING.md](./TESTING.md) — manual and automated checks
-- [TESTING.md](./TESTING.md) — manual and automated checks
